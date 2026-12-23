@@ -1,0 +1,113 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:mai_app/app/theme.dart';
+import 'package:mai_app/features/settings/setting_row.dart';
+import 'package:mai_app/features/settings/settings_screen.dart';
+import 'package:mai_app/features/sync/sync_screen.dart';
+import 'package:mai_app/main.dart';
+
+Widget _wrap(Widget child, {double textScale = 1.0}) => MaterialApp(
+  theme: buildMaiTheme(),
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context)
+        .copyWith(textScaler: TextScaler.linear(textScale)),
+    child: child!,
+  ),
+  home: child,
+);
+
+const _rows = {
+  '伺服器': '國際版',
+  '登入並同步': '開啟',
+  '補抓遊玩次數': '逐首抓取',
+  '一天的起始時間': '00:00',
+  '分場間隔': '30 分鐘',
+  '備份與還原': null,
+  '清除本機資料': null,
+};
+
+void main() {
+  testWidgets('三組設定和各列都在；只有「登入並同步」有作用', (tester) async {
+    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(const SettingsScreen()));
+
+    expect(find.text('設定'), findsOneWidget);
+    for (final group in ['同步', '紀錄', '資料']) {
+      expect(find.text(group), findsOneWidget);
+    }
+    for (final MapEntry(key: label, value: value) in _rows.entries) {
+      final row = find.widgetWithText(SettingRow, label);
+      expect(row, findsOneWidget, reason: label);
+      final widget = tester.widget<SettingRow>(row);
+      expect(widget.value, value, reason: label);
+      expect(widget.comingSoon, label != '登入並同步', reason: label);
+    }
+    // 「之後」標籤：除了登入並同步以外 6 列都有
+    expect(find.text('之後'), findsNWidgets(6));
+    expect(find.textContaining('mai-app'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('點還沒做的項目只顯示「之後加入」，不換頁', (tester) async {
+    await tester.pumpWidget(_wrap(const SettingsScreen()));
+    await tester.tap(find.text('伺服器'));
+    await tester.pump();
+    expect(find.text('「伺服器」之後加入，現在還不能用。'), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    // 再點別的，前一個提示會被換掉
+    await tester.tap(find.text('分場間隔'));
+    await tester.pumpAndSettle();
+    expect(find.text('「伺服器」之後加入，現在還不能用。'), findsNothing);
+    expect(find.text('「分場間隔」之後加入，現在還不能用。'), findsOneWidget);
+  });
+
+  testWidgets('在 app 裡從設定點「登入並同步」進 /sync，關掉回設定', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('設定'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('登入並同步'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncScreen), findsOneWidget);
+    expect(find.text('尚未登入'), findsOneWidget);
+
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncScreen), findsNothing);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('360x640、字級 $scale 倍不溢出（捲到底）', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_wrap(const SettingsScreen(), textScale: scale));
+      expect(tester.takeException(), isNull);
+      final scrollable = find.byType(Scrollable).first;
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(scrollable, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.text('清除本機資料'), findsOneWidget);
+      // 值沒被截斷
+      for (final v in ['國際版', '逐首抓取', '30 分鐘']) {
+        final p = tester.renderObject<RenderParagraph>(find.text(v));
+        expect(p.didExceedMaxLines, isFalse, reason: v);
+      }
+    });
+  }
+}

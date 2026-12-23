@@ -1,0 +1,85 @@
+/// App 的路由：5 個分頁（[StatefulShellRoute.indexedStack]，各分頁的
+/// Navigator 和捲動位置會保留），外加 shell 外面、全螢幕推上去的 `/sync`。
+///
+/// 從 Expo 原型的 `app/src/app/_layout.tsx`、`(tabs)/_layout.tsx` 移植。
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/history/history_screen.dart';
+import '../features/home/home_screen.dart';
+import '../features/rating/rating_screen.dart';
+import '../features/settings/settings_screen.dart';
+import '../features/songs/songs_screen.dart';
+import '../features/sync/net_login_screen.dart';
+import '../features/sync/sync_screen.dart';
+import 'shell.dart';
+
+/// 路徑常數。要換頁一律用這裡的值，不要手寫字串。
+abstract final class AppRoutes {
+  static const home = '/';
+  static const songs = '/songs';
+  static const rating = '/rating';
+  static const history = '/history';
+  static const settings = '/settings';
+
+  /// 同步頁，在分頁 shell 外面，用 `context.push(AppRoutes.sync)` 開。
+  static const sync = '/sync';
+
+  /// 同步頁裡開的 WebView 登入頁（[NetLoginScreen]）。
+  static const syncLogin = '/sync/login';
+}
+
+/// 建立 app 的 [GoRouter]。每次呼叫都是新的實例（測試各自建一份）。
+GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+  StatefulShellBranch branch(String path, Widget screen) => StatefulShellBranch(
+    routes: [GoRoute(path: path, builder: (context, state) => screen)],
+  );
+
+  return GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: initialLocation,
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            MainShell(navigationShell: navigationShell),
+        // 順序要和 [MainShell] 的 destinations 一致。
+        branches: [
+          branch(AppRoutes.home, const HomeScreen()),
+          branch(AppRoutes.songs, const SongsScreen()),
+          branch(AppRoutes.rating, const RatingScreen()),
+          branch(AppRoutes.history, const HistoryScreen()),
+          branch(AppRoutes.settings, const SettingsScreen()),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.sync,
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) => MaterialPage(
+          key: state.pageKey,
+          // 原型是 modal；這裡全螢幕蓋住 tab bar，左上角是關閉鈕。
+          fullscreenDialog: true,
+          child: const SyncScreen(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'login',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const NetLoginScreen(),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// App 唯一的 [GoRouter]。之後要依登入狀態 redirect 時，在這裡 watch 其他 provider。
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = createAppRouter();
+  ref.onDispose(router.dispose);
+  return router;
+});

@@ -1,0 +1,4 @@
+# 只追蹤 Flutter 專案，其他東西留在本機
+/*
+!/.gitignore
+!/flutter_app/

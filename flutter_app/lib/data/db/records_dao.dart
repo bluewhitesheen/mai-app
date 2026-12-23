@@ -1,0 +1,403 @@
+/// 使用者資料（最佳成績、遊玩紀錄、Rating 快照）的讀寫。
+library;
+
+import 'package:drift/drift.dart';
+
+import '../net/net_regions.dart';
+import '../songs/song_matcher.dart';
+import 'app_database.dart';
+import 'catalog_dao.dart';
+
+part 'records_dao.g.dart';
+
+/// 要寫進 best_records 的一筆成績（T14 的 parser + 對應結果）
+class BestRecordInput {
+  const BestRecordInput({
+    required this.songId,
+    required this.type,
+    required this.difficulty,
+    required this.achievement,
+    required this.rawTitle,
+    this.dxScore,
+    this.dxScoreMax,
+    this.fc,
+    this.fs,
+    this.rawCategory,
+    this.rawLevel,
+    this.rawImageName,
+  });
+
+  /// null 表示未對應
+  final String? songId;
+  final String type;
+  final String difficulty;
+
+  /// 達成率 ×10000
+  final int achievement;
+  final int? dxScore;
+  final int? dxScoreMax;
+  final String? fc;
+  final String? fs;
+  final String rawTitle;
+  final String? rawCategory;
+  final String? rawLevel;
+  final String? rawImageName;
+}
+
+/// 要寫進 plays 的一筆遊玩紀錄（T18）
+class PlayInput {
+  const PlayInput({
+    required this.playedAt,
+    required this.track,
+    required this.songId,
+    required this.type,
+    required this.difficulty,
+    required this.achievement,
+    required this.rawTitle,
+    this.dxScore,
+    this.dxScoreMax,
+    this.fc,
+    this.fs,
+    this.constantAtPlay,
+    this.rawCategory,
+    this.rawLevel,
+    this.rawImageName,
+  });
+
+  final DateTime playedAt;
+
+  /// TRACK 01～04，拿不到時傳 0
+  final int track;
+  final String? songId;
+  final String type;
+  final String difficulty;
+  final int achievement;
+  final String rawTitle;
+  final int? dxScore;
+  final int? dxScoreMax;
+  final String? fc;
+  final String? fs;
+  final double? constantAtPlay;
+  final String? rawCategory;
+  final String? rawLevel;
+  final String? rawImageName;
+}
+
+/// 最佳成績 join 譜面與歌曲。未對應、或目錄裡找不到譜面時 [chart]／[song] 是 null
+class BestRecordWithChart {
+  const BestRecordWithChart({required this.record, this.chart, this.song});
+
+  final DbBestRecord record;
+  final DbChart? chart;
+  final DbSong? song;
+
+  /// 依地區取等級、定數、新曲旗標；對不到譜面時是 null
+  RegionChart? forRegion(NetRegion region) => chart == null || song == null
+      ? null
+      : RegionChart(song: song!, chart: chart!, region: region);
+}
+
+@DriftAccessor(tables: [BestRecords, Plays, RatingSnapshots, Songs, Charts])
+class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
+  RecordsDao(super.attachedDatabase);
+
+  // ------------------------------------------------------------ 最佳成績
+
+  /// 寫入（或更新）最佳成績，全部在一個交易裡。
+  ///
+  /// - 已對應（songId 不是 null）：用 `(song_id, type, difficulty)` 找舊資料，
+  ///   有就更新；同一首的「未對應」舊資料（原始曲名、類別、類型、難度都一樣）會刪掉。
+  /// - 未對應：用 `(raw_title, raw_category, type, difficulty)` 找未對應的舊資料。
+  Future<void> upsertBestRecords(
+    Iterable<BestRecordInput> inputs, {
+    DateTime? now,
+  }) {
+    final at = now ?? DateTime.now();
+    return transaction(() async {
+      for (final r in inputs) {
+        final row = _bestCompanion(r, at);
+        final unmatched = await _unmatchedSameRaw(r);
+        if (r.songId case final songId?) {
+          final existing =
+              await (select(bestRecords)..where(
+                    (b) =>
+                        b.songId.equals(songId) &
+                        b.type.equals(r.type) &
+                        b.difficulty.equals(r.difficulty),
+                  ))
+                  .getSingleOrNull();
+          if (existing != null) {
+            await (update(
+              bestRecords,
+            )..where((b) => b.id.equals(existing.id))).write(row);
+          } else {
+            await into(bestRecords).insert(row);
+          }
+          for (final u in unmatched) {
+            await (delete(bestRecords)..where((b) => b.id.equals(u.id))).go();
+          }
+        } else if (unmatched.isNotEmpty) {
+          await (update(
+            bestRecords,
+          )..where((b) => b.id.equals(unmatched.first.id))).write(row);
+        } else {
+          await into(bestRecords).insert(row);
+        }
+      }
+    });
+  }
+
+  Future<List<DbBestRecord>> _unmatchedSameRaw(BestRecordInput r) async {
+    final rows =
+        await (select(bestRecords)..where(
+              (b) =>
+                  b.songId.isNull() &
+                  b.rawTitle.equals(r.rawTitle) &
+                  b.type.equals(r.type) &
+                  b.difficulty.equals(r.difficulty),
+            ))
+            .get();
+    return [
+      for (final b in rows)
+        if (b.rawCategory == r.rawCategory) b,
+    ];
+  }
+
+  BestRecordsCompanion _bestCompanion(BestRecordInput r, DateTime at) =>
+      BestRecordsCompanion(
+        songId: Value(r.songId),
+        type: Value(r.type),
+        difficulty: Value(r.difficulty),
+        achievement: Value(r.achievement),
+        dxScore: Value(r.dxScore),
+        dxScoreMax: Value(r.dxScoreMax),
+        fc: Value(r.fc),
+        fs: Value(r.fs),
+        rawTitle: Value(r.rawTitle),
+        rawCategory: Value(r.rawCategory),
+        rawLevel: Value(r.rawLevel),
+        rawImageName: Value(r.rawImageName),
+        updatedAt: Value(at),
+      );
+
+  /// 全部最佳成績 join 譜面與歌曲（left join，未對應的也會出現）
+  Future<List<BestRecordWithChart>> bestRecordsWithCharts() async {
+    final q = select(bestRecords).join([
+      leftOuterJoin(
+        charts,
+        charts.songId.equalsExp(bestRecords.songId) &
+            charts.type.equalsExp(bestRecords.type) &
+            charts.difficulty.equalsExp(bestRecords.difficulty),
+      ),
+      leftOuterJoin(songs, songs.id.equalsExp(bestRecords.songId)),
+    ])..orderBy([OrderingTerm.asc(bestRecords.id)]);
+    return [
+      for (final r in await q.get())
+        BestRecordWithChart(
+          record: r.readTable(bestRecords),
+          chart: r.readTableOrNull(charts),
+          song: r.readTableOrNull(songs),
+        ),
+    ];
+  }
+
+  /// 未對應（song_id 是 null）的最佳成績
+  Future<List<DbBestRecord>> unmatchedBestRecords() =>
+      (select(bestRecords)..where((b) => b.songId.isNull())).get();
+
+  // ------------------------------------------------------------ 遊玩紀錄
+
+  /// 寫入遊玩紀錄，已經有的（`plays_dedup` 鍵相同）略過。回傳實際新增的筆數。
+  Future<int> insertPlays(Iterable<PlayInput> inputs, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return transaction(() async {
+      var inserted = 0;
+      for (final p in inputs) {
+        final row = await into(plays).insertReturningOrNull(
+          PlaysCompanion.insert(
+            playedAt: p.playedAt,
+            track: Value(p.track),
+            songId: Value(p.songId),
+            type: p.type,
+            difficulty: p.difficulty,
+            achievement: p.achievement,
+            dxScore: Value(p.dxScore),
+            dxScoreMax: Value(p.dxScoreMax),
+            fc: Value(p.fc),
+            fs: Value(p.fs),
+            constantAtPlay: Value(p.constantAtPlay),
+            rawTitle: p.rawTitle,
+            rawCategory: Value(p.rawCategory),
+            rawLevel: Value(p.rawLevel),
+            rawImageName: Value(p.rawImageName),
+            importedAt: at,
+          ),
+          onConflict: DoNothing(
+            target: [
+              plays.playedAt,
+              plays.track,
+              plays.rawTitle,
+              plays.type,
+              plays.difficulty,
+            ],
+          ),
+        );
+        if (row != null) inserted++;
+      }
+      return inserted;
+    });
+  }
+
+  /// 遊玩紀錄，新的在前
+  Future<List<DbPlay>> recentPlays({int? limit}) {
+    final q = select(plays)
+      ..orderBy([
+        (p) => OrderingTerm.desc(p.playedAt),
+        (p) => OrderingTerm.desc(p.track),
+      ]);
+    if (limit != null) q.limit(limit);
+    return q.get();
+  }
+
+  // ------------------------------------------------------------ Rating 快照
+
+  Future<int> addRatingSnapshot({
+    required DateTime takenAt,
+    required int total,
+    required int newTotal,
+    required int oldTotal,
+    int? officialRating,
+    String? catalogDataVersion,
+  }) => into(ratingSnapshots).insert(
+    RatingSnapshotsCompanion.insert(
+      takenAt: takenAt,
+      total: total,
+      newTotal: newTotal,
+      oldTotal: oldTotal,
+      officialRating: Value(officialRating),
+      catalogDataVersion: Value(catalogDataVersion),
+    ),
+  );
+
+  /// 最近 [limit] 筆快照，新的在前
+  Future<List<DbRatingSnapshot>> latestSnapshots(int limit) =>
+      (select(ratingSnapshots)
+            ..orderBy([
+              (s) => OrderingTerm.desc(s.takenAt),
+              (s) => OrderingTerm.desc(s.id),
+            ])
+            ..limit(limit))
+          .get();
+
+  // ------------------------------------------------------------ 重新對應
+
+  /// 用原始曲名重新對應成績的 song_id，回傳 song_id 有變的筆數。
+  ///
+  /// 對象：未對應的、指到目錄裡不存在的譜面、或指到已移除譜面的成績。
+  /// 指到已移除譜面、而且找不到新對應的，維持原狀（舊成績還看得到）。
+  /// 兩筆最佳成績對到同一個譜面時，留達成率高的（一樣就留比較新的）。
+  Future<int> rematchRecords() {
+    return transaction(() async {
+      final matcher = await _buildMatcher();
+      var changed = 0;
+
+      final bestTargets =
+          await (select(bestRecords).join([
+                leftOuterJoin(
+                  charts,
+                  charts.songId.equalsExp(bestRecords.songId) &
+                      charts.type.equalsExp(bestRecords.type) &
+                      charts.difficulty.equalsExp(bestRecords.difficulty),
+                ),
+              ])..where(
+                bestRecords.songId.isNull() |
+                    charts.songId.isNull() |
+                    charts.removed,
+              ))
+              .map((r) => r.readTable(bestRecords))
+              .get();
+      for (final b in bestTargets) {
+        final id = matcher.match(
+          rawTitle: b.rawTitle,
+          type: b.type,
+          difficulty: b.difficulty,
+          rawCategory: b.rawCategory,
+        );
+        if (id == null || id == b.songId) continue;
+        final clash =
+            await (select(bestRecords)..where(
+                  (x) =>
+                      x.songId.equals(id) &
+                      x.type.equals(b.type) &
+                      x.difficulty.equals(b.difficulty),
+                ))
+                .getSingleOrNull();
+        if (clash != null) {
+          final keepClash =
+              clash.achievement > b.achievement ||
+              (clash.achievement == b.achievement &&
+                  !clash.updatedAt.isBefore(b.updatedAt));
+          if (keepClash) {
+            await (delete(bestRecords)..where((x) => x.id.equals(b.id))).go();
+            changed++;
+            continue;
+          }
+          await (delete(bestRecords)..where((x) => x.id.equals(clash.id))).go();
+        }
+        await (update(bestRecords)..where((x) => x.id.equals(b.id))).write(
+          BestRecordsCompanion(songId: Value(id)),
+        );
+        changed++;
+      }
+
+      final playTargets =
+          await (select(plays).join([
+                leftOuterJoin(
+                  charts,
+                  charts.songId.equalsExp(plays.songId) &
+                      charts.type.equalsExp(plays.type) &
+                      charts.difficulty.equalsExp(plays.difficulty),
+                ),
+              ])..where(
+                plays.songId.isNull() | charts.songId.isNull() | charts.removed,
+              ))
+              .map((r) => r.readTable(plays))
+              .get();
+      for (final p in playTargets) {
+        final id = matcher.match(
+          rawTitle: p.rawTitle,
+          type: p.type,
+          difficulty: p.difficulty,
+          rawCategory: p.rawCategory,
+        );
+        if (id == null || id == p.songId) continue;
+        await (update(plays)..where((x) => x.id.equals(p.id))).write(
+          PlaysCompanion(songId: Value(id)),
+        );
+        changed++;
+      }
+      return changed;
+    });
+  }
+
+  /// 用目前目錄（不含宴）建立 [SongMatcher]
+  Future<SongMatcher> _buildMatcher() async {
+    final songRows = await (select(songs)..where((s) => s.isUtage.not())).get();
+    final keys = <String, Set<(String, String)>>{};
+    final chartRows = await select(charts).get();
+    for (final c in chartRows) {
+      (keys[c.songId] ??= {}).add((c.type, c.difficulty));
+    }
+    return SongMatcher([
+      for (final s in songRows)
+        MatchableSong(
+          id: s.id,
+          title: s.title,
+          category: s.category,
+          imageName: s.imageName,
+          removed: s.removed,
+          charts: keys[s.id] ?? const {},
+        ),
+    ]);
+  }
+}

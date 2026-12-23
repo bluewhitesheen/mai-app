@@ -1,0 +1,48 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'app/router.dart';
+import 'app/theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // targetSdk 36 在 Android 15+ 本來就強制 edge-to-edge；這裡讓 Android 10～14
+  // 也一樣，系統列的樣式（maiSystemUiOverlayStyle）在各版本才會一致。
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  runApp(const ProviderScope(child: MaiApp()));
+}
+
+/// App 唯一支援的語系：繁體中文（台灣）。
+const Locale maiLocale = Locale.fromSubtags(
+  languageCode: 'zh',
+  scriptCode: 'Hant',
+  countryCode: 'TW',
+);
+
+class MaiApp extends ConsumerWidget {
+  const MaiApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      title: 'mai-app',
+      debugShowCheckedModeBanner: false,
+      theme: buildMaiTheme(),
+      themeMode: ThemeMode.dark,
+      // 固定繁中（台灣）：Material 字串用繁中，CJK 字形也挑繁中變體。
+      // material_ui 的 GlobalMaterialLocalizations.delegates 已含
+      // Material、Cupertino、Widgets 三組，不用另外 import flutter_localizations。
+      locale: maiLocale,
+      supportedLocales: const [maiLocale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(routerProvider),
+      // 包在所有頁面外面：Flutter 會拿導覽列位置的 AnnotatedRegion 設定 Android
+      // 導覽列，有 AppBar 的頁面則由 AppBar 決定狀態列（兩者都是淺色圖示）。
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: maiSystemUiOverlayStyle,
+        child: child!,
+      ),
+    );
+  }
+}

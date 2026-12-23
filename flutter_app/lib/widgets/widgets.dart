@@ -1,0 +1,10 @@
+/// 共用元件。畫面一律 `import '../../widgets/widgets.dart';` 一次拿全部。
+library;
+
+export 'app_card.dart';
+export 'app_screen.dart';
+export 'chart_row.dart';
+export 'jacket.dart';
+export 'mai_badge.dart';
+export 'pill.dart';
+export 'segmented.dart';

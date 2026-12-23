@@ -1,0 +1,231 @@
+/// drift 資料表定義。
+///
+/// 分兩類（`notes/T15_data_sources.md` §7）：
+/// - **目錄資料**（`songs`、`charts`、`versions`、`catalog_meta`）：從我們的精簡格式
+///   （`assets/catalog.json`，格式見 `flutter_app/README.md`「歌曲資料格式」）
+///   匯入，可以整批換掉。
+/// - **使用者資料**（`best_records`、`plays`、`rating_snapshots`）：換目錄時不動。
+///
+/// 兩邊之間不設外鍵（更不設連帶刪除），用文字的自然鍵
+/// `(song_id, type, difficulty)` 關聯。`type`／`difficulty` 存精簡格式的代碼
+/// （見 `lib/data/songs/catalog.dart` 的 `ChartTypeCode`／`DifficultyCode`），
+/// 宴的難度（`【協】` 之類）也放得進來。
+///
+/// 改了這個檔案要照 `flutter_app/README.md` 的「資料庫 migration」步驟做。
+library;
+
+import 'package:drift/drift.dart';
+
+// ---------------------------------------------------------------- 目錄資料
+
+/// 歌曲（精簡格式的 `songs`）
+@DataClassName('DbSong')
+@TableIndex(name: 'songs_title', columns: {#title})
+@TableIndex(name: 'songs_image_name', columns: {#imageName})
+class Songs extends Table {
+  /// 發佈端產生的穩定 id：曲名；同名時最舊的那首用曲名、其他的用 `曲名（類別）`
+  /// （例如 `Link` 和 `Link（niconico＆ボーカロイド）`）
+  TextColumn get id => text()();
+
+  /// 官方標題，原樣保留（不 trim）。不設 unique：`Link` 有兩首
+  TextColumn get title => text()();
+  TextColumn get artist => text()();
+
+  /// 日文類別名稱
+  TextColumn get category => text()();
+  IntColumn get bpm => integer().nullable()();
+
+  /// 封面檔名（sha256 + `.png`），一般歌曲不重複
+  TextColumn get imageName => text()();
+
+  /// 歌曲的版本（`versions.id`）
+  IntColumn get versionId => integer().nullable()();
+  TextColumn get releaseDate => text().nullable()();
+  BoolColumn get isLocked => boolean().withDefault(const Constant(false))();
+
+  /// 宴的歌（目前不匯入）
+  BoolColumn get isUtage => boolean().withDefault(const Constant(false))();
+  TextColumn get comment => text().nullable()();
+
+  /// 新的目錄資料裡沒有這首歌。不刪掉，舊成績才找得到它
+  BoolColumn get removed => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 譜面。日版、國際版各一組等級／定數／版本／是否可玩
+@DataClassName('DbChart')
+class Charts extends Table {
+  TextColumn get songId => text()();
+
+  /// `dx`／`std`（之後可能有 `utage`）
+  TextColumn get type => text()();
+
+  /// `basic`…`remaster`（宴是原始字串）
+  TextColumn get difficulty => text()();
+
+  /// 日版顯示等級，例如 `13+`
+  TextColumn get levelJp => text()();
+
+  /// 日版定數；null 表示沒有真正的定數（上游只有等級）
+  RealColumn get constantJp => real().nullable()();
+  IntColumn get versionJpId => integer().nullable()();
+  BoolColumn get inJp => boolean()();
+
+  /// 國際版等級（發佈端已套用國際版覆寫，沒有覆寫就等於日版）
+  TextColumn get levelIntl => text()();
+  RealColumn get constantIntl => real().nullable()();
+  IntColumn get versionIntlId => integer().nullable()();
+  BoolColumn get inIntl => boolean()();
+
+  /// 新曲枠（B15），匯入時依各地區的目前版本算好
+  BoolColumn get isNewJp => boolean().withDefault(const Constant(false))();
+  BoolColumn get isNewIntl => boolean().withDefault(const Constant(false))();
+
+  /// 新的目錄資料裡沒有這個譜面
+  BoolColumn get removed => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {songId, type, difficulty};
+}
+
+/// 版本（精簡格式的 `versions`）
+@DataClassName('DbVersion')
+class Versions extends Table {
+  /// 在 `versions` 陣列裡的位置（0 起算），越大越新
+  IntColumn get id => integer()();
+  TextColumn get name => text().unique()();
+  TextColumn get abbr => text().nullable()();
+  TextColumn get releaseDate => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 目前目錄資料的版本，只有一列（id = 1）
+@DataClassName('DbCatalogMeta')
+class CatalogMeta extends Table {
+  // drift 文件的 check 寫法就是在 getter 裡引用自己
+  // ignore: recursive_getters
+  IntColumn get id => integer().check(id.equals(1))();
+
+  /// 資料版本（精簡格式的 `dataVersion`，例如 `2026-12-11+0123456789ab`）。
+  /// 只比對一不一樣，不比大小
+  TextColumn get dataVersion => text()();
+
+  /// 精簡格式的 `formatVersion`
+  IntColumn get formatVersion => integer()();
+
+  /// 上游資料日期（精簡格式的 `sourceDate`），給設定頁顯示
+  TextColumn get sourceDate => text().nullable()();
+
+  /// `bundled`（內建在 app）或 `ota`
+  TextColumn get source => text()();
+  DateTimeColumn get importedAt => dateTime()();
+  IntColumn get songCount => integer()();
+  IntColumn get chartCount => integer()();
+  IntColumn get currentVersionJpId => integer().nullable()();
+  IntColumn get currentVersionIntlId => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// ---------------------------------------------------------------- 使用者資料
+
+/// 各譜面的最佳成績（官方成績清單頁）。
+///
+/// `song_id` 是 null 表示「未對應」：曲名對不到目錄，換資料後會再對一次。
+/// 已對應的成績 `(song_id, type, difficulty)` 不重複（SQLite 的 unique 允許多個 NULL）。
+@DataClassName('DbBestRecord')
+@TableIndex(
+  name: 'best_records_chart',
+  columns: {#songId, #type, #difficulty},
+  unique: true,
+)
+@TableIndex(name: 'best_records_raw_title', columns: {#rawTitle})
+class BestRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get songId => text().nullable()();
+  TextColumn get type => text()();
+  TextColumn get difficulty => text()();
+
+  /// 達成率 ×10000，例如 100.5113% → 1005113
+  IntColumn get achievement => integer()();
+  IntColumn get dxScore => integer().nullable()();
+  IntColumn get dxScoreMax => integer().nullable()();
+
+  /// `fc`／`fcp`／`ap`／`app`，null 表示沒有（實際代碼由 T14 決定）
+  TextColumn get fc => text().nullable()();
+
+  /// `sync`／`fs`／`fsp`／`fsd`／`fsdp`，null 表示沒有（實際代碼由 T14 決定）
+  TextColumn get fs => text().nullable()();
+
+  // 同步當下頁面上的原始資訊，換資料後重新對應用
+  /// 原始曲名，不 trim
+  TextColumn get rawTitle => text()();
+  TextColumn get rawCategory => text().nullable()();
+  TextColumn get rawLevel => text().nullable()();
+
+  /// 官方封面檔名（例如 `7cc92964b5148cca.png`），成績清單頁沒有
+  TextColumn get rawImageName => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+/// 每一次遊玩（官方最近遊玩頁，T18）。
+///
+/// 去重複的鍵：`(played_at, track, raw_title, type, difficulty)`。
+/// 用原始曲名而不是 song_id，重新對應後鍵也不會變。
+@DataClassName('DbPlay')
+@TableIndex(
+  name: 'plays_dedup',
+  columns: {#playedAt, #track, #rawTitle, #type, #difficulty},
+  unique: true,
+)
+@TableIndex(name: 'plays_chart', columns: {#songId, #type, #difficulty})
+@TableIndex(name: 'plays_played_at', columns: {#playedAt})
+class Plays extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// 官方頁面上的遊玩時間（精確到分）
+  DateTimeColumn get playedAt => dateTime()();
+
+  /// TRACK 01～04；頁面上拿不到時存 0
+  IntColumn get track => integer().withDefault(const Constant(0))();
+  TextColumn get songId => text().nullable()();
+  TextColumn get type => text()();
+  TextColumn get difficulty => text()();
+
+  /// 達成率 ×10000
+  IntColumn get achievement => integer()();
+  IntColumn get dxScore => integer().nullable()();
+  IntColumn get dxScoreMax => integer().nullable()();
+  TextColumn get fc => text().nullable()();
+  TextColumn get fs => text().nullable()();
+
+  /// 遊玩當時的定數（可不填）。之後定數調整了，還能顯示當時的 rating
+  RealColumn get constantAtPlay => real().nullable()();
+  TextColumn get rawTitle => text()();
+  TextColumn get rawCategory => text().nullable()();
+  TextColumn get rawLevel => text().nullable()();
+  TextColumn get rawImageName => text().nullable()();
+  DateTimeColumn get importedAt => dateTime()();
+}
+
+/// 每次同步後的 Rating 快照。換目錄時不回頭重算
+@DataClassName('DbRatingSnapshot')
+@TableIndex(name: 'rating_snapshots_taken_at', columns: {#takenAt})
+class RatingSnapshots extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get takenAt => dateTime()();
+  IntColumn get total => integer()();
+  IntColumn get newTotal => integer()();
+  IntColumn get oldTotal => integer()();
+
+  /// 官方頁面顯示的 Rating（拿來核對，可不填）
+  IntColumn get officialRating => integer().nullable()();
+
+  /// 計算時用的目錄版本（`catalog_meta.data_version`）
+  TextColumn get catalogDataVersion => text().nullable()();
+}

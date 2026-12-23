@@ -1,0 +1,117 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../domain/rating_view.dart';
+import '../../widgets/widgets.dart';
+
+/// 推薦提升卡：B50 裡打到 SSS+ 能多拿最多分的幾首。
+///
+/// [suggestions] 由 `suggestImprovements` 算好傳進來。
+class SuggestionCard extends StatelessWidget {
+  const SuggestionCard({super.key, required this.suggestions});
+
+  final List<RatingSuggestion> suggestions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    return AppCard(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          spacing: AppSpacing.sm,
+          children: [
+            Flexible(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  '推薦提升',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.heading.copyWith(color: colors.accent),
+                ),
+              ),
+            ),
+            Flexible(
+              child: Text(
+                '打到 SSS+ 可加分',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.small.copyWith(color: colors.textMuted),
+              ),
+            ),
+          ],
+        ),
+        if (suggestions.isEmpty)
+          Text(
+            'B50 都已經 SSS+ 了',
+            style: AppText.small.copyWith(color: colors.textMuted),
+          )
+        else
+          for (final s in suggestions) _SuggestionRow(suggestion: s),
+      ],
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({required this.suggestion});
+
+  final RatingSuggestion suggestion;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    final r = suggestion.record;
+    final chart = r.chart;
+    return MergeSemantics(
+      child: Row(
+        spacing: AppSpacing.md,
+        children: [
+          Jacket(title: chart.title, size: 40),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  chart.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
+                ),
+                Text(
+                  '${difficultyShortLabel(chart.difficulty)} '
+                  '${chart.constant.toStringAsFixed(1)} · '
+                  '${formatAchievementFloor(r.achievement)}% → '
+                  '${suggestion.targetRank}',
+                  // 大字級時換行，不要把目標評價截掉。
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small
+                      .merge(AppText.number)
+                      .copyWith(color: colors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '+${suggestion.gain}',
+            maxLines: 1,
+            style: AppText.number.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: colors.positive,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

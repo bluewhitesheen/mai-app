@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12（API 31）以上的備份規則，manifest 的 android:dataExtractionRules 指到這裡。
+  Android 11 以下用的是 backup_rules.xml（android:fullBackupContent），兩份要一起改。
+  文件：https://developer.android.com/identity/data/autobackup#include-exclude-android-12
+
+  只寫 exclude、不寫 include：其他資料照預設全部備份，只拿掉下面列的。
+
+  app_webview/：WebView（flutter_inappwebview）的資料夾，在 app 資料目錄根部
+  （Context.getDir("webview")），所以 domain 用 root。裡面的 Default/Cookies 存著
+  maimai DX NET（SEGA）的登入 cookie，拿到的人能直接登入，不能上傳雲端或帶到別台裝置。
+  WebView 的 HTTP 快取在 cache/WebView/，cache 本來就不會備份。
+
+  T16 的資料庫：要不要備份還沒決定（成績可以重抓）。之後決定不備份的話，
+  在兩個區塊都加 exclude（drift 檔案的實際位置要先確認，path_provider 的
+  documents 目錄在 Android 是 app_flutter/，一樣是 root domain）。
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="app_webview/" />
+    </device-transfer>
+</data-extraction-rules>

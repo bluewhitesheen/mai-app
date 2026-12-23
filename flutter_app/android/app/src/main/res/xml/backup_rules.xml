@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11（API 30）以下的備份規則，manifest 的 android:fullBackupContent 指到這裡。
+  Android 12 以上改用 data_extraction_rules.xml，這份會被忽略；兩份要一起改。
+  文件：https://developer.android.com/identity/data/autobackup#include-exclude-android-11
+
+  排除 WebView 的資料夾（含 maimai DX NET 的登入 cookie），原因見 data_extraction_rules.xml。
+  T16 的資料庫要不要備份之後再決定，規則也加在這裡。
+-->
+<full-backup-content>
+    <exclude domain="root" path="app_webview/" />
+</full-backup-content>
