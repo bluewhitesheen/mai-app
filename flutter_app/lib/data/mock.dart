@@ -4,6 +4,7 @@ library;
 
 import '../domain/player.dart';
 import '../domain/rating.dart';
+import '../domain/rating_trend.dart';
 import '../domain/sessions.dart';
 
 /// 玩家資料。`lastSync` 是第一次讀取時的 3 小時前。
@@ -113,4 +114,55 @@ List<Play> buildMockPlays(DateTime now) {
     }
   }
   return List.unmodifiable(result);
+}
+
+/// 最近 120 天的 rating snapshot（舊到新），以第一次讀取的時間為基準。
+/// 最新一筆等於 [bestRecords] 現在的 B50。
+final List<RatingSnapshot> ratingSnapshots = buildMockRatingSnapshots(
+  DateTime.now(),
+);
+
+/// 以 [now] 為基準產生假 rating snapshot，形狀照資料表 `rating_snapshots`。
+///
+/// 大約每 3 天同步一次（晚上 21～23 點），最後一筆在 [now] 的 3 小時前
+/// （和 [player] 的上次同步一樣）。分數從最新一筆（[current]，預設是
+/// [bestRecords] 的 B50）往回扣：約一半的同步沒有變，其餘舊曲 +0～7、
+/// 新曲 +0～5。固定 seed，同一個 [now] 每次結果一樣。公開出來是為了測試。
+List<RatingSnapshot> buildMockRatingSnapshots(DateTime now, {B50? current}) {
+  final rand = _seeded(19);
+  final b50 = current ?? computeB50(bestRecords);
+  final today = DateTime(now.year, now.month, now.day);
+  final times = <DateTime>[];
+  for (var d = 120; d >= 1; d--) {
+    if (rand() > 0.33) continue;
+    final minutes = 21 * 60 + (rand() * 120).floor();
+    times.add(
+      DateTime(
+        today.year,
+        today.month,
+        today.day - d,
+      ).add(Duration(minutes: minutes)),
+    );
+  }
+  times.add(now.subtract(const Duration(hours: 3)));
+
+  var oldTotal = b50.oldTotal;
+  var newTotal = b50.newTotal;
+  final result = <RatingSnapshot>[];
+  for (var i = times.length - 1; i >= 0; i--) {
+    result.add(
+      RatingSnapshot(
+        takenAt: times[i],
+        total: oldTotal + newTotal,
+        newTotal: newTotal,
+        oldTotal: oldTotal,
+        officialRating: oldTotal + newTotal,
+      ),
+    );
+    // 往回推：這一筆和前一筆之間漲了多少
+    if (rand() < 0.5) continue;
+    oldTotal -= (rand() * 8).floor();
+    newTotal -= (rand() * 6).floor();
+  }
+  return List.unmodifiable(result.reversed);
 }

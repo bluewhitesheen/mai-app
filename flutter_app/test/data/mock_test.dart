@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/mock.dart';
 import 'package:mai_app/domain/rating.dart';
+import 'package:mai_app/domain/rating_trend.dart';
 import 'package:mai_app/domain/sessions.dart';
 
 void main() {
@@ -54,5 +55,43 @@ void main() {
   test('player', () {
     expect(player.name, 'NIGHTOWL');
     expect(player.lastSync.isBefore(DateTime.now()), isTrue);
+  });
+
+  test('假 rating snapshot：固定 seed、最新一筆等於 B50、只漲不跌', () {
+    final now = DateTime(2026, 12, 22, 15);
+    final ss = buildMockRatingSnapshots(now);
+    final b50 = computeB50(bestRecords);
+
+    // 用固定日期跑出來的值，改演算法或 seed 會變
+    expect(ss, hasLength(38));
+    expect(ss.first.takenAt, DateTime(2026, 8, 24, 21));
+    expect(ss.first.total, 5721);
+    expect(ss.last.takenAt, now.subtract(const Duration(hours: 3)));
+    expect(ss.last.total, b50.total);
+    expect(ss.last.oldTotal, b50.oldTotal);
+    expect(ss.last.newTotal, b50.newTotal);
+
+    // 同一個 now 跑兩次一樣
+    expect(
+      buildMockRatingSnapshots(now).map((s) => (s.takenAt, s.total)),
+      ss.map((s) => (s.takenAt, s.total)),
+    );
+    for (final (i, s) in ss.indexed) {
+      expect(s.total, s.oldTotal + s.newTotal);
+      expect(s.officialRating, s.total);
+      if (i == 0) continue;
+      expect(s.takenAt.isAfter(ss[i - 1].takenAt), isTrue);
+      expect(s.oldTotal, greaterThanOrEqualTo(ss[i - 1].oldTotal));
+      expect(s.newTotal, greaterThanOrEqualTo(ss[i - 1].newTotal));
+    }
+
+    // 畫得出走勢、有「最近 +N」
+    final trend = buildRatingTrend(ss, now: now)!;
+    expect(trend.change, 68);
+    expect(latestRatingChange(ss)!.delta, 2);
+  });
+
+  test('ratingSnapshots 最新一筆等於假成績的 B50', () {
+    expect(ratingSnapshots.last.total, computeB50(bestRecords).total);
   });
 }

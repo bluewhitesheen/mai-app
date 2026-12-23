@@ -2,16 +2,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../domain/rating.dart';
+import '../../domain/rating_trend.dart';
 import '../../widgets/widgets.dart';
+import 'rating_trend_chart.dart';
 
-/// Rating 頁最上面的總分卡：DX RATING、總分、舊曲 B35／新曲 B15 小計。
+/// Rating 頁最上面的總分卡：DX RATING（右邊「最近 +N · 月/日」）、總分、
+/// 舊曲 B35／新曲 B15 小計、Rating 走勢（[RatingTrendSection]）。
 ///
-/// 設計稿的「最近 +N」、和官方是否一致、走勢圖都要 rating snapshot，
-/// 等 T17／T19；先跟原型一樣留一行說明。
+/// 設計稿的「和官方是否一致」、新曲枠版本名還沒做（T17 有官方 rating 後）。
 class RatingTotalCard extends StatelessWidget {
-  const RatingTotalCard({super.key, required this.b50});
+  const RatingTotalCard({
+    super.key,
+    required this.b50,
+    this.trend,
+    this.recentChange,
+    this.snapshotCount = 0,
+  });
 
   final B50 b50;
+
+  /// 走勢；null 顯示空狀態。
+  final RatingTrend? trend;
+
+  /// 「最近 +N」；null 不顯示。
+  final RatingChange? recentChange;
+
+  /// 全部快照的數量（空狀態文字用）。
+  final int snapshotCount;
 
   @override
   Widget build(BuildContext context) {
@@ -19,13 +36,32 @@ class RatingTotalCard extends StatelessWidget {
     return AppCard(
       spacing: AppSpacing.sm,
       children: [
-        Text(
-          'DX RATING',
-          style: AppText.small.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            color: colors.accent,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: AppSpacing.sm,
+          children: [
+            Flexible(
+              child: Text(
+                'DX RATING',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.small.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: colors.accent,
+                ),
+              ),
+            ),
+            if (recentChange case final change?)
+              Flexible(
+                child: Pill(
+                  label:
+                      '最近 ${formatSignedDelta(change.delta)} · '
+                      '${formatMonthDay(change.at)}',
+                  tone: change.delta > 0 ? PillTone.positive : PillTone.normal,
+                ),
+              ),
+          ],
         ),
         Text(
           '${b50.total}',
@@ -43,10 +79,7 @@ class RatingTotalCard extends StatelessWidget {
               .merge(AppText.number)
               .copyWith(color: colors.textSecondary),
         ),
-        Text(
-          'Rating 走勢圖之後加入（需要同步紀錄）',
-          style: AppText.small.copyWith(color: colors.textMuted),
-        ),
+        RatingTrendSection(trend: trend, snapshotCount: snapshotCount),
       ],
     );
   }
