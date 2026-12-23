@@ -11,9 +11,11 @@
   maimai DX NET（SEGA）的登入 cookie，拿到的人能直接登入，不能上傳雲端或帶到別台裝置。
   WebView 的 HTTP 快取在 cache/WebView/，cache 本來就不會備份。
 
-  T16 的資料庫：要不要備份還沒決定（成績可以重抓）。之後決定不備份的話，
-  在兩個區塊都加 exclude（drift 檔案的實際位置要先確認，path_provider 的
-  documents 目錄在 Android 是 app_flutter/，一樣是 root domain）。
+  資料庫：實際位置是 files/mai_app.sqlite（getApplicationSupportDirectory，
+  /data/user/0/<package>/files/，domain 是 file）。使用者 2026-12-22 決定跟著備份：
+  遊玩紀錄與 Rating 走勢是 app 自己累積的，丟了重抓不回來；裡面沒有登入資料。
+  所以這裡不排除。哪天改成不備份，兩份規則都要加
+  <exclude domain="file" path="mai_app.sqlite" />（連同 -wal、-shm、-journal）。
 -->
 <data-extraction-rules>
     <cloud-backup>

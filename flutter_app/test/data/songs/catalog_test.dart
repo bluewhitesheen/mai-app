@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/songs/catalog.dart';
 
@@ -9,24 +7,38 @@ void main() {
   group('fixture', () {
     final catalog = loadCatalogSample();
 
-    test('基本欄位、宴預設不匯入', () {
-      expect(catalog.updateTime, '2026-12-04T13:15:27.784Z');
+    test('基本欄位', () {
+      expect(catalog.formatVersion, catalogFormatVersion);
+      expect(catalog.dataVersion, startsWith('2026-12-11+'));
+      expect(catalog.sourceDate, '2026-12-11');
       expect(catalog.versions, hasLength(28));
       expect(catalog.versions.first.name, 'maimai');
+      expect(catalog.versions.first.abbr, 'maimai (真)');
       expect(catalog.versions.last.name, 'MAGiCAL');
       expect(catalog.versions.last.releaseDate, '2026-09-17');
-      expect(catalog.songs, hasLength(15));
-      expect(catalog.songs.any((s) => s.isUtage), isFalse);
-      expect(catalog.charts.any((c) => c.type == ChartTypeCode.utage), isFalse);
+      expect(catalog.songs, hasLength(16));
 
       final link = catalog.songs.firstWhere((s) => s.id == 'Link');
       expect(link.title, 'Link');
       expect(link.category, 'maimai');
       expect(link.bpm, 132);
       expect(link.versionId, versionIdOf(catalog, 'maimai PLUS'));
-      final link2 = catalog.songs.firstWhere((s) => s.id == 'Link (2)');
+      expect(link.releaseDate, '2013-03-14');
+      expect(link.isLocked, isFalse);
+      expect(link.comment, isNull);
+      final link2 = catalog.songs.firstWhere(
+        (s) => s.id == 'Link（niconico＆ボーカロイド）',
+      );
       expect(link2.title, 'Link');
       expect(link2.category, 'niconico＆ボーカロイド');
+    });
+
+    test('宴不在檔案裡', () {
+      expect(catalog.songs.any((s) => s.isUtage), isFalse);
+      expect(catalog.songs.any((s) => s.category == '宴会場'), isFalse);
+      expect(catalog.charts.any((c) => c.type == ChartTypeCode.utage), isFalse);
+      // 不是宴的 Love You 還在
+      expect(catalog.songs.where((s) => s.title == 'Love You'), hasLength(1));
     });
 
     test('全形空白標題不 trim', () {
@@ -34,7 +46,7 @@ void main() {
       expect(s.title, '\u3000');
     });
 
-    test('定數：internalLevel 是 null 就存 null，不用估計值', () {
+    test('定數：null 表示沒有真正的定數', () {
       final basic = chartOf(catalog, 'Link', 'std', 'basic');
       expect(basic.levelJp, '6');
       expect(basic.constantJp, isNull);
@@ -42,7 +54,7 @@ void main() {
       expect(chartOf(catalog, 'Link', 'std', 'remaster').constantJp, 13.5);
     });
 
-    test('國際版用 regionOverrides.intl', () {
+    test('國際版的值', () {
       final w = chartOf(catalog, 'ワードワードワード', 'dx', 'master');
       expect((w.levelJp, w.constantJp), ('13+', 13.7));
       expect((w.levelIntl, w.constantIntl), ('13', 13.4));
@@ -51,13 +63,18 @@ void main() {
       final e = chartOf(catalog, 'ワードワードワード', 'dx', 'expert');
       expect((e.levelIntl, e.constantIntl), ('9+', 9.9));
 
-      // 只覆寫了等級、沒覆寫定數：日版定數對不上，國際版存 null
+      // 只覆寫了等級、上游沒給國際版定數：國際版存 null
       final love = chartOf(catalog, 'Love You', 'std', 'advanced');
       expect((love.levelJp, love.constantJp), ('7', 7.5));
       expect((love.levelIntl, love.constantIntl), ('6', null));
+
+      // 只有定數不同
+      final saika = chartOf(catalog, 'Saika', 'dx', 'master');
+      expect((saika.levelJp, saika.constantJp), ('12+', 12.6));
+      expect((saika.levelIntl, saika.constantIntl), ('12+', 12.7));
     });
 
-    test('版本：譜面沒有 version 用歌曲的，國際版覆寫 version', () {
+    test('版本與收錄', () {
       final t = chartOf(catalog, '全世界共通リズム感テスト', 'std', 'master');
       expect(t.inJp, isFalse);
       expect(t.inIntl, isTrue);
@@ -67,6 +84,10 @@ void main() {
       final m = chartOf(catalog, '魔法仕掛けのファンタジア', 'dx', 'master');
       expect(m.versionJpId, versionIdOf(catalog, 'MAGiCAL'));
       expect(m.versionIntlId, versionIdOf(catalog, 'CiRCLE PLUS'));
+
+      final only = chartOf(catalog, '物語はここから', 'dx', 'master');
+      expect(only.inJp, isTrue);
+      expect(only.inIntl, isFalse);
     });
 
     test('目前版本與新曲：日版 MAGiCAL＋CiRCLE PLUS、國際版 CiRCLE PLUS＋CiRCLE', () {
@@ -80,7 +101,7 @@ void main() {
       // CiRCLE PLUS：兩邊都是新曲
       expect(master('KNØCK ØUT!!').isNewIntl, isTrue);
       expect(master('KNØCK ØUT!!').isNewJp, isTrue);
-      // MAGiCAL（國際版覆寫成 CiRCLE PLUS）
+      // MAGiCAL（國際版是 CiRCLE PLUS）
       expect(master('魔法仕掛けのファンタジア').isNewJp, isTrue);
       expect(master('魔法仕掛けのファンタジア').isNewIntl, isTrue);
       // PRiSM PLUS：兩邊都是舊曲
@@ -88,24 +109,23 @@ void main() {
       expect(master('Fraq').isNewJp, isFalse);
     });
 
-    test('已下架的譜面：in_jp／in_intl 都是 false，但還是會匯入', () {
+    test('新曲旗標用檔案的 currentVersion，不是從譜面算', () {
+      final json = loadCatalogSampleJson();
+      final prism = versionIdOf(catalog, 'PRiSM PLUS');
+      json['currentVersion'] = {'jp': prism, 'intl': prism};
+      final c = parseCatalog(json);
+      expect(c.currentVersionIntl, prism);
+      expect(chartOf(c, 'Fraq', 'dx', 'master').isNewIntl, isTrue);
+      expect(chartOf(c, 'KNØCK ØUT!!', 'dx', 'master').isNewIntl, isTrue);
+      expect(chartOf(c, 'CiRCLE CAMPAiGN', 'dx', 'master').isNewJp, isTrue);
+      expect(chartOf(c, 'TRUST', 'std', 'master').isNewJp, isFalse);
+    });
+
+    test('兩區都下架的譜面：in_jp／in_intl 都是 false，但還是會匯入', () {
       final c = chartOf(catalog, '君の知らない物語', 'std', 'master');
       expect(c.inJp, isFalse);
       expect(c.inIntl, isFalse);
       expect(c.constantJp, isNull);
-    });
-
-    test('includeUtage：宴可以存進同一組資料表', () {
-      final withUtage = loadCatalogSample(includeUtage: true);
-      final utage = withUtage.songs.firstWhere((s) => s.id == '(宴) Love You');
-      expect(utage.isUtage, isTrue);
-      expect(utage.title, 'Love You');
-      final chart = chartOf(withUtage, '(宴) Love You', 'utage', '【協】');
-      expect(chart.levelJp, '*');
-      expect(chart.constantJp, isNull);
-      expect(chart.isNewJp, isFalse);
-      // 宴不影響目前版本
-      expect(withUtage.currentVersionJp, catalog.currentVersionJp);
     });
 
     test('newChartFlags 可以指定目前版本（之後讓使用者選版本用）', () {
@@ -120,51 +140,141 @@ void main() {
       );
       expect(fraq.isNewIntl, isTrue);
     });
+
+    test('currentVersionOf 和檔案裡的值一致', () {
+      expect(
+        currentVersionOf(catalog.charts, intl: false),
+        catalog.currentVersionJp,
+      );
+      expect(
+        currentVersionOf(catalog.charts, intl: true),
+        catalog.currentVersionIntl,
+      );
+    });
+
+    test('忽略不認得的欄位', () {
+      final json = loadCatalogSampleJson();
+      json['somethingNew'] = {'x': 1};
+      final songs = [
+        for (final s in json['songs']! as List)
+          {...(s as Map), 'romaji': 'xxx'},
+      ];
+      json['songs'] = songs;
+      final c = parseCatalog(json);
+      expect(c.songs, hasLength(16));
+      expect(c.charts, hasLength(catalog.charts.length));
+    });
   });
 
-  test('格式錯誤丟 FormatException', () {
-    expect(() => parseCatalog([]), throwsFormatException);
-    expect(() => parseCatalog({'songs': []}), throwsFormatException);
-    expect(
-      () => parseCatalog({
-        'updateTime': 'x',
-        'versions': [],
-        'songs': [
-          {'songId': 'a', 'title': 'a', 'category': 'maimai', 'sheets': 'x'},
-        ],
-      }),
-      throwsFormatException,
-    );
+  group('格式錯誤', () {
+    test('formatVersion 不是 1 丟 UnsupportedCatalogFormatException', () {
+      final json = loadCatalogSampleJson()..['formatVersion'] = 2;
+      expect(
+        () => parseCatalog(json),
+        throwsA(
+          isA<UnsupportedCatalogFormatException>().having(
+            (e) => e.formatVersion,
+            'formatVersion',
+            2,
+          ),
+        ),
+      );
+      // 是 FormatException 的子類別，呼叫端可以一起接
+      expect(() => parseCatalog(json), throwsFormatException);
+    });
+
+    test('formatVersion 不是 1 時，就算其他內容完全看不懂也是格式版本錯誤', () {
+      expect(
+        () => parseCatalog({'formatVersion': 2, 'songs': 'x'}),
+        throwsA(isA<UnsupportedCatalogFormatException>()),
+      );
+    });
+
+    test('其他格式錯誤丟 FormatException', () {
+      expect(() => parseCatalog([]), throwsFormatException);
+      // 沒有 formatVersion（例如舊的 data.json）
+      expect(() => parseCatalog({'songs': []}), throwsFormatException);
+      expect(
+        () => parseCatalog({
+          'updateTime': 'x',
+          'versions': [],
+          'songs': [
+            {'songId': 'a', 'title': 'a', 'category': 'maimai', 'sheets': 'x'},
+          ],
+        }),
+        throwsFormatException,
+      );
+
+      Map<String, Object?> withFirstChart(Object? Function(Map c) edit) {
+        final json = loadCatalogSampleJson();
+        final song = (json['songs']! as List).first as Map;
+        final chart = (song['charts'] as List).first as Map;
+        edit(chart);
+        return json;
+      }
+
+      expect(
+        () => parseCatalog(withFirstChart((c) => c['type'] = 'utage')),
+        throwsFormatException,
+      );
+      expect(
+        () => parseCatalog(withFirstChart((c) => c['jp'] = ['13', 13.0, 0])),
+        throwsFormatException,
+      );
+      expect(
+        () => parseCatalog(
+          withFirstChart((c) => c['intl'] = ['13', 13.0, 99, true]),
+        ),
+        throwsFormatException,
+      );
+
+      final dup = loadCatalogSampleJson();
+      final songs = dup['songs']! as List;
+      songs.add(songs.first);
+      expect(() => parseCatalog(dup), throwsFormatException);
+    });
   });
 
-  test('完整 data.json 可以轉換', () {
-    if (!fullDataJson.existsSync()) {
-      markTestSkipped('找不到 repo 根目錄的 data.json');
-      return;
-    }
-    final json = jsonDecode(fullDataJson.readAsStringSync());
-    final catalog = parseCatalog(json);
+  test('內建的完整資料（assets/catalog.json）', () {
+    final catalog = loadBundledCatalogFile();
 
-    // T15 報告的數字：1893 首、7531 譜面，其中宴 183 首／183 譜面
-    expect(catalog.songs, hasLength(1893 - 183));
-    expect(catalog.charts, hasLength(7531 - 183));
-    expect(catalog.songs.map((s) => s.id).toSet(), hasLength(1710));
+    expect(catalog.formatVersion, catalogFormatVersion);
+    expect(catalog.dataVersion, '2026-12-11+b2f5ecf34b94');
+    expect(catalog.sourceDate, '2026-12-11');
+
+    // songs.json 2026-12-11：不含宴 1714 首、7364 譜面
+    expect(catalog.songs, hasLength(1714));
+    expect(catalog.charts, hasLength(7364));
     expect(
       catalog.charts.map((c) => (c.songId, c.type, c.difficulty)).toSet(),
       hasLength(catalog.charts.length),
     );
-    expect(catalog.songs.where((s) => s.title == 'Link'), hasLength(2));
+    expect(catalog.songs.any((s) => s.isUtage), isFalse);
+    expect(
+      catalog.songs.where((s) => s.title == 'Link').map((s) => s.id),
+      unorderedEquals(['Link', 'Link（niconico＆ボーカロイド）']),
+    );
     expect(catalog.songs.where((s) => s.title == '\u3000'), hasLength(1));
 
     expect(catalog.currentVersionJp, versionIdOf(catalog, 'MAGiCAL'));
     expect(catalog.currentVersionIntl, versionIdOf(catalog, 'CiRCLE PLUS'));
+    expect(
+      currentVersionOf(catalog.charts, intl: false),
+      catalog.currentVersionJp,
+    );
+    expect(
+      currentVersionOf(catalog.charts, intl: true),
+      catalog.currentVersionIntl,
+    );
 
     final intl = catalog.charts.where((c) => c.inIntl).toList();
-    expect(intl, hasLength(6112));
-    // 報告 §3.3：國際版新曲 546 個譜面
-    expect(intl.where((c) => c.isNewIntl), hasLength(546));
+    expect(intl, hasLength(6120));
+    expect(intl.where((c) => c.isNewIntl), hasLength(554));
+    final jp = catalog.charts.where((c) => c.inJp).toList();
+    expect(jp, hasLength(6544));
+    expect(jp.where((c) => c.isNewJp), hasLength(488));
 
-    // 可玩的 Lv7 以上譜面都有定數（報告 §2）
+    // 可玩的 Lv7 以上譜面都有定數
     double levelValue(String l) =>
         double.parse(l.replaceAll('+', '')) + (l.endsWith('+') ? 0.6 : 0);
     for (final c in catalog.charts) {
@@ -180,5 +290,6 @@ void main() {
       }
     }
     expect(catalog.charts.every((c) => c.versionJpId != null), isTrue);
+    expect(catalog.charts.every((c) => c.versionIntlId != null), isTrue);
   });
 }

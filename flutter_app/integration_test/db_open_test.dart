@@ -27,24 +27,27 @@ void main() {
       // ignore: avoid_print
       print('[db-smoke] path=$path sqlite=${version.read<String>('v')}');
 
+      // 精簡格式的最小形狀（格式見 README「歌曲資料格式」）
       final catalog = parseCatalog({
-        'updateTime': '2026-12-04T13:15:27.784Z',
+        'formatVersion': catalogFormatVersion,
+        'dataVersion': '2026-12-11+000000000000',
+        'currentVersion': {'jp': 0, 'intl': 0},
         'versions': [
-          {'version': 'maimai'},
+          {'name': 'maimai'},
         ],
         'songs': [
           {
-            'songId': 'Link',
+            'id': 'Link',
             'title': 'Link',
+            'artist': 'Clean Tears feat. Youna',
             'category': 'maimai',
-            'sheets': [
+            'imageName': '721639140a9430475770fe5ba130c76e0298bc5bfa86db1fd5e624a4ed1f7af2.png',
+            'charts': [
               {
                 'type': 'std',
                 'difficulty': 'master',
-                'level': '12',
-                'internalLevel': '12.5',
-                'regions': {'jp': true, 'intl': true},
-                'version': 'maimai',
+                'jp': ['12', 12.5, 0, true],
+                'intl': ['12', 12.5, 0, true],
               },
             ],
           },
@@ -60,6 +63,9 @@ void main() {
 
       final charts = await db.catalogDao.chartsForRegion(NetRegion.intl);
       expect(charts.single.constant, 12.5);
+      final meta = (await db.catalogDao.currentMeta())!;
+      expect(meta.dataVersion, '2026-12-11+000000000000');
+      expect(meta.formatVersion, catalogFormatVersion);
       expect(await db.recordsDao.latestSnapshots(1), hasLength(1));
       expect(File(path).existsSync(), isTrue);
     } finally {

@@ -15,7 +15,7 @@ import 'package:mai_app/data/songs/catalog.dart';
 
 /// 轉檔失敗（輸入格式對不上、id 撞號、目前版本和上游的 `new` 不一致…）
 class CatalogBuildException extends FormatException {
-  const CatalogBuildException(String message) : super(message);
+  const CatalogBuildException(super.message);
 }
 
 /// songs.json 的宴類別名稱
@@ -122,7 +122,9 @@ CatalogBuild buildCatalog(Object? songsJson) {
     for (final (j, c) in rawCharts.indexed) {
       final cw = '$where 的譜面[$j]';
       final ch = _list(c, cw);
-      if (ch.length != 10) throw CatalogBuildException('songs.json：$cw 不是 10 個欄位');
+      if (ch.length != 10) {
+        throw CatalogBuildException('songs.json：$cw 不是 10 個欄位');
+      }
       if (ch[0] == _utageTypeCode) continue;
       final type = _typeCodes[ch[0]];
       if (type == null) {
@@ -188,8 +190,12 @@ CatalogBuild buildCatalog(Object? songsJson) {
   // ---- 歌曲 id
   final ids = assignSongIds([
     for (final s in songs)
-      (title: s.title, category: s.category, version: s.version,
-        releaseDate: s.releaseDate),
+      (
+        title: s.title,
+        category: s.category,
+        version: s.version,
+        releaseDate: s.releaseDate,
+      ),
   ]);
 
   // ---- 檢查譜面不重複，順便算兩邊的目前版本
@@ -348,7 +354,10 @@ List<String>? missingSongIds(String oldJson, String newJson) {
   final before = idsOf(oldJson);
   final after = idsOf(newJson);
   if (before == null || after == null) return null;
-  return [for (final id in before) if (!after.contains(id)) id];
+  return [
+    for (final id in before)
+      if (!after.contains(id)) id,
+  ];
 }
 
 /// 精簡格式的文字：最上層每個鍵一行、`versions` 和 `songs` 每個元素一行，

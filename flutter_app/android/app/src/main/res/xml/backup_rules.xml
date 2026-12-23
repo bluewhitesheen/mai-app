@@ -5,7 +5,8 @@
   文件：https://developer.android.com/identity/data/autobackup#include-exclude-android-11
 
   排除 WebView 的資料夾（含 maimai DX NET 的登入 cookie），原因見 data_extraction_rules.xml。
-  T16 的資料庫要不要備份之後再決定，規則也加在這裡。
+  資料庫（files/mai_app.sqlite）跟著備份，不排除（使用者 2026-12-22 決定），
+  原因見 data_extraction_rules.xml。
 -->
 <full-backup-content>
     <exclude domain="root" path="app_webview/" />

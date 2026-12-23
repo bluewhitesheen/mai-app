@@ -201,7 +201,7 @@ void main() {
         newTotal: 4000,
         oldTotal: 11000 + i,
         officialRating: i == 4 ? 15004 : null,
-        catalogUpdateTime: '2026-12-04T13:15:27.784Z',
+        catalogDataVersion: '2026-12-11+b2f5ecf34b94',
       );
     }
     // 時間相同時，後寫的在前

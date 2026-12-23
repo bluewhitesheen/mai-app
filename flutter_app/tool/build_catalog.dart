@@ -90,8 +90,12 @@ void main(List<String> args) {
   stdout
     ..writeln('寫入 $out（${bytes.length} bytes）')
     ..writeln('  資料版本 ${built.dataVersion}')
-    ..writeln('  歌曲 ${built.songCount} 首、譜面 ${built.chartCount} 個'
-        '（略過宴 ${built.skippedUtageSongs} 首）')
-    ..writeln('  目前版本：日版 ${built.currentVersionJp}、'
-        '國際版 ${built.currentVersionIntl}');
+    ..writeln(
+      '  歌曲 ${built.songCount} 首、譜面 ${built.chartCount} 個'
+      '（略過宴 ${built.skippedUtageSongs} 首）',
+    )
+    ..writeln(
+      '  目前版本：日版 ${built.currentVersionJp}、'
+      '國際版 ${built.currentVersionIntl}',
+    );
 }

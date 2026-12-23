@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,16 +40,20 @@ void main() {
       source: 'bundled',
       now: t0,
     );
-    expect(r.songs, 15);
+    expect(r.songs, 16);
     expect(r.charts, sample.charts.length);
     expect(r.removedSongs, 0);
     expect(r.removedCharts, 0);
 
     final meta = (await db.catalogDao.currentMeta())!;
-    expect(meta.updateTime, '2026-12-04T13:15:27.784Z');
+    expect(meta.dataVersion, sample.dataVersion);
+    expect(meta.dataVersion, startsWith('2026-12-11+'));
+    expect(meta.formatVersion, 1);
+    expect(meta.sourceDate, '2026-12-11');
     expect(meta.source, 'bundled');
     expect(meta.importedAt.toUtc(), t0);
-    expect(meta.songCount, 15);
+    expect(meta.songCount, 16);
+    expect(meta.chartCount, sample.charts.length);
     expect(meta.currentVersionIntlId, versionIdOf(sample, 'CiRCLE PLUS'));
     expect(meta.currentVersionJpId, versionIdOf(sample, 'MAGiCAL'));
 
@@ -136,7 +138,9 @@ void main() {
     expect(r.rematched, 1); // KNØCK ØUT!! → 新 id
 
     final meta = (await db.catalogDao.currentMeta())!;
-    expect(meta.updateTime, '2027-01-01T00:00:00.000Z');
+    expect(meta.dataVersion, '2027-01-01+000000000000');
+    expect(meta.sourceDate, '2027-01-01');
+    expect(meta.formatVersion, 1);
     expect(meta.source, 'ota');
 
     // 成績都還在
@@ -211,25 +215,21 @@ void main() {
     final link = records.firstWhere(
       (x) => x.record.rawTitle == 'Link' && x.record.difficulty == 'master',
     );
-    expect(link.record.songId, 'Link (2)');
+    expect(link.record.songId, 'Link（niconico＆ボーカロイド）');
     final unknown = records.firstWhere(
       (x) => x.record.rawTitle == 'Link' && x.record.difficulty == 'expert',
     );
     expect(unknown.record.songId, isNull);
   });
 
-  test('完整 data.json 匯入兩次', () async {
-    if (!fullDataJson.existsSync()) {
-      markTestSkipped('找不到 repo 根目錄的 data.json');
-      return;
-    }
-    final catalog = parseCatalog(jsonDecode(fullDataJson.readAsStringSync()));
+  test('內建的完整資料（assets/catalog.json）匯入兩次', () async {
+    final catalog = loadBundledCatalogFile();
     final first = await db.catalogDao.replaceCatalog(
       catalog,
       source: 'bundled',
     );
-    expect(first.songs, 1710);
-    expect(first.charts, 7348);
+    expect(first.songs, 1714);
+    expect(first.charts, 7364);
     final again = await db.catalogDao.replaceCatalog(
       catalog,
       source: 'bundled',
@@ -237,13 +237,25 @@ void main() {
     expect(again.removedSongs, 0);
     expect(again.removedCharts, 0);
 
+    final meta = (await db.catalogDao.currentMeta())!;
+    expect(meta.dataVersion, catalog.dataVersion);
+    expect(meta.songCount, 1714);
+    expect(meta.chartCount, 7364);
+
     final intl = await db.catalogDao.chartsForRegion(NetRegion.intl);
-    expect(intl, hasLength(6112));
-    expect(intl.where((c) => c.isNew), hasLength(546));
+    expect(intl, hasLength(6120));
+    expect(intl.where((c) => c.isNew), hasLength(554));
+    final jp = await db.catalogDao.chartsForRegion(NetRegion.jp);
+    expect(jp, hasLength(6544));
+    expect(jp.where((c) => c.isNew), hasLength(488));
+    expect(
+      intl.where((c) => c.song.title == 'Link').map((c) => c.song.id).toSet(),
+      {'Link', 'Link（niconico＆ボーカロイド）'},
+    );
     final count = db.charts.songId.count();
     final row = await (db.selectOnly(
       db.charts,
     )..addColumns([count])).getSingle();
-    expect(row.read(count), 7348);
+    expect(row.read(count), 7364);
   });
 }

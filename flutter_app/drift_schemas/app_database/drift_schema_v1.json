@@ -431,10 +431,30 @@
             ]
           },
           {
-            "name": "update_time",
-            "getter_name": "updateTime",
+            "name": "data_version",
+            "getter_name": "dataVersion",
             "moor_type": "string",
             "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "format_version",
+            "getter_name": "formatVersion",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "source_date",
+            "getter_name": "sourceDate",
+            "moor_type": "string",
+            "nullable": true,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
@@ -934,8 +954,8 @@
             "dsl_features": []
           },
           {
-            "name": "catalog_update_time",
-            "getter_name": "catalogUpdateTime",
+            "name": "catalog_data_version",
+            "getter_name": "catalogDataVersion",
             "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
@@ -1167,7 +1187,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"catalog_meta\" (\"id\" INTEGER NOT NULL CHECK(\"id\" = 1), \"update_time\" TEXT NOT NULL, \"source\" TEXT NOT NULL, \"imported_at\" INTEGER NOT NULL, \"song_count\" INTEGER NOT NULL, \"chart_count\" INTEGER NOT NULL, \"current_version_jp_id\" INTEGER NULL, \"current_version_intl_id\" INTEGER NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"catalog_meta\" (\"id\" INTEGER NOT NULL CHECK(\"id\" = 1), \"data_version\" TEXT NOT NULL, \"format_version\" INTEGER NOT NULL, \"source_date\" TEXT NULL, \"source\" TEXT NOT NULL, \"imported_at\" INTEGER NOT NULL, \"song_count\" INTEGER NOT NULL, \"chart_count\" INTEGER NOT NULL, \"current_version_jp_id\" INTEGER NULL, \"current_version_intl_id\" INTEGER NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -1194,7 +1214,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"rating_snapshots\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"taken_at\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"new_total\" INTEGER NOT NULL, \"old_total\" INTEGER NOT NULL, \"official_rating\" INTEGER NULL, \"catalog_update_time\" TEXT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"rating_snapshots\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"taken_at\" INTEGER NOT NULL, \"total\" INTEGER NOT NULL, \"new_total\" INTEGER NOT NULL, \"old_total\" INTEGER NOT NULL, \"official_rating\" INTEGER NULL, \"catalog_data_version\" TEXT NULL);"
         }
       ]
     },

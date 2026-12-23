@@ -1,6 +1,6 @@
 # mai_app（Flutter 版）
 
-精簡版 maimai DX 查分 app。還在開發中：歌曲資料格式改版做到一半，`flutter test` 目前編譯不過。
+精簡版 maimai DX 查分 app，還在開發中。
 
 - Flutter 3.50.4 stable（Dart 3.14.4），裝在 `C:\dev\flutter`
 - Android package／iOS bundle id：`dev.yajusenpai.maiapp`
@@ -35,6 +35,7 @@ flutter build apk --release --split-per-abi     # 依 CPU 架構各出一個 APK
 flutter analyze
 flutter test
 dart run build_runner build   # drift 的資料表改了之後重新產生程式碼
+dart run tool/build_catalog.dart <songs.json>   # 重新產生內建歌曲資料（見「歌曲資料格式」）
 flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬器上開資料庫的冒煙測試（測完 app 會被移除，要重裝）
 ```
 
@@ -55,6 +56,62 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 5. `flutter test test/drift`
 
 `drift_schemas/` 和 `test/drift/app_database/generated/` 是產生的檔案，要一起進版控，不要手改。
+
+只有 v1 一個版本時，`make-migrations` 只會匯出 `drift_schema_v1.json`，不會重新產生 `generated/schema_v1.dart`（它在只有一個版本時跳過測試檔）。app 還沒發佈、要直接改 v1 時：刪掉 `drift_schema_v1.json` → `dart run drift_dev make-migrations` → `dart run drift_dev schema generate drift_schemas/app_database/ test/drift/app_database/generated/` → `flutter test test/drift`。
+
+## 歌曲資料格式
+
+app 只讀我們自己的精簡格式（`assets/catalog.json`，之後 OTA 也是同一個格式）。來源是 [JP-maimai-Net](https://github.com/KJLavender/JP-maimai-Net) 的 `data/songs.json`，由發佈端用轉檔工具轉出來：
+
+```bash
+dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json] [--allow-missing-ids]
+```
+
+- 同樣的輸入一定產生一模一樣的檔案。
+- 輸出檔已經存在時會比對歌曲 id：舊檔有、新檔沒有的 id 會列出來、不寫檔（exit 2）；確認是故意的再加 `--allow-missing-ids`。
+- 寫檔前會用 app 的 `parseCatalog` 讀一次。
+- 轉換在 `tool/src/catalog_builder.dart`，app 端解析在 `lib/data/songs/catalog.dart`，內建檔讀取在 `lib/data/songs/bundled_catalog.dart`。測試：`test/tool/build_catalog_test.dart`（本機有 `../../maimai-net/JP-maimai-Net` clone 時，會用完整的 songs.json 檢查譜面數）。
+- 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/songs_sample.json --out test/fixtures/catalog_sample.json`。
+- 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 songs.json 獨立數出來，不要抄測試的實際輸出。
+
+### 檔案格式
+
+UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一行，方便看 git diff。
+
+| 鍵 | 內容 |
+|---|---|
+| `formatVersion` | 目前是 `1`。只在**不相容**的改動時加一；app 讀到不是 1 就拒絕（`UnsupportedCatalogFormatException`）。新增欄位不用加，app 會忽略不認得的欄位 |
+| `dataVersion` | `<songs.json 的 updated>+<sha256 前 12 碼>`，例如 `2026-12-11+b2f5ecf34b94`。sha256 算的是「`dataVersion` 填空字串時」的整份輸出，可以重現。只拿來比對一不一樣，不要比大小 |
+| `sourceDate` | 上游資料日期（songs.json 的 `updated`），給畫面顯示 |
+| `currentVersion` | `{"jp": 版本索引, "intl": 版本索引}`，兩區的目前版本。新曲枠＝版本 ≥ 目前版本 − 1 |
+| `versions` | `[{"name", "abbr", "releaseDate"}]`，陣列位置就是版本索引，只能往後加 |
+| `songs` | 歌曲陣列，見下表。不收宴 |
+
+歌曲：
+
+| 鍵 | 內容 |
+|---|---|
+| `id` | 穩定的歌曲 id（見下面） |
+| `title` | 官方曲名，原樣保留、不 trim（有一首的曲名就是一個全形空白） |
+| `artist`、`category` | 藝術家、日文類別名稱（例如 `POPS＆アニメ`） |
+| `bpm` | 整數，可能是 null |
+| `version` | 歌曲的版本索引 |
+| `releaseDate` | `YYYY-MM-DD` |
+| `imageName` | 封面檔名（sha256 + `.png`），給之後的封面與官方封面對應 |
+| `locked` | 未解禁，只在 true 時出現 |
+| `comment` | 備註，非空才出現 |
+| `charts` | `[{"type", "difficulty", "jp", "intl"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |
+
+- 定數是 null：上游只有用等級估的值（估計旗標是 1），沒有真正的定數。
+- 國際版沒有覆寫時，`intl` 的等級、定數、版本等於日版；是否收錄看地區位元。
+- 兩區都下架的譜面照樣收（`[…, false]`），成績才對得回去。
+
+### 歌曲 id
+
+- 曲名不重複：id＝曲名（原樣）。
+- 曲名重複：**最舊的那首**（版本索引 → 發行日 → 在輸入裡的順序）用曲名，其他的用 `曲名（類別）`（全形括號）。之後再出同名歌，舊的 id 不會變。
+- 目前只有 `Link`（maimai）與 `Link（niconico＆ボーカロイド）`。
+- 加了類別還是撞號就轉檔失敗，要在 `assignSongIds` 加特例。
 
 ## 目錄
 

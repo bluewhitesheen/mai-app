@@ -383,13 +383,29 @@ class CatalogMeta extends Table with TableInfo {
     requiredDuringInsert: false,
     $customConstraints: 'NOT NULL CHECK (id = 1)',
   );
-  late final GeneratedColumn<String> updateTime = GeneratedColumn<String>(
-    'update_time',
+  late final GeneratedColumn<String> dataVersion = GeneratedColumn<String>(
+    'data_version',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> formatVersion = GeneratedColumn<int>(
+    'format_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> sourceDate = GeneratedColumn<String>(
+    'source_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
   );
   late final GeneratedColumn<String> source = GeneratedColumn<String>(
     'source',
@@ -442,7 +458,9 @@ class CatalogMeta extends Table with TableInfo {
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    updateTime,
+    dataVersion,
+    formatVersion,
+    sourceDate,
     source,
     importedAt,
     songCount,
@@ -867,9 +885,9 @@ class RatingSnapshots extends Table with TableInfo {
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
-  late final GeneratedColumn<String> catalogUpdateTime =
+  late final GeneratedColumn<String> catalogDataVersion =
       GeneratedColumn<String>(
-        'catalog_update_time',
+        'catalog_data_version',
         aliasedName,
         true,
         type: DriftSqlType.string,
@@ -884,7 +902,7 @@ class RatingSnapshots extends Table with TableInfo {
     newTotal,
     oldTotal,
     officialRating,
-    catalogUpdateTime,
+    catalogDataVersion,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;

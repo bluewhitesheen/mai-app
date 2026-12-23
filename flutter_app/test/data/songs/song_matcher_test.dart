@@ -60,7 +60,7 @@ void main() {
         difficulty: 'master',
         rawCategory: 'niconico＆VOCALOID',
       ),
-      'Link (2)',
+      'Link（niconico＆ボーカロイド）',
     );
   });
 
