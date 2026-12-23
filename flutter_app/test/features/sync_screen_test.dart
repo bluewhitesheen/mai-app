@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -5,9 +7,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/app/theme.dart';
+import 'package:mai_app/data/net/net_client.dart';
+import 'package:mai_app/data/net/net_player_fetcher.dart';
+import 'package:mai_app/data/net/net_player_parser.dart';
+import 'package:mai_app/data/net/net_record_parser.dart';
+import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
+import 'package:mai_app/data/songs/song_matcher.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
+import 'package:mai_app/providers/net_player_provider.dart';
+import 'package:mai_app/providers/net_records_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
 import 'package:mai_app/providers/net_session_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
@@ -33,7 +43,96 @@ GoRouter _router() => GoRouter(
   ],
 );
 
-Widget _wrap({double textScale = 1.0}) => ProviderScope(
+/// 假的抓取：每次呼叫回一個還沒完成的 [Completer]，測試自己決定結果。
+class _FakeFetcher implements NetPlayerFetcher {
+  final List<NetSession> calls = [];
+  final List<Completer<NetPlayer>> pending = [];
+
+  @override
+  Future<NetPlayer> fetchPlayer(NetSession session) {
+    calls.add(session);
+    final c = Completer<NetPlayer>();
+    pending.add(c);
+    return c.future;
+  }
+}
+
+/// 一次假的抓成績呼叫：測試自己呼叫進度 callback、決定結果。
+class _RecordsCall {
+  _RecordsCall(
+    this.session,
+    this.onPageStart,
+    this.onPageDone,
+    this.isCancelled,
+  );
+
+  final NetSession session;
+  final void Function(int, NetRecordPageSpec)? onPageStart;
+  final void Function(NetRecordPageResult)? onPageDone;
+  final bool Function()? isCancelled;
+  final Completer<NetRecordsResult> completer = Completer();
+}
+
+class _FakeRecordsFetcher implements NetRecordsFetcher {
+  final List<_RecordsCall> calls = [];
+
+  @override
+  Future<NetRecordsResult> fetchRecords(
+    NetSession session, {
+    void Function(int index, NetRecordPageSpec spec)? onPageStart,
+    void Function(NetRecordPageResult page)? onPageDone,
+    bool Function()? isCancelled,
+  }) {
+    final call = _RecordsCall(session, onPageStart, onPageDone, isCancelled);
+    calls.add(call);
+    return call.completer.future;
+  }
+}
+
+/// [spec] 難度的假結果：[played] 首有成績、[unplayed] 首沒有。
+NetRecordPageResult _recordPage(
+  NetRecordPageSpec spec, {
+  int played = 0,
+  int unplayed = 0,
+}) => NetRecordPageResult(
+  spec: spec,
+  records: [
+    for (var i = 0; i < played + unplayed; i++)
+      NetRecord(
+        title: 'Song $i',
+        difficulty: spec.difficulty,
+        type: 'dx',
+        level: '13',
+        achievement: i < played ? 1000000 : null,
+      ),
+  ],
+);
+
+Widget _wrap({
+  double textScale = 1.0,
+  NetPlayerFetcher? fetcher,
+  NetRecordsFetcher? recordsFetcher,
+}) => ProviderScope(
+  overrides: [
+    netPlayerFetcherProvider.overrideWithValue(fetcher ?? _FakeFetcher()),
+    netRecordsFetcherProvider.overrideWithValue(
+      recordsFetcher ?? _FakeRecordsFetcher(),
+    ),
+    // 歌曲資料只有 Song 0～2（DX MASTER）：其他的算對不到。
+    netSongMatcherProvider.overrideWith(
+      (ref) async => SongMatcher([
+        for (var i = 0; i < 3; i++)
+          MatchableSong(
+            id: 'Song $i',
+            title: 'Song $i',
+            category: 'maimai',
+            imageName: '',
+            removed: false,
+            charts: const {('dx', 'master')},
+          ),
+      ]),
+    ),
+  ],
   child: MaterialApp.router(
     theme: buildMaiTheme(),
     builder: (context, child) => MediaQuery(
@@ -179,6 +278,337 @@ void main() {
     await tester.tap(find.text('清除'));
     await tester.pump();
     expect(find.text('尚未登入'), findsOneWidget);
+  });
+
+  group('抓取玩家資料', () {
+    Finder fetchButton() => find.widgetWithText(FilledButton, '抓取玩家資料');
+
+    testWidgets('沒登入時沒有按鈕', (tester) async {
+      await tester.pumpWidget(_wrap());
+      expect(fetchButton(), findsNothing);
+    });
+
+    testWidgets('按下去：loading → 顯示玩家名稱和 Rating', (tester) async {
+      final fetcher = _FakeFetcher();
+      await tester.pumpWidget(_wrap(fetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+
+      await tester.tap(fetchButton());
+      await tester.pump();
+      expect(fetcher.calls, [same(_jpSession)]);
+      expect(find.text('抓取中…'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      // loading 時再按不會重複送
+      await tester.tap(find.text('抓取中…'), warnIfMissed: false);
+      await tester.pump();
+      expect(fetcher.calls, hasLength(1));
+
+      fetcher.pending.single.complete(
+        const NetPlayer(name: 'テストプレイヤー', rating: 15234, title: 'テストの称号'),
+      );
+      await tester.pump();
+      expect(find.text('テストプレイヤー'), findsOneWidget);
+      expect(find.text('テストの称号'), findsOneWidget);
+      expect(find.text('Rating 15234'), findsOneWidget);
+      expect(find.text('抓取中…'), findsNothing);
+      expect(fetchButton(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (kind, text) in [
+      (NetFetchErrorKind.sessionExpired, '登入已失效'),
+      (NetFetchErrorKind.network, '連不上 maimai DX NET'),
+      (NetFetchErrorKind.certificate, '安全憑證'),
+      (NetFetchErrorKind.parse, '讀不懂玩家資料頁'),
+    ]) {
+      testWidgets('錯誤（${kind.name}）顯示清楚的訊息，可以再按', (tester) async {
+        final fetcher = _FakeFetcher();
+        await tester.pumpWidget(_wrap(fetcher: fetcher));
+        _login(tester, _jpSession);
+        await tester.pump();
+
+        await tester.tap(fetchButton());
+        await tester.pump();
+        fetcher.pending.single.completeError(
+          NetFetchException(kind, page: NetPageKind.player),
+        );
+        await tester.pump();
+        expect(find.byKey(const Key('sync-player-error')), findsOneWidget);
+        expect(find.textContaining(text), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(fetchButton());
+        await tester.pump();
+        expect(fetcher.calls, hasLength(2));
+      });
+    }
+
+    testWidgets('HTTP 錯誤顯示狀態碼', (tester) async {
+      final fetcher = _FakeFetcher();
+      await tester.pumpWidget(_wrap(fetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.tap(fetchButton());
+      await tester.pump();
+      fetcher.pending.single.completeError(
+        const NetFetchException(NetFetchErrorKind.http, statusCode: 503),
+      );
+      await tester.pump();
+      expect(find.textContaining('HTTP 503'), findsOneWidget);
+    });
+
+    testWidgets('沒料到的例外也不會當掉，顯示未預期的錯誤', (tester) async {
+      final fetcher = _FakeFetcher();
+      await tester.pumpWidget(_wrap(fetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.tap(fetchButton());
+      await tester.pump();
+      fetcher.pending.single.completeError(StateError('boom'));
+      await tester.pump();
+      expect(find.textContaining('未預期的錯誤'), findsOneWidget);
+      expect(find.textContaining('boom'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('清除後結果跟著清掉；抓到一半清除，結果丟掉', (tester) async {
+      final fetcher = _FakeFetcher();
+      await tester.pumpWidget(_wrap(fetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.tap(fetchButton());
+      await tester.pump();
+      fetcher.pending.single.complete(const NetPlayer(name: 'P1', rating: 1));
+      await tester.pump();
+      expect(find.text('P1'), findsOneWidget);
+
+      await tester.tap(find.text('清除'));
+      await tester.pump();
+      _login(tester, _jpSession);
+      await tester.pump();
+      expect(find.text('P1'), findsNothing);
+
+      // 抓到一半換 session
+      await tester.tap(fetchButton());
+      await tester.pump();
+      _login(tester, _session);
+      await tester.pump();
+      fetcher.pending.last.complete(const NetPlayer(name: 'OLD', rating: 2));
+      await tester.pump();
+      expect(find.text('OLD'), findsNothing);
+      expect(_container(tester).read(netPlayerProvider), isNull);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('抓取成績', () {
+    Finder recordsButton() => find.widgetWithText(FilledButton, '抓取成績');
+    Finder playerButton() => find.widgetWithText(FilledButton, '抓取玩家資料');
+    final specs = netRecordPages;
+
+    bool enabled(WidgetTester tester, Finder f) =>
+        tester.widget<ButtonStyleButton>(f).onPressed != null;
+
+    testWidgets('沒登入時沒有按鈕', (tester) async {
+      await tester.pumpWidget(_wrap());
+      expect(recordsButton(), findsNothing);
+    });
+
+    testWidgets('按下去：顯示第幾頁／共幾頁，完成後顯示每個難度和總筆數', (tester) async {
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+
+      await tester.ensureVisible(recordsButton());
+      await tester.tap(recordsButton());
+      await tester.pump();
+      expect(fetcher.calls, hasLength(1));
+      final call = fetcher.calls.single;
+      expect(call.session, same(_jpSession));
+      expect(find.text('抓取成績中…'), findsOneWidget);
+      expect(find.text('準備中…'), findsOneWidget);
+      // 抓成績的時候不能同時抓玩家資料
+      expect(enabled(tester, playerButton()), isFalse);
+
+      // 抓成績中再按不會重複送
+      await tester.tap(find.text('抓取成績中…'), warnIfMissed: false);
+      await tester.pump();
+      expect(fetcher.calls, hasLength(1));
+
+      call.onPageStart!(0, specs[0]);
+      await tester.pump();
+      expect(find.text('第 1／5 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      call.onPageDone!(_recordPage(specs[0], played: 3, unplayed: 2));
+      call.onPageStart!(1, specs[1]);
+      await tester.pump();
+      expect(find.text('第 2／5 頁（ADVANCED），每頁間隔 2 秒'), findsOneWidget);
+      // 抓完的頁面先顯示出來
+      expect(find.text('BASIC：5 首，有成績 3 筆'), findsOneWidget);
+
+      final pages = [
+        _recordPage(specs[0], played: 3, unplayed: 2),
+        _recordPage(specs[1], played: 4),
+        _recordPage(specs[2], played: 2, unplayed: 1),
+        _recordPage(specs[3], played: 1, unplayed: 1),
+        _recordPage(specs[4], unplayed: 1),
+      ];
+      call.completer.complete(NetRecordsResult(pages: pages));
+      await tester.pump();
+
+      expect(find.byKey(const Key('sync-records-result')), findsOneWidget);
+      expect(find.text('BASIC：5 首，有成績 3 筆'), findsOneWidget);
+      expect(find.text('ADVANCED：4 首，有成績 4 筆'), findsOneWidget);
+      expect(find.text('EXPERT：3 首，有成績 2 筆'), findsOneWidget);
+      expect(find.text('MASTER：2 首，有成績 1 筆'), findsOneWidget);
+      expect(find.text('Re:MASTER：1 首，有成績 0 筆'), findsOneWidget);
+      expect(find.text('共 15 首，有成績 10 筆'), findsOneWidget);
+      // 對曲名：只有 MASTER 的 Song 0～2 對得到
+      expect(find.byKey(const Key('sync-records-unmatched')), findsOneWidget);
+      expect(find.text('對不到歌曲資料 13 筆（5 首）：'), findsOneWidget);
+      for (final t in ['Song 0', 'Song 1', 'Song 2', 'Song 3', 'Song 4']) {
+        expect(find.text('・$t'), findsOneWidget);
+      }
+      expect(find.byKey(const Key('sync-records-progress')), findsNothing);
+      expect(find.byKey(const Key('sync-records-error')), findsNothing);
+      expect(enabled(tester, recordsButton()), isTrue);
+      expect(enabled(tester, playerButton()), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('中途登入失效：顯示錯誤和已抓到的部分，可以再按', (tester) async {
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.ensureVisible(recordsButton());
+      await tester.tap(recordsButton());
+      await tester.pump();
+
+      fetcher.calls.single.completer.complete(
+        NetRecordsResult(
+          pages: [
+            _recordPage(specs[0], played: 2),
+            _recordPage(specs[1], played: 1),
+          ],
+          error: const NetFetchException(NetFetchErrorKind.sessionExpired),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('sync-records-error')), findsOneWidget);
+      expect(find.textContaining('登入已失效'), findsOneWidget);
+      expect(find.textContaining('已抓到 2／5 頁'), findsOneWidget);
+      expect(find.text('BASIC：2 首，有成績 2 筆'), findsOneWidget);
+      expect(find.text('共 3 首，有成績 3 筆'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(recordsButton());
+      await tester.pump();
+      expect(fetcher.calls, hasLength(2));
+      // 重新開始時舊的結果清掉
+      expect(find.byKey(const Key('sync-records-error')), findsNothing);
+      expect(find.text('BASIC：2 首，有成績 2 筆'), findsNothing);
+    });
+
+    testWidgets('解析失敗講的是成績清單頁；第一頁就失敗不顯示頁數', (tester) async {
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.ensureVisible(recordsButton());
+      await tester.tap(recordsButton());
+      await tester.pump();
+      fetcher.calls.single.completer.complete(
+        const NetRecordsResult(
+          pages: [],
+          error: NetFetchException(
+            NetFetchErrorKind.parse,
+            page: NetPageKind.records,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('讀不懂成績清單頁，官方網頁可能改版了。'), findsOneWidget);
+      expect(find.byKey(const Key('sync-records-result')), findsNothing);
+    });
+
+    testWidgets('fetcher 丟出沒料到的例外也不會當掉', (tester) async {
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.ensureVisible(recordsButton());
+      await tester.tap(recordsButton());
+      await tester.pump();
+      fetcher.calls.single.completer.completeError(StateError('boom'));
+      await tester.pump();
+      expect(find.textContaining('未預期的錯誤'), findsOneWidget);
+      expect(find.textContaining('boom'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('抓玩家資料的時候不能抓成績', (tester) async {
+      final playerFetcher = _FakeFetcher();
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(
+        _wrap(fetcher: playerFetcher, recordsFetcher: fetcher),
+      );
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.tap(playerButton());
+      await tester.pump();
+      expect(enabled(tester, recordsButton()), isFalse);
+      // 直接呼叫 notifier 也不會送
+      await _container(tester).read(netRecordsProvider.notifier).fetch();
+      expect(fetcher.calls, isEmpty);
+
+      playerFetcher.pending.single.complete(
+        const NetPlayer(name: 'P', rating: 1),
+      );
+      await tester.pump();
+      expect(enabled(tester, recordsButton()), isTrue);
+    });
+
+    testWidgets('抓到一半清除：取消後面的請求、結果丟掉', (tester) async {
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.ensureVisible(recordsButton());
+      await tester.tap(recordsButton());
+      await tester.pump();
+      final call = fetcher.calls.single;
+      expect(call.isCancelled!(), isFalse);
+
+      await tester.ensureVisible(find.text('清除'));
+      await tester.tap(find.text('清除'));
+      await tester.pump();
+      expect(call.isCancelled!(), isTrue);
+
+      // 重新登入（新的 session 物件）
+      _login(
+        tester,
+        NetSession(
+          region: NetRegion.jp,
+          cookies: _jpSession.cookies,
+          loggedInAt: DateTime(2026, 12, 23, 10),
+        ),
+      );
+      await tester.pump();
+      // 舊的呼叫還在跑：進度與結果都不能寫到新的 session
+      call.onPageStart!(1, specs[1]);
+      call.onPageDone!(_recordPage(specs[0], played: 1));
+      call.completer.complete(
+        NetRecordsResult(pages: [_recordPage(specs[0], played: 1)]),
+      );
+      await tester.pump();
+      expect(_container(tester).read(netRecordsProvider), isNull);
+      expect(find.byKey(const Key('sync-records-result')), findsNothing);
+      expect(find.text('抓取成績中…'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   for (final scale in [1.0, 1.3]) {
