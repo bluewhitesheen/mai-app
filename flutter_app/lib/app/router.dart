@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/net/net_regions.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/rating/rating_screen.dart';
@@ -28,8 +29,23 @@ abstract final class AppRoutes {
   /// 同步頁，在分頁 shell 外面，用 `context.push(AppRoutes.sync)` 開。
   static const sync = '/sync';
 
-  /// 同步頁裡開的 WebView 登入頁（[NetLoginScreen]）。
+  /// 同步頁裡開的 WebView 登入頁（[NetLoginScreen]）。要指定伺服器用
+  /// [syncLoginFor]；沒帶 `region` 就是 [defaultNetRegion]。
   static const syncLogin = '/sync/login';
+
+  /// [syncLogin] 的 query 參數名稱，值是 [NetRegion.name]。
+  static const regionParam = 'region';
+
+  /// 開 [region] 登入頁的位置，例如 `/sync/login?region=jp`。
+  static String syncLoginFor(NetRegion region) => Uri(
+    path: syncLogin,
+    queryParameters: {regionParam: region.name},
+  ).toString();
+
+  /// 從 [syncLogin] 的位置讀出伺服器；沒帶或認不得就回 [defaultNetRegion]。
+  static NetRegion regionOf(Uri location) =>
+      netRegionByName(location.queryParameters[regionParam]) ??
+      defaultNetRegion;
 }
 
 /// 建立 app 的 [GoRouter]。每次呼叫都是新的實例（測試各自建一份）。
@@ -69,7 +85,8 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
           GoRoute(
             path: 'login',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => const NetLoginScreen(),
+            builder: (context, state) =>
+                NetLoginScreen(region: AppRoutes.regionOf(state.uri)),
           ),
         ],
       ),

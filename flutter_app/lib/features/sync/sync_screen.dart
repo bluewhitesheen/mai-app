@@ -7,13 +7,16 @@ import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
 import '../../data/net/net_session.dart';
 import '../../domain/dates.dart';
+import '../../providers/net_region_provider.dart';
 import '../../providers/net_session_provider.dart';
 import '../../widgets/widgets.dart';
 
 /// 同步頁（`/sync`，在分頁 shell 外面，全螢幕推上來）。
 ///
-/// 目前（T12）只做到登入：按「登入 maimai DX NET」開 WebView（`/sync/login`），
-/// 登入完成後回到這裡，顯示「已登入」和讀到的 cookie 名稱（不顯示值）。
+/// 目前（T12）只做到登入：未登入時先選伺服器（國際版／日版，T12b），
+/// 按「登入 maimai DX NET」用選到的區域開 WebView（`/sync/login?region=…`），
+/// 登入完成後回到這裡，顯示「已登入」、session 的區域和讀到的 cookie 名稱
+/// （不顯示值）。已登入時不能切換區域，要換先「清除」；不做同時登入兩區。
 /// 抓成績是 T13 以後的事。
 class SyncScreen extends ConsumerWidget {
   const SyncScreen({super.key});
@@ -21,7 +24,8 @@ class SyncScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(netSessionProvider);
-    void openLogin() => context.push(AppRoutes.syncLogin);
+    final region = ref.watch(activeNetRegionProvider);
+    void openLogin() => context.push(AppRoutes.syncLoginFor(region));
     return Scaffold(
       appBar: AppBar(title: const Text('同步 maimai DX NET')),
       body: SafeArea(
@@ -29,7 +33,11 @@ class SyncScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.xl),
           children: [
             if (session == null)
-              _LoggedOutCard(onLogin: openLogin)
+              _LoggedOutCard(
+                region: region,
+                onRegionChanged: ref.read(netRegionProvider.notifier).select,
+                onLogin: openLogin,
+              )
             else
               _LoggedInCard(
                 session: session,
@@ -44,8 +52,14 @@ class SyncScreen extends ConsumerWidget {
 }
 
 class _LoggedOutCard extends StatelessWidget {
-  const _LoggedOutCard({required this.onLogin});
+  const _LoggedOutCard({
+    required this.region,
+    required this.onRegionChanged,
+    required this.onLogin,
+  });
 
+  final NetRegion region;
+  final ValueChanged<NetRegion> onRegionChanged;
   final VoidCallback onLogin;
 
   @override
@@ -59,8 +73,16 @@ class _LoggedOutCard extends StatelessWidget {
           textAlign: TextAlign.center,
           style: AppText.heading.copyWith(color: colors.text),
         ),
+        Text('伺服器', style: AppText.small.copyWith(color: colors.textSecondary)),
+        Segmented<NetRegion>(
+          value: region,
+          onChanged: onRegionChanged,
+          options: [
+            for (final r in NetRegion.values) SegmentOption(r, r.label),
+          ],
+        ),
         Text(
-          '在官方網站登入 maimai DX NET（${defaultNetRegion.label}）後，'
+          '在官方網站登入 maimai DX NET（${region.label}）後，'
           'app 會讀取登入資訊。',
           textAlign: TextAlign.center,
           style: AppText.small.copyWith(color: colors.textSecondary),
@@ -110,6 +132,12 @@ class _LoggedInCard extends StatelessWidget {
             ),
             Pill(label: session.region.label, tone: PillTone.positive),
           ],
+        ),
+        // 登入中的區域固定是 session 的區域；要換區域先清除再選。
+        Text(
+          '伺服器 ${session.region.label}（${session.region.host}），'
+          '要換伺服器請先清除。',
+          style: detail,
         ),
         Text('登入時間 ${hhmm(session.loggedInAt)}', style: detail),
         Text(

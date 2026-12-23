@@ -1,11 +1,12 @@
 import 'package:flutter/services.dart' show appBuildName;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../data/net/net_regions.dart';
 import '../../domain/sessions.dart';
+import '../../providers/net_region_provider.dart';
 import '../../widgets/widgets.dart';
 import 'setting_row.dart';
 
@@ -13,19 +14,21 @@ import 'setting_row.dart';
 ///
 /// 目前只有「登入並同步」有作用（進 `/sync`）；其他列是之後的功能，
 /// 點了只顯示「之後加入」。列上的值是 app 現在實際的行為。
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
+    // 伺服器在同步頁選（T12b）；這列先只顯示，之後再決定要不要在這裡也能改。
+    final region = ref.watch(activeNetRegionProvider);
     return AppScreen(
       title: '設定',
       children: [
         _Group(
           title: '同步',
           rows: [
-            SettingRow.comingSoon(label: '伺服器', value: defaultNetRegion.label),
+            SettingRow.comingSoon(label: '伺服器', value: region.label),
             SettingRow(
               label: '登入並同步',
               value: '開啟',

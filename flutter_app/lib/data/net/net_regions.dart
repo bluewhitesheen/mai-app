@@ -16,7 +16,7 @@ enum NetRegion {
     required this.home,
   });
 
-  /// 設定頁顯示的名稱
+  /// 畫面上顯示的名稱（同步頁、設定頁）
   final String label;
   final String host;
 
@@ -24,5 +24,10 @@ enum NetRegion {
   final String home;
 }
 
-/// 預設伺服器（目前也是唯一會用到的）
+/// 預設伺服器：台灣、港澳玩家用國際版。同步頁可以改選日版（T12b，
+/// `netRegionProvider`），已登入時以 session 的區域為準。
 const NetRegion defaultNetRegion = NetRegion.intl;
+
+/// 用 [NetRegion.name]（`intl`／`jp`）找區域；null 或認不得的名稱回 null。
+NetRegion? netRegionByName(String? name) =>
+    name == null ? null : NetRegion.values.asNameMap()[name];

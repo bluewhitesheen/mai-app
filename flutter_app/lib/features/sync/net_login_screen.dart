@@ -11,7 +11,7 @@ import '../../providers/net_session_provider.dart';
 
 /// 登入 maimai DX NET 的 WebView（`/sync/login`）。
 ///
-/// 使用者在官方網頁自己登入；導航到 `/maimai-mobile/` 底下（不是 error 頁）
+/// 使用者在官方網頁自己登入；導航到會員首頁 `/maimai-mobile/home/`
 /// 就當作登入完成（[isNetLoggedInUrl]），讀出 cookie 存進
 /// [netSessionProvider]，然後關掉這頁回同步頁。
 ///
@@ -37,11 +37,23 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
   /// 主頁面載入失敗時的訊息，null 表示沒有錯誤。
   String? _error;
 
+  /// [_error] 是憑證錯誤（[_onServerTrustAuthRequest] 取消了連線）。
+  ///
+  /// 被取消的頁面沒有 commit，WebView 的 `reload()` 什麼都不做（實機
+  /// WebView 159 實測：沒有任何 callback，只剩白畫面），所以 [_retry]
+  /// 要改用 `loadUrl` 重新載入。
+  bool _sslFailed = false;
+
+  /// 最後一次 [_onLoadStop] 的網址。憑證錯誤時 `onLoadStop` 帶的是被取消的
+  /// 網址，`getUrl()` 卻是 null（實機實測），所以 [_retry] 先用這個。
+  WebUri? _lastStopUrl;
+
   Future<void> _onLoadStop(
     InAppWebViewController controller,
     WebUri? url,
   ) async {
     if (url == null) return;
+    _lastStopUrl = url;
     debugPrint(netNavLogLine(url));
     if (_finishing || !isNetLoggedInUrl(url, region: widget.region)) return;
     setState(() => _finishing = true);
@@ -99,6 +111,45 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
     setState(() => _error = '網頁載入失敗，請確認網路連線後重試。');
   }
 
+  /// 伺服器憑證檢查。**絕不放行**：有錯就 CANCEL，沒錯就回 null 交給系統。
+  ///
+  /// - Android：只在 `onReceivedSslError`（驗證失敗）時呼叫；不接的話
+  ///   WebView 只留一片白，也不會進 [_onReceivedError]。
+  /// - iOS：**每一個** HTTPS 連線的 server trust challenge 都會呼叫，正常
+  ///   憑證也會（`sslError` 是 null 或 code 是 `UNSPECIFIED`）。這時一定要回
+  ///   null（plugin 走 `performDefaultHandling`，由系統照常驗證）；回 CANCEL
+  ///   的話所有 HTTPS 都會失敗。
+  ///
+  /// 例：`maimaidx.jp` 的伺服器沒送中繼憑證，模擬器（WebView 113）和實機
+  /// （WebView 159）都驗不過（T12b，`net_error -202`）。要不要蓋錯誤畫面見
+  /// [netSslFailure]。
+  ///
+  /// Android 實測順序：這個 callback → `onLoadStop`（帶被取消的網址），
+  /// 中間和之後都沒有 `onLoadStart`，所以 `onLoadStart` 清錯誤不會把它蓋掉。
+  ServerTrustAuthResponse? _onServerTrustAuthRequest(
+    InAppWebViewController controller,
+    ServerTrustChallenge challenge,
+  ) {
+    final space = challenge.protectionSpace;
+    final failure = netSslFailure(
+      host: space.host,
+      hasSslError: space.sslError != null,
+      codeName: space.sslError?.code?.name(),
+      region: widget.region,
+    );
+    if (failure == null) return null;
+    debugPrint(failure.logLine);
+    if (mounted && failure.message != null) {
+      setState(() {
+        _error = failure.message;
+        _sslFailed = true;
+      });
+    }
+    return ServerTrustAuthResponse(
+      action: ServerTrustAuthResponseAction.CANCEL,
+    );
+  }
+
   /// Android 返回鍵：WebView 能上一頁就上一頁，不能就關掉這頁。
   Future<void> _onBack() async {
     final controller = _controller;
@@ -109,9 +160,23 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
     if (mounted) context.pop();
   }
 
-  void _retry() {
-    setState(() => _error = null);
-    _controller?.reload();
+  /// 錯誤畫面的「重試」和右上的重新整理。
+  Future<void> _retry() async {
+    final sslFailed = _sslFailed;
+    setState(() {
+      _error = null;
+      _sslFailed = false;
+    });
+    final controller = _controller;
+    if (controller == null) return;
+    if (!sslFailed) {
+      await controller.reload();
+      return;
+    }
+    // 憑證錯誤：重新載入原本要開的網址（不是放行，照樣會再驗一次憑證）。
+    final url =
+        _lastStopUrl ?? await controller.getUrl() ?? WebUri(widget.region.home);
+    await controller.loadUrl(urlRequest: URLRequest(url: url));
   }
 
   @override
@@ -162,10 +227,16 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
                   if (mounted) setState(() => _progress = progress);
                 },
                 onLoadStart: (controller, url) {
-                  if (mounted && _error != null) setState(() => _error = null);
+                  if (mounted && _error != null) {
+                    setState(() {
+                      _error = null;
+                      _sslFailed = false;
+                    });
+                  }
                 },
                 onLoadStop: _onLoadStop,
                 onReceivedError: _onReceivedError,
+                onReceivedServerTrustAuthRequest: _onServerTrustAuthRequest,
               ),
               if (_error case final error?)
                 _ErrorView(message: error, onRetry: _retry),

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  只給日版 maimai DX NET（maimaidx.jp，不含子網域）多信任一張中繼憑證。其他網域完全照
+  Android 預設（沒有 base-config、沒有 debug-overrides、不碰 cleartext 設定）。
+
+  為什麼要加：
+    maimaidx.jp:443 只送葉憑證（CN=maimaidx.jp，issuer 是 GlobalSign GCC R46 OV TLS CA 2025），
+    沒有送中繼憑證。桌面瀏覽器會照葉憑證的 AIA 自己去抓，Android WebView 和 Dart HttpClient
+    不會，所以 app 裡會出現 ERR_CERT_AUTHORITY_INVALID（net_error -202）。國際版
+    maimaidx-eng.com 有送同一張中繼憑證，鏈得到系統的 GlobalSign Root R46。
+    這裡沒有略過任何憑證錯誤：系統 CA 照常信任，只是多一張 GlobalSign 發的中繼憑證可以當錨點，
+    葉憑證的簽章、有效期間、主機名稱照樣要驗。
+
+  憑證：res/raw/globalsign_gcc_r46_ov_tls_ca_2025.pem
+    subject  C=BE, O=GlobalSign nv-sa, CN=GlobalSign GCC R46 OV TLS CA 2025
+    issuer   C=BE, O=GlobalSign nv-sa, CN=GlobalSign Root R46
+    SHA-256  D1:60:E2:DE:4E:56:CB:10:B6:6C:1C:B0:AD:CB:79:CF:93:C7:8D:CD:9D:B3:0C:20:18:22:02:62:C0:40:63:F9
+    有效期間 2025-09-17 ～ 2029-06-23 00:00:00 UTC（到期前要更新或移除）
+    來源     葉憑證 AIA 的網址 http://secure.globalsign.com/cacert/gsgccr46ovtlsca2025.crt
+             （http，所以完整性靠下面的簽章驗證，不靠下載管道）
+
+  驗證方式（2026-12-23）：
+    1. 從實機（Android 17）系統信任庫 /apex/com.android.conscrypt/cacerts/1b0f7e5c.0 拉出
+       GlobalSign Root R46，SHA-256 4F:A3:12:6D:8D:3A:11:D1:C4:85:5A:4F:80:7C:BA:D6:CF:91:9D:3A:5A:88:B0:3B:EA:2C:63:72:D9:3C:40:C9，
+       和 Windows 根憑證庫裡的同一張比對一致。
+    2. openssl verify -CAfile <Root R46> <中繼憑證>：OK。中繼憑證 CA:TRUE pathlen:0、
+       keyCertSign、EKU 只有 serverAuth；Authority Key Identifier 等於 Root R46 的 SKI。
+    3. subject 和 maimaidx.jp 葉憑證的 issuer 完全一致；中繼憑證的 Subject Key Identifier
+       69:74:3E:AF:... 等於葉憑證的 Authority Key Identifier。
+    4. 和 maimaidx-eng.com 伺服器送的中繼憑證逐位元組相同。
+    5. openssl verify -CAfile <Root R46> -untrusted <中繼憑證> -purpose sslserver
+       -verify_hostname maimaidx.jp <maimaidx.jp 葉憑證>：OK。
+
+  要移除或更新的時候：
+    - SEGA 補上中繼憑證（openssl s_client -connect maimaidx.jp:443 -servername maimaidx.jp
+      的 Verify return code 變成 0）：整個 domain-config、這份檔案、manifest 的
+      networkSecurityConfig 和 res/raw 的憑證都可以移除。
+    - SEGA 換了 CA 或中繼憑證（葉憑證的 issuer 不是上面那張）：照上面的步驟重新驗證後替換，
+      不要在沒驗證的情況下換。
+    - Dart 端（dio／HttpClient）不看這份設定，要信任同一張憑證得另外用 SecurityContext 處理。
+-->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="false">maimaidx.jp</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/globalsign_gcc_r46_ov_tls_ca_2025" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

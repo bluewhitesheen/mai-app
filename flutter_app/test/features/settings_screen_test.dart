@@ -4,19 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
+import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/features/settings/setting_row.dart';
 import 'package:mai_app/features/settings/settings_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
+import 'package:mai_app/providers/net_region_provider.dart';
 
-Widget _wrap(Widget child, {double textScale = 1.0}) => MaterialApp(
-  theme: buildMaiTheme(),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context)
-        .copyWith(textScaler: TextScaler.linear(textScale)),
-    child: child!,
+Widget _wrap(Widget child, {double textScale = 1.0}) => ProviderScope(
+  child: MaterialApp(
+    theme: buildMaiTheme(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: child,
   ),
-  home: child,
 );
 
 const _rows = {
@@ -51,6 +55,19 @@ void main() {
     expect(find.text('之後'), findsNWidgets(6));
     expect(find.textContaining('mai-app'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('「伺服器」列顯示同步頁選的區域', (tester) async {
+    await tester.pumpWidget(_wrap(const SettingsScreen()));
+    String value() => tester
+        .widget<SettingRow>(find.widgetWithText(SettingRow, '伺服器'))
+        .value!;
+    expect(value(), '國際版');
+    ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)))
+        .read(netRegionProvider.notifier)
+        .select(NetRegion.jp);
+    await tester.pump();
+    expect(value(), '日版');
   });
 
   testWidgets('點還沒做的項目只顯示「之後加入」，不換頁', (tester) async {

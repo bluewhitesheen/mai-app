@@ -6,6 +6,9 @@
     <!-- 同步要連 maimai DX NET。Flutter 範本只在 debug/profile 加這個權限，
          release 沒有就連不上網，所以放在 main。 -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- networkSecurityConfig：只給 maimaidx.jp 多信任一張 GlobalSign 中繼憑證（伺服器少送），
+         其他網域照預設。原因、指紋、到期日和移除時機見 res/xml/network_security_config.xml。 -->
+
     <application
         android:label="mai_app"
         android:name="${applicationName}"
@@ -14,6 +17,7 @@
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
         tools:targetApi="31">
         <activity
             android:name=".MainActivity"

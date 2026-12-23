@@ -5,85 +5,88 @@ import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
 
 void main() {
-  group('isNetLoggedInUrl（預設國際版）', () {
-    bool loggedIn(String url) => isNetLoggedInUrl(Uri.parse(url));
+  // 使用者提供的實際登入後網址（2026-12-23）：兩區都是 /maimai-mobile/home/。
+  for (final (region, other) in [
+    (NetRegion.intl, NetRegion.jp),
+    (NetRegion.jp, NetRegion.intl),
+  ]) {
+    group('isNetLoggedInUrl（${region.name}）', () {
+      bool loggedIn(String url) =>
+          isNetLoggedInUrl(Uri.parse(url), region: region);
+      final base = 'https://${region.host}';
 
-    test('/maimai-mobile/ 底下的頁面算登入完成', () {
-      expect(loggedIn('https://maimaidx-eng.com/maimai-mobile/'), isTrue);
-      expect(loggedIn('https://maimaidx-eng.com/maimai-mobile/home/'), isTrue);
-      expect(
-        loggedIn('https://maimaidx-eng.com/maimai-mobile/record/musicGenre/'),
-        isTrue,
-      );
-    });
+      test('會員首頁算登入完成（有沒有結尾斜線都算）', () {
+        expect(loggedIn('$base/maimai-mobile/home/'), isTrue);
+        expect(loggedIn('$base/maimai-mobile/home'), isTrue);
+        expect(loggedIn('$base/maimai-mobile/home/index'), isTrue);
+      });
 
-    test('query、fragment 不影響判斷', () {
-      expect(
-        loggedIn('https://maimaidx-eng.com/maimai-mobile/?ssid=abc123'),
-        isTrue,
-      );
-      expect(
-        loggedIn('https://maimaidx-eng.com/maimai-mobile/home/#top'),
-        isTrue,
-      );
-      expect(
-        loggedIn('https://maimaidx-eng.com/maimai-mobile/error/?err=1'),
-        isFalse,
-      );
-      // query 裡出現 /maimai-mobile/ 也不算
-      expect(
-        loggedIn('https://maimaidx-eng.com/?next=/maimai-mobile/home/'),
-        isFalse,
-      );
-    });
+      test('query、fragment 不影響判斷', () {
+        expect(loggedIn('$base/maimai-mobile/home/?x=1'), isTrue);
+        expect(loggedIn('$base/maimai-mobile/home#top'), isTrue);
+        expect(loggedIn('$base/maimai-mobile/?x=1'), isFalse);
+        // query 裡出現 home 路徑也不算
+        expect(loggedIn('$base/?next=/maimai-mobile/home/'), isFalse);
+      });
 
-    test('error 頁不算', () {
-      expect(
-        loggedIn('https://maimaidx-eng.com/maimai-mobile/error/'),
-        isFalse,
-      );
-      expect(loggedIn('https://maimaidx-eng.com/maimai-mobile/error'), isFalse);
-      expect(
-        loggedIn('https://maimaidx-eng.com/maimai-mobile/error/index'),
-        isFalse,
-      );
-    });
+      test('登入頁、submit、error、其他路徑不算', () {
+        expect(loggedIn('$base/maimai-mobile/'), isFalse);
+        expect(loggedIn('$base/maimai-mobile'), isFalse);
+        expect(loggedIn('$base/maimai-mobile/submit/'), isFalse);
+        expect(loggedIn('$base/maimai-mobile/error/'), isFalse);
+        expect(loggedIn('$base/maimai-mobile/homework/'), isFalse);
+        expect(loggedIn('$base/maimai-mobile/homeXXX'), isFalse);
+        expect(loggedIn('$base/maimai-mobile/record/musicGenre/'), isFalse);
+        expect(loggedIn('$base/en/maimai-mobile/home/'), isFalse);
+        expect(loggedIn('$base/'), isFalse);
+        expect(loggedIn(base), isFalse);
+      });
 
-    test('首頁、其他路徑不算', () {
-      expect(loggedIn('https://maimaidx-eng.com/'), isFalse);
-      expect(loggedIn('https://maimaidx-eng.com/maimai-mobile'), isFalse);
-      expect(loggedIn('https://maimaidx-eng.com/maimai-mobilex/'), isFalse);
-      expect(loggedIn('https://maimaidx-eng.com/en/maimai-mobile/'), isFalse);
-    });
+      test('另一區的 host 不算', () {
+        expect(loggedIn('https://${other.host}/maimai-mobile/home/'), isFalse);
+      });
 
-    test('其他 host 不算（含登入閘道、日版、仿冒網域）', () {
-      expect(
-        loggedIn('https://lng-tgk-aime-gw.am-all.net/common_auth/login'),
-        isFalse,
-      );
-      expect(loggedIn('https://maimaidx.jp/maimai-mobile/home/'), isFalse);
-      expect(
-        loggedIn('https://maimaidx-eng.com.evil.example/maimai-mobile/home/'),
-        isFalse,
-      );
-      expect(
-        loggedIn('https://sub.maimaidx-eng.com/maimai-mobile/home/'),
-        isFalse,
-      );
-    });
+      test('只接受 https', () {
+        expect(loggedIn('http://${region.host}/maimai-mobile/home/'), isFalse);
+        expect(loggedIn('about:blank'), isFalse);
+        expect(loggedIn('file:///maimai-mobile/home/'), isFalse);
+      });
 
-    test('host 大小寫不影響；非 http(s) 不算', () {
-      expect(loggedIn('https://MAIMAIDX-ENG.COM/maimai-mobile/home/'), isTrue);
-      expect(loggedIn('about:blank'), isFalse);
-      expect(loggedIn('file:///maimai-mobile/home/'), isFalse);
-    });
+      test('仿冒、子網域、登入閘道的 host 不算', () {
+        expect(
+          loggedIn('https://${region.host}.evil.com/maimai-mobile/home/'),
+          isFalse,
+        );
+        expect(
+          loggedIn('https://sub.${region.host}/maimai-mobile/home/'),
+          isFalse,
+        );
+        expect(
+          loggedIn('https://lng-tgk-aime-gw.am-all.net/common_auth/login'),
+          isFalse,
+        );
+      });
 
-    test('指定日版時看日版 host', () {
-      final jp = Uri.parse('https://maimaidx.jp/maimai-mobile/home/');
-      expect(isNetLoggedInUrl(jp, region: NetRegion.jp), isTrue);
-      final intl = Uri.parse('https://maimaidx-eng.com/maimai-mobile/home/');
-      expect(isNetLoggedInUrl(intl, region: NetRegion.jp), isFalse);
+      test('host 大小寫不影響', () {
+        expect(
+          loggedIn('https://${region.host.toUpperCase()}/maimai-mobile/home/'),
+          isTrue,
+        );
+      });
     });
+  }
+
+  test('isNetLoggedInUrl 預設是國際版', () {
+    expect(
+      isNetLoggedInUrl(
+        Uri.parse('https://maimaidx-eng.com/maimai-mobile/home/'),
+      ),
+      isTrue,
+    );
+    expect(
+      isNetLoggedInUrl(Uri.parse('https://maimaidx.jp/maimai-mobile/home/')),
+      isFalse,
+    );
   });
 
   group('log 字串', () {
@@ -139,5 +142,85 @@ void main() {
       netCookieUrl(region: NetRegion.jp).toString(),
       'https://maimaidx.jp/',
     );
+  });
+
+  group('netSslFailure', () {
+    test('沒有 sslError 不算失敗（交給系統預設驗證）', () {
+      expect(netSslFailure(host: 'maimaidx.jp', hasSslError: false), isNull);
+      expect(
+        netSslFailure(
+          host: 'maimaidx.jp',
+          hasSslError: false,
+          codeName: 'UNTRUSTED',
+          region: NetRegion.jp,
+        ),
+        isNull,
+      );
+    });
+
+    test('iOS 的正常憑證（UNSPECIFIED）不算失敗', () {
+      expect(
+        netSslFailure(
+          host: 'maimaidx.jp',
+          hasSslError: true,
+          codeName: netSslOkCodeName,
+          region: NetRegion.jp,
+        ),
+        isNull,
+      );
+    });
+
+    test('NET 本身的 host 失敗：記 log、蓋錯誤畫面', () {
+      final failure = netSslFailure(
+        host: 'maimaidx.jp',
+        hasSslError: true,
+        codeName: 'UNTRUSTED',
+        region: NetRegion.jp,
+      );
+      expect(failure, isNotNull);
+      expect(failure!.logLine, '[sync] ssl error: maimaidx.jp UNTRUSTED');
+      expect(failure.message, contains('maimaidx.jp'));
+    });
+
+    test('host 比對不分大小寫', () {
+      final failure = netSslFailure(
+        host: 'MaimaiDX.jp',
+        hasSslError: true,
+        codeName: 'UNTRUSTED',
+        region: NetRegion.jp,
+      );
+      expect(failure?.message, isNotNull);
+    });
+
+    test('其他 host（子資源）失敗：只記 log，不蓋錯誤畫面', () {
+      final failure = netSslFailure(
+        host: 'cdn.example.com',
+        hasSslError: true,
+        codeName: 'DATE_INVALID',
+        region: NetRegion.jp,
+      );
+      expect(failure, isNotNull);
+      expect(failure!.message, isNull);
+      expect(failure.logLine, '[sync] ssl error: cdn.example.com DATE_INVALID');
+    });
+
+    test('別區的 host 不蓋錯誤畫面', () {
+      final failure = netSslFailure(
+        host: 'maimaidx.jp',
+        hasSslError: true,
+        codeName: 'UNTRUSTED',
+      );
+      expect(failure, isNotNull);
+      expect(failure!.message, isNull);
+    });
+
+    test('認不得的 code 也算失敗', () {
+      final failure = netSslFailure(
+        host: 'maimaidx-eng.com',
+        hasSslError: true,
+      );
+      expect(failure?.code, 'unknown');
+      expect(failure?.message, isNotNull);
+    });
   });
 }
