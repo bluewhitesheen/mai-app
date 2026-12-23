@@ -1,0 +1,115 @@
+/// 資料庫的列 → domain 物件（`domain/rating.dart` 等）。純轉換，不查資料庫。
+library;
+
+import '../../domain/rating.dart';
+import '../../domain/rating_trend.dart';
+import '../../domain/sessions.dart';
+import '../net/net_regions.dart';
+import '../songs/catalog.dart';
+import 'app_database.dart';
+import 'catalog_dao.dart';
+import 'records_dao.dart';
+
+/// domain [Chart.id]：`(song_id, type, difficulty)` 用 U+001F 接起來
+/// （曲名可能有任何可見字元，這個控制字元不會出現在曲名裡）。
+String chartKey(String songId, String type, String difficulty) =>
+    '$songId\u001f$type\u001f$difficulty';
+
+/// 譜面類型代碼（[ChartTypeCode]）→ [ChartType]；認不得的是 null。
+ChartType? chartTypeOf(String code) => switch (code) {
+  ChartTypeCode.dx => ChartType.dx,
+  ChartTypeCode.std => ChartType.std,
+  _ => null,
+};
+
+/// 難度代碼（[DifficultyCode]）→ [Difficulty]；認不得的是 null。
+Difficulty? difficultyOf(String code) => switch (code) {
+  DifficultyCode.basic => Difficulty.basic,
+  DifficultyCode.advanced => Difficulty.advanced,
+  DifficultyCode.expert => Difficulty.expert,
+  DifficultyCode.master => Difficulty.master,
+  DifficultyCode.remaster => Difficulty.reMaster,
+  _ => null,
+};
+
+/// `best_records.fc`／`plays.fc` → [ComboMark]。代碼照 `tables.dart` 的說明
+/// （`fc`／`fcp`／`ap`／`app`，T14 照官方圖示確認），認不得的當作沒有。
+ComboMark comboOf(String? fc) => switch (fc) {
+  'fc' => ComboMark.fc,
+  'fcp' => ComboMark.fcPlus,
+  'ap' => ComboMark.ap,
+  'app' => ComboMark.apPlus,
+  _ => ComboMark.none,
+};
+
+/// 某地區看到的譜面 → [Chart]（等級、定數、新曲旗標都依地區）。
+/// 類型或難度認不得（宴、資料壞掉）時是 null。
+Chart? chartOfRegion(RegionChart rc) {
+  final type = chartTypeOf(rc.chart.type);
+  final difficulty = difficultyOf(rc.chart.difficulty);
+  if (type == null || difficulty == null) return null;
+  return Chart(
+    id: chartKey(rc.chart.songId, rc.chart.type, rc.chart.difficulty),
+    title: rc.song.title,
+    type: type,
+    difficulty: difficulty,
+    constant: rc.constant,
+    level: rc.level,
+    isNew: rc.isNew,
+  );
+}
+
+/// 最佳成績 → [BestRecord]。未對應、或目錄裡找不到譜面的是 null
+/// （不知道定數，不能算 rating）。
+BestRecord? bestRecordOf(BestRecordWithChart row, NetRegion region) {
+  final rc = row.forRegion(region);
+  if (rc == null) return null;
+  final chart = chartOfRegion(rc);
+  if (chart == null) return null;
+  return BestRecord(
+    chart: chart,
+    achievement: row.record.achievement / 10000,
+    combo: comboOf(row.record.fc),
+  );
+}
+
+/// 遊玩紀錄 → [Play]。[charts] 是 [chartKey] → 譜面（目前地區的目錄）。
+///
+/// 對不到目錄的紀錄還是要顯示：用原始曲名、等級組一個沒有定數的 [Chart]
+/// （id 以 `raw:` 開頭，不會和目錄的撞）。類型或難度認不得的是 null。
+Play? playOf(DbPlay p, Map<String, Chart> charts) {
+  final known = p.songId == null
+      ? null
+      : charts[chartKey(p.songId!, p.type, p.difficulty)];
+  final Chart chart;
+  if (known != null) {
+    chart = known;
+  } else {
+    final type = chartTypeOf(p.type);
+    final difficulty = difficultyOf(p.difficulty);
+    if (type == null || difficulty == null) return null;
+    chart = Chart(
+      id: 'raw:${chartKey(p.rawTitle, p.type, p.difficulty)}',
+      title: p.rawTitle,
+      type: type,
+      difficulty: difficulty,
+      constant: p.constantAtPlay,
+      level: p.rawLevel,
+      isNew: false,
+    );
+  }
+  return Play(
+    playedAt: p.playedAt,
+    chart: chart,
+    achievement: p.achievement / 10000,
+  );
+}
+
+RatingSnapshot ratingSnapshotOf(DbRatingSnapshot s) => RatingSnapshot(
+  takenAt: s.takenAt,
+  total: s.total,
+  newTotal: s.newTotal,
+  oldTotal: s.oldTotal,
+  officialRating: s.officialRating,
+  catalogDataVersion: s.catalogDataVersion,
+);

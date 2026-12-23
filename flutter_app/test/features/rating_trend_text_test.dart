@@ -4,21 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/mock.dart' as mock;
-import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/rating/rating_total_card.dart';
 
 import '../support/real_fonts.dart';
+import '../support/app_overrides.dart';
+import '../support/mock_screens.dart';
 
 /// 總分卡的「最近 +N · 月/日」、「近 90 天 +N」、月份會不會被截斷。
 /// 用真的 Roboto 排版，寬度才接近手機上的樣子（中文字寬度不準）。
 
-Widget _wrap(Widget child, {double scale = 1.0}) => MaterialApp(
-  theme: buildMaiTheme(),
-  builder: (context, c) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-    child: c!,
+Widget _wrap(Widget child, {double scale = 1.0}) => withTestProviders(
+  MaterialApp(
+    theme: buildMaiTheme(),
+    builder: (context, c) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
+      child: c!,
+    ),
+    home: child,
   ),
-  home: child,
 );
 
 void main() {
@@ -34,7 +38,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         _wrap(
-          RatingScreen(snapshots: snapshots, now: now),
+          mockRatingScreen(snapshots: snapshots, now: now),
           scale: scale,
         ),
       );

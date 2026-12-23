@@ -11,6 +11,8 @@ import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
 
+import '../support/app_overrides.dart';
+
 Widget _wrap(Widget child, {double textScale = 1.0}) => ProviderScope(
   child: MaterialApp(
     theme: buildMaiTheme(),
@@ -85,7 +87,7 @@ void main() {
   });
 
   testWidgets('在 app 裡從設定點「登入並同步」進 /sync，關掉回設定', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(

@@ -1,24 +1,42 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
-import '../../data/mock.dart' as mock;
 import '../../domain/history.dart';
 import '../../domain/sessions.dart';
+import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'session_card.dart';
 
 /// 紀錄分頁（原型 `app/src/app/(tabs)/history.tsx`）：近 7 天統計卡，
-/// 下面是場次清單（新的在前）。目前用 `mock.dart` 的假資料，T18 換成真資料。
-class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key, this.now});
+/// 下面是場次清單（新的在前）。資料從 [userDataProvider] 讀（還沒同步過是
+/// 假資料；遊玩紀錄由 T18 寫進資料庫）。
+class HistoryScreen extends ConsumerWidget {
+  const HistoryScreen({super.key, this.now, this.data});
 
   /// 「近 7 天」的基準；null 就用 [DateTime.now]。測試用。
   final DateTime? now;
 
+  /// 玩家資料；null 讀 [userDataProvider]。測試用。
+  final UserData? data;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = data != null ? AsyncData(data!) : ref.watch(userDataProvider);
+    final d = async.value;
+    if (d == null) {
+      return AppScreen(
+        title: '紀錄',
+        children: [
+          LoadingHint(
+            loading: !async.hasError,
+            text: async.hasError ? '讀取紀錄失敗，請重新開啟 app 再試一次' : '載入紀錄…',
+          ),
+        ],
+      );
+    }
     final now = this.now ?? DateTime.now();
-    final sessions = splitSessions(mock.plays);
+    final sessions = splitSessions(d.plays);
     final summary = summarizeHistory(sessions, now: now);
 
     return AppScreen(

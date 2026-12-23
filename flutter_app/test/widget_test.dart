@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,12 +11,14 @@ import 'package:mai_app/features/songs/songs_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
 
+import 'support/app_overrides.dart';
+
 Finder _tab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
 void main() {
   testWidgets('app 起得來，5 個分頁可以切換', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 
     for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '設定']) {
@@ -43,7 +44,7 @@ void main() {
   });
 
   testWidgets('語系是繁中（台灣），Material 字串用繁中', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(HomeScreen));
@@ -52,7 +53,7 @@ void main() {
   });
 
   testWidgets('切回分頁時捲動位置還在', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 
     final homeList = find.descendant(
@@ -73,7 +74,7 @@ void main() {
   });
 
   testWidgets('從設定進同步頁再返回', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 
     await tester.tap(_tab('設定'));
@@ -99,7 +100,7 @@ void main() {
     // latestStyle 是全域的，先清掉前面測試留下的值。
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle());
 
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 
     void expectMaiStyle() {

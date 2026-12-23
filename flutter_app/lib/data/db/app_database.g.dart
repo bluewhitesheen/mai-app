@@ -2871,10 +2871,10 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   final int? dxScore;
   final int? dxScoreMax;
 
-  /// `fc`／`fcp`／`ap`／`app`，null 表示沒有（實際代碼由 T14 決定）
+  /// `fc`／`fcp`／`ap`／`app`，null 表示沒有（官方圖示 `music_icon_<代碼>.png`，T14 確認）
   final String? fc;
 
-  /// `sync`／`fs`／`fsp`／`fsd`／`fsdp`，null 表示沒有（實際代碼由 T14 決定）
+  /// `sync`／`fs`／`fsp`／`fdx`／`fdxp`，null 表示沒有（官方圖示 `music_icon_<代碼>.png`，T14 確認）
   final String? fs;
 
   /// 原始曲名，不 trim

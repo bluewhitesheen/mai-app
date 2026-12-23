@@ -212,4 +212,185 @@ void main() {
       expect(recordGrade(_rec(c, 99.0, ComboMark.fcPlus)), 'SS · FC+');
     });
   });
+
+  group('沒有定數的譜面', () {
+    const estimated = Chart(
+      id: 'e',
+      title: 'estimated',
+      type: ChartType.std,
+      difficulty: Difficulty.master,
+      constant: null,
+      level: '13+',
+      isNew: false,
+    );
+
+    test('等級篩選用 Chart.level（資料給的等級），排序用等級換算的定數', () {
+      final charts = [
+        _chart('a', 13.9),
+        _chart('b', 13.5),
+        estimated,
+        _chart('c', 13.6),
+      ];
+      final l = buildSongList(charts, const {}, level: '13+');
+      // 13.6（換算）和 13.6 同分時照輸入順序
+      expect(_ids(l), ['a', 'e', 'c']);
+      expect(_ids(buildSongList(charts, const {}, level: '13')), ['b']);
+    });
+
+    test('國際版等級和定數換算出來不一樣時，以等級為準', () {
+      // 定數 12.6 換算是 12+，但資料的等級是 12（國際版覆寫等級的情況）
+      const c = Chart(
+        id: 'x',
+        title: 'x',
+        type: ChartType.dx,
+        difficulty: Difficulty.master,
+        constant: 12.6,
+        level: '12',
+        isNew: false,
+      );
+      expect(_ids(buildSongList([c], const {}, level: '12')), ['x']);
+      expect(_ids(buildSongList([c], const {}, level: '12+')), isEmpty);
+    });
+  });
+
+  group('等級選項', () {
+    Chart lv(String id, String level, [Difficulty d = Difficulty.master]) =>
+        Chart(
+          id: id,
+          title: id,
+          type: ChartType.dx,
+          difficulty: d,
+          constant: null,
+          level: level,
+          isNew: false,
+        );
+
+    test('compareLevels：數字由低到高，同數字 + 在後面，兩位數不照字串排', () {
+      final levels = [
+        '14',
+        '13+',
+        '1',
+        '15',
+        '9+',
+        '13',
+        '10',
+        '2',
+        '9',
+        '14+',
+      ];
+      expect(levels..sort(compareLevels), [
+        '1',
+        '2',
+        '9',
+        '9+',
+        '10',
+        '13',
+        '13+',
+        '14',
+        '14+',
+        '15',
+      ]);
+      expect(compareLevels('13', '13'), 0);
+      expect(compareLevels('13+', '13+'), 0);
+      expect(compareLevels('13+', '14'), lessThan(0));
+    });
+
+    test('compareLevels：認不得的等級排最後', () {
+      expect(['?', '13', 'x', '1'].toList()..sort(compareLevels), [
+        '1',
+        '13',
+        '?',
+        'x',
+      ]);
+    });
+
+    final charts = [
+      lv('a', '13+'),
+      lv('b', '7', Difficulty.basic),
+      lv('c', '13'),
+      lv('d', '14+'),
+      lv('e', '13+'),
+      lv('f', '15', Difficulty.reMaster),
+      lv('g', '12+'),
+      lv('h', '10'),
+      lv('i', '3', Difficulty.basic),
+      _chart('j', 14.1), // 沒給等級：從定數換算 14
+    ];
+
+    test('availableLevels：只看該難度、不重複、由低到高、不含全部', () {
+      expect(availableLevels(charts, difficulty: Difficulty.master), [
+        '10',
+        '12+',
+        '13',
+        '13+',
+        '14',
+        '14+',
+      ]);
+      expect(availableLevels(charts, difficulty: Difficulty.basic), ['3', '7']);
+      expect(availableLevels(charts, difficulty: Difficulty.reMaster), ['15']);
+      expect(availableLevels(charts, difficulty: Difficulty.advanced), isEmpty);
+      expect(availableLevels(const []), isEmpty);
+    });
+
+    test('availableLevels：null 是全部難度', () {
+      expect(availableLevels(charts), [
+        '3',
+        '7',
+        '10',
+        '12+',
+        '13',
+        '13+',
+        '14',
+        '14+',
+        '15',
+      ]);
+    });
+
+    test('availableLevels：結果不能改', () {
+      expect(() => availableLevels(charts).add('1'), throwsUnsupportedError);
+    });
+
+    test('levelOrAll：有就照用，沒有或本來是全部就是全部', () {
+      expect(levelOrAll('13+', ['13', '13+']), '13+');
+      expect(levelOrAll('14', ['13', '13+']), isNull);
+      expect(levelOrAll(null, ['13', '13+']), isNull);
+      expect(levelOrAll('13', const []), isNull);
+    });
+
+    test('levelForDifficulty：換難度時等級不存在就回到全部', () {
+      // MASTER 13+ → BASIC 沒有 13+
+      expect(levelForDifficulty(charts, '13+', Difficulty.basic), isNull);
+      // BASIC 7 → MASTER 沒有 7
+      expect(levelForDifficulty(charts, '7', Difficulty.master), isNull);
+      // MASTER 13+ → MASTER 有
+      expect(levelForDifficulty(charts, '13+', Difficulty.master), '13+');
+      // 全部 → 全部
+      expect(levelForDifficulty(charts, null, Difficulty.reMaster), isNull);
+      // 沒有譜面的難度
+      expect(levelForDifficulty(charts, '13', Difficulty.advanced), isNull);
+      // EXPERT 也有 13 時保留
+      final withExpert = [...charts, lv('x', '13', Difficulty.expert)];
+      expect(levelForDifficulty(withExpert, '13', Difficulty.expert), '13');
+    });
+
+    test('預設：MASTER、13+', () {
+      expect(defaultSongDifficulty, Difficulty.master);
+      expect(preferredSongLevel, '13+');
+      expect(
+        levelOrAll(
+          preferredSongLevel,
+          availableLevels(charts, difficulty: defaultSongDifficulty),
+        ),
+        '13+',
+      );
+    });
+
+    test('「全部」不篩等級：buildSongList 的 level null 包含每個等級', () {
+      final l = buildSongList(charts, const {}, difficulty: Difficulty.master);
+      expect({
+        for (final c in l.charts) c.level,
+      }, availableLevels(charts, difficulty: Difficulty.master).toSet());
+      expect(l.charts, hasLength(7));
+    });
+  });
 }

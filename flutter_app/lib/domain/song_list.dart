@@ -79,6 +79,50 @@ String normalizeForSearch(String s) {
   return buf.toString().trim().toLowerCase();
 }
 
+/// 歌曲頁一開始看的難度。
+const Difficulty defaultSongDifficulty = Difficulty.master;
+
+/// 歌曲頁一開始看的等級（T8 起的預設）；資料裡沒有這個等級就是全部。
+const String preferredSongLevel = '13+';
+
+final RegExp _levelPattern = RegExp(r'^(\d+)(\+?)$');
+
+/// 等級由低到高比較：`1` < `2` < … < `13` < `13+` < `14`。認不得的等級
+/// （例如沒有等級也沒有定數的 `?`）排在最後，彼此照字串排。
+int compareLevels(String a, String b) {
+  final ma = _levelPattern.firstMatch(a), mb = _levelPattern.firstMatch(b);
+  if (ma == null || mb == null) {
+    if (ma != null) return -1;
+    if (mb != null) return 1;
+    return a.compareTo(b);
+  }
+  int key(RegExpMatch m) => int.parse(m[1]!) * 2 + (m[2]!.isEmpty ? 0 : 1);
+  return key(ma).compareTo(key(mb));
+}
+
+/// [charts] 裡（只看 [difficulty]，null 是全部難度）實際出現的等級
+/// （[Chart.level]），不重複、由低到高（[compareLevels]）。不含「全部」。
+List<String> availableLevels(Iterable<Chart> charts, {Difficulty? difficulty}) {
+  final levels = <String>{
+    for (final c in charts)
+      if (difficulty == null || c.difficulty == difficulty) c.level,
+  };
+  return List.unmodifiable(levels.toList()..sort(compareLevels));
+}
+
+/// [level] 在 [levels] 裡就照用，不在（或本來就是 null）就是全部（null）。
+/// 換難度、換地區之後選的等級可能不存在，用這個退回「全部」。
+String? levelOrAll(String? level, List<String> levels) =>
+    level != null && levels.contains(level) ? level : null;
+
+/// 換成 [difficulty] 之後的等級：[level] 在新難度（[charts] 裡）還有就照用，
+/// 沒有就回到全部（null）。
+String? levelForDifficulty(
+  Iterable<Chart> charts,
+  String? level,
+  Difficulty difficulty,
+) => levelOrAll(level, availableLevels(charts, difficulty: difficulty));
+
 /// 歌曲頁的篩選結果。
 class SongList {
   const SongList({required this.charts, required this.distribution});
@@ -93,11 +137,12 @@ class SongList {
 
 /// 套用歌曲頁的篩選條件：
 /// - [query]：曲名部分符合，比對前兩邊都過 [normalizeForSearch]（不分大小寫、全半形）
-/// - [level]：[levelLabel] 的值（例如 `'13+'`），null 是全部等級
+/// - [level]：譜面的顯示等級 [Chart.level]（例如 `'13+'`），null 是全部等級
 /// - [difficulty]：只留這個難度，null 是全部難度
 /// - [hideUnplayed]：拿掉沒有成績的譜面（只影響 [SongList.charts]）
 ///
-/// 排序是定數由高到低，同定數維持輸入順序（和原型的穩定排序一致）。
+/// 排序是定數（沒有定數的用 [Chart.ratingConstant]）由高到低，同定數維持
+/// 輸入順序（和原型的穩定排序一致）。
 SongList buildSongList(
   List<Chart> charts,
   Map<String, BestRecord> records, {
@@ -109,14 +154,14 @@ SongList buildSongList(
   final q = normalizeForSearch(query);
   final matched = <(int, Chart)>[
     for (final (i, c) in charts.indexed)
-      if ((level == null || levelLabel(c.constant) == level) &&
+      if ((level == null || c.level == level) &&
           (difficulty == null || c.difficulty == difficulty) &&
           (q.isEmpty || normalizeForSearch(c.title).contains(q)))
         (i, c),
   ];
   // Dart 的 sort 不穩定，同定數時比原始索引。
   matched.sort((a, b) {
-    final byConstant = b.$2.constant.compareTo(a.$2.constant);
+    final byConstant = b.$2.ratingConstant.compareTo(a.$2.ratingConstant);
     return byConstant != 0 ? byConstant : a.$1.compareTo(b.$1);
   });
   final sorted = [for (final e in matched) e.$2];

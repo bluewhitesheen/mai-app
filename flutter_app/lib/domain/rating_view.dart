@@ -53,7 +53,7 @@ List<RatedRecord> _stableByRatingDesc(List<RatedRecord> records) {
 /// 已經達到或超過 [target] 時是 0（成績不會往下掉）。
 int ratingGain(RatedRecord record, {double target = sssPlusAchievement}) {
   if (record.achievement >= target) return 0;
-  final gain = chartRating(record.chart.constant, target) - record.rating;
+  final gain = chartRating(record.chart.ratingConstant, target) - record.rating;
   return gain > 0 ? gain : 0;
 }
 

@@ -1,10 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
-import '../../data/mock.dart' as mock;
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
 import '../../domain/rating_view.dart';
+import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'rating_total_card.dart';
 import 'suggestion_card.dart';
@@ -15,25 +16,33 @@ import 'suggestion_card.dart';
 /// 計算都在 `domain/rating.dart`、`domain/rating_view.dart`、
 /// `domain/rating_trend.dart`，這裡只排版。
 /// 切換狀態放在 State；StatefulShellRoute.indexedStack 會保留這個 State，
-/// 所以切分頁再切回來，切換和捲動位置都還在。T17 改成從資料庫讀。
-class RatingScreen extends StatefulWidget {
+/// 所以切分頁再切回來，切換和捲動位置都還在。
+///
+/// 資料從 [userDataProvider] 讀（還沒同步過是假資料）。
+class RatingScreen extends ConsumerStatefulWidget {
   const RatingScreen({super.key, this.records, this.snapshots, this.now});
 
-  /// 全部最佳成績；null 用假資料。測試用。
+  /// 全部最佳成績；null 讀 [userDataProvider]。測試用。
   final List<BestRecord>? records;
 
-  /// 全部 rating snapshot（順序不拘）；null 用假資料。測試用。
+  /// 全部 rating snapshot（順序不拘）；null 讀 [userDataProvider]。測試用。
   final List<RatingSnapshot>? snapshots;
 
   /// 走勢期間的基準；null 就用 [DateTime.now]。測試用。
   final DateTime? now;
 
   @override
-  State<RatingScreen> createState() => _RatingScreenState();
+  ConsumerState<RatingScreen> createState() => _RatingScreenState();
 }
 
-class _RatingScreenState extends State<RatingScreen> {
+class _RatingScreenState extends ConsumerState<RatingScreen> {
   B50Section _section = B50Section.old;
+
+  /// 上次計算用的輸入（換了才重算，不在每次 build 算）
+  List<BestRecord>? _records;
+  List<RatingSnapshot>? _snapshots;
+  DateTime? _now;
+
   late B50 _b50;
   late List<RatingSuggestion> _suggestions;
   late B50SectionView _view;
@@ -41,27 +50,21 @@ class _RatingScreenState extends State<RatingScreen> {
   late RatingChange? _recentChange;
   late int _snapshotCount;
 
-  @override
-  void initState() {
-    super.initState();
-    _compute();
-  }
-
-  @override
-  void didUpdateWidget(RatingScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.records != widget.records ||
-        oldWidget.snapshots != widget.snapshots ||
-        oldWidget.now != widget.now) {
-      _compute();
+  void _computeIfChanged(
+    List<BestRecord> records,
+    List<RatingSnapshot> snapshots,
+  ) {
+    if (identical(records, _records) &&
+        identical(snapshots, _snapshots) &&
+        widget.now == _now) {
+      return;
     }
-  }
-
-  void _compute() {
-    _b50 = computeB50(widget.records ?? mock.bestRecords);
+    _records = records;
+    _snapshots = snapshots;
+    _now = widget.now;
+    _b50 = computeB50(records);
     _suggestions = suggestImprovements(_b50);
     _view = b50Section(_b50, _section);
-    final snapshots = widget.snapshots ?? mock.ratingSnapshots;
     _trend = buildRatingTrend(snapshots, now: widget.now ?? DateTime.now());
     _recentChange = latestRatingChange(snapshots);
     _snapshotCount = snapshots.length;
@@ -75,6 +78,22 @@ class _RatingScreenState extends State<RatingScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
+    final needData = widget.records == null || widget.snapshots == null;
+    final data = needData ? ref.watch(userDataProvider) : null;
+    final records = widget.records ?? data?.value?.bestRecords;
+    final snapshots = widget.snapshots ?? data?.value?.ratingSnapshots;
+    if (records == null || snapshots == null) {
+      return AppScreen(
+        title: 'Rating',
+        children: [
+          LoadingHint(
+            loading: !(data?.hasError ?? false),
+            text: (data?.hasError ?? false) ? '讀取成績失敗，請重新開啟 app 再試一次' : '載入成績…',
+          ),
+        ],
+      );
+    }
+    _computeIfChanged(records, snapshots);
     final rows = _view.rows;
     return AppScreen(
       title: 'Rating',

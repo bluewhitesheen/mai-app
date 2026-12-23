@@ -1,5 +1,6 @@
 /// 假資料：同步功能完成前先用這份把畫面撐起來（從原型 `app/src/data/mock.ts` 移植）。
-/// 定數與成績都是示意值，不是真實資料。T17 接上資料庫後換掉。
+/// 定數與成績都是示意值，不是真實資料。資料庫裡還沒有任何最佳成績（沒同步過）時，
+/// `userDataProvider` 整份用這裡的資料（`UserData.sample`）；同步寫進成績之後就不用。
 library;
 
 import '../domain/player.dart';

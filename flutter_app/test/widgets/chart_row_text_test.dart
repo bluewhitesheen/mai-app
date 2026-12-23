@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/features/rating/rating_screen.dart';
-import 'package:mai_app/features/songs/songs_screen.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/real_fonts.dart';
+import '../support/app_overrides.dart';
+import '../support/mock_screens.dart';
 
 /// ChartRow 的達成率說明和右欄小字（評價／FC）會不會被截斷。
 /// 用真的 Roboto 排版，寬度才接近手機上的樣子。
@@ -22,13 +22,16 @@ const _chart = Chart(
   isNew: false,
 );
 
-Widget _wrap(Widget child, {double scale = 1.0}) => MaterialApp(
-  theme: buildMaiTheme(),
-  builder: (context, c) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-    child: c!,
+Widget _wrap(Widget child, {double scale = 1.0}) => withTestProviders(
+  MaterialApp(
+    theme: buildMaiTheme(),
+    builder: (context, c) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
+      child: c!,
+    ),
+    home: child,
   ),
-  home: child,
 );
 
 Future<void> _setSize(WidgetTester tester, Size size) async {
@@ -156,8 +159,8 @@ void main() {
   });
 
   for (final (name, screen) in [
-    ('歌曲頁', const SongsScreen() as Widget),
-    ('Rating 頁', const RatingScreen()),
+    ('歌曲頁', mockSongsScreen() as Widget),
+    ('Rating 頁', mockRatingScreen()),
   ]) {
     for (final scale in [1.0, 1.3]) {
       testWidgets('$name 360x640、字級 $scale 倍：每列達成率和評價都看得到', (tester) async {

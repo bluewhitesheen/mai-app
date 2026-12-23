@@ -1,54 +1,74 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../data/mock.dart' as mock;
 import '../../domain/completion.dart';
 import '../../domain/dates.dart';
 import '../../domain/heatmap.dart';
 import '../../domain/rating.dart';
 import '../../domain/sessions.dart';
+import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'heatmap_card.dart';
 import 'latest_session_card.dart';
 import 'player_card.dart';
 
 /// 首頁分頁（原型 `app/src/app/(tabs)/index.tsx`）：玩家卡、每日遊玩熱力圖、
-/// 最近一次遊玩。目前用 `mock.dart` 的假資料，T17 換成資料庫。
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, this.now});
+/// 最近一次遊玩。資料從 [userDataProvider] 讀（還沒同步過是假資料）。
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key, this.now, this.data});
 
   /// 「今天」的基準；null 就用 [DateTime.now]。測試用。
   final DateTime? now;
 
-  @override
-  Widget build(BuildContext context) {
-    final now = this.now ?? DateTime.now();
-    final b50 = computeB50(mock.bestRecords);
-    final sessions = splitSessions(mock.plays);
-    final heatmap = buildHeatmap(mock.plays, today: now);
-    final todayCount = dailyPlayCounts(mock.plays)[dateOnly(now)] ?? 0;
+  /// 玩家資料；null 讀 [userDataProvider]。測試用。
+  final UserData? data;
 
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     void openSync() => context.push(AppRoutes.sync);
     void openHistory() => context.go(AppRoutes.history);
+    final trailing = _SyncIconButton(onPressed: openSync);
+
+    final async = data != null ? AsyncData(data!) : ref.watch(userDataProvider);
+    final d = async.value;
+    if (d == null) {
+      return AppScreen(
+        title: 'mai-app',
+        trailing: trailing,
+        children: [
+          LoadingHint(
+            loading: !async.hasError,
+            text: async.hasError ? '讀取資料失敗，請重新開啟 app 再試一次' : '載入中…',
+          ),
+        ],
+      );
+    }
+
+    final now = this.now ?? DateTime.now();
+    final b50 = computeB50(d.bestRecords);
+    final sessions = splitSessions(d.plays);
+    final heatmap = buildHeatmap(d.plays, today: now);
+    final todayCount = dailyPlayCounts(d.plays)[dateOnly(now)] ?? 0;
 
     return AppScreen(
       title: 'mai-app',
-      trailing: _SyncIconButton(onPressed: openSync),
+      trailing: trailing,
       children: [
         PlayerCard(
-          player: mock.player,
+          player: d.player,
           b50: b50,
-          ap: apCompletion(mock.bestRecords),
-          sss: sssCompletion(mock.charts, mock.bestRecords),
+          ap: apCompletion(d.bestRecords),
+          sss: sssCompletion(d.charts, d.bestRecords),
           now: now,
           onSync: openSync,
         ),
         HeatmapCard(
           heatmap: heatmap,
           todayCount: todayCount,
-          totalCount: mock.plays.length,
+          totalCount: d.plays.length,
           onOpenHistory: openHistory,
         ),
         if (sessions.isNotEmpty)

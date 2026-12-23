@@ -88,7 +88,7 @@ class _SuggestionRow extends StatelessWidget {
                 ),
                 Text(
                   '${difficultyShortLabel(chart.difficulty)} '
-                  '${chart.constant.toStringAsFixed(1)} · '
+                  '${chart.constantLabel}${chart.isConstantEstimated ? ' 暫定' : ''} · '
                   '${formatAchievementFloor(r.achievement)}% → '
                   '${suggestion.targetRank}',
                   // 大字級時換行，不要把目標評價截掉。

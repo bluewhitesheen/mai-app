@@ -201,6 +201,10 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     ];
   }
 
+  /// 有沒有任何最佳成績（含未對應的）
+  Future<bool> hasBestRecords() async =>
+      (await (select(bestRecords)..limit(1)).getSingleOrNull()) != null;
+
   /// 未對應（song_id 是 null）的最佳成績
   Future<List<DbBestRecord>> unmatchedBestRecords() =>
       (select(bestRecords)..where((b) => b.songId.isNull())).get();
@@ -279,6 +283,14 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     ),
   );
 
+  /// 全部快照，舊的在前
+  Future<List<DbRatingSnapshot>> allSnapshots() =>
+      (select(ratingSnapshots)..orderBy([
+            (s) => OrderingTerm.asc(s.takenAt),
+            (s) => OrderingTerm.asc(s.id),
+          ]))
+          .get();
+
   /// 最近 [limit] 筆快照，新的在前
   Future<List<DbRatingSnapshot>> latestSnapshots(int limit) =>
       (select(ratingSnapshots)
@@ -298,7 +310,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
   /// 兩筆最佳成績對到同一個譜面時，留達成率高的（一樣就留比較新的）。
   Future<int> rematchRecords() {
     return transaction(() async {
-      final matcher = await _buildMatcher();
+      final matcher = await buildSongMatcher();
       var changed = 0;
 
       final bestTargets =
@@ -380,8 +392,8 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     });
   }
 
-  /// 用目前目錄（不含宴）建立 [SongMatcher]
-  Future<SongMatcher> _buildMatcher() async {
+  /// 用目前目錄（不含宴）建立 [SongMatcher]（重新對應成績、同步頁對曲名用）
+  Future<SongMatcher> buildSongMatcher() async {
     final songRows = await (select(songs)..where((s) => s.isUtage.not())).get();
     final keys = <String, Set<(String, String)>>{};
     final chartRows = await select(charts).get();

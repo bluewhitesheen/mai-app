@@ -1,5 +1,4 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,14 +14,19 @@ import 'package:mai_app/features/rating/suggestion_card.dart';
 import 'package:mai_app/main.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
-Widget _wrap(Widget child, {double textScale = 1.0}) => MaterialApp(
-  theme: buildMaiTheme(),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context)
-        .copyWith(textScaler: TextScaler.linear(textScale)),
-    child: child!,
+import '../support/app_overrides.dart';
+import '../support/mock_screens.dart';
+
+Widget _wrap(Widget child, {double textScale = 1.0}) => withTestProviders(
+  MaterialApp(
+    theme: buildMaiTheme(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: child,
   ),
-  home: child,
 );
 
 Future<void> _setSize(WidgetTester tester, Size size) async {
@@ -67,7 +71,7 @@ void main() {
 
   testWidgets('渲染：總分等於 computeB50 的 total、小計、切換、B50 清單', (tester) async {
     await _setSize(tester, const Size(400, 4000));
-    await tester.pumpWidget(_wrap(const RatingScreen()));
+    await tester.pumpWidget(_wrap(mockRatingScreen()));
 
     expect(find.text('Rating'), findsOneWidget);
     final card = find.byType(RatingTotalCard);
@@ -105,7 +109,7 @@ void main() {
 
   testWidgets('切換舊曲／新曲／全部會改變清單和合計', (tester) async {
     await _setSize(tester, const Size(400, 4000));
-    await tester.pumpWidget(_wrap(const RatingScreen()));
+    await tester.pumpWidget(_wrap(mockRatingScreen()));
     final oldIds = _rowIds(tester);
 
     await _tapSegment(tester, '新曲 ${b50.fresh.length}');
@@ -131,7 +135,7 @@ void main() {
 
   testWidgets('推薦提升：顯示 suggestImprovements 的結果', (tester) async {
     await _setSize(tester, const Size(400, 4000));
-    await tester.pumpWidget(_wrap(const RatingScreen()));
+    await tester.pumpWidget(_wrap(mockRatingScreen()));
     final card = find.byType(SuggestionCard);
     expect(card, findsOneWidget);
     expect(find.text('推薦提升'), findsOneWidget);
@@ -159,7 +163,7 @@ void main() {
       find.descendant(
         of: card,
         matching: find.text(
-          'MAS ${s0.record.chart.constant.toStringAsFixed(1)} · '
+          'MAS ${s0.record.chart.constantLabel} · '
           '${formatAchievementFloor(s0.record.achievement)}% → SSS+',
         ),
       ),
@@ -172,12 +176,14 @@ void main() {
     final chart = mock.charts.first;
     await tester.pumpWidget(
       _wrap(
-        RatingScreen(records: [BestRecord(chart: chart, achievement: 100.6)]),
+        mockRatingScreen(
+          records: [BestRecord(chart: chart, achievement: 100.6)],
+        ),
       ),
     );
     expect(find.text('B50 都已經 SSS+ 了'), findsOneWidget);
 
-    await tester.pumpWidget(_wrap(const RatingScreen(records: [])));
+    await tester.pumpWidget(_wrap(mockRatingScreen(records: [])));
     await tester.pumpAndSettle();
     expect(find.text('還沒有成績'), findsOneWidget);
     expect(find.text('底分 -'), findsOneWidget);
@@ -192,7 +198,7 @@ void main() {
     testWidgets('有資料：階梯線、近 90 天變化、最近 +N、月份', (tester) async {
       await _setSize(tester, const Size(400, 4000));
       await tester.pumpWidget(
-        _wrap(RatingScreen(snapshots: snapshots, now: now)),
+        _wrap(mockRatingScreen(snapshots: snapshots, now: now)),
       );
       await tester.pumpAndSettle();
 
@@ -231,7 +237,7 @@ void main() {
     testWidgets('沒有快照：空狀態文字、沒有圖、沒有「最近」', (tester) async {
       await _setSize(tester, const Size(400, 2000));
       await tester.pumpWidget(
-        _wrap(RatingScreen(snapshots: const [], now: now)),
+        _wrap(mockRatingScreen(snapshots: const [], now: now)),
       );
       await tester.pumpAndSettle();
       expect(find.byType(LineChart), findsNothing);
@@ -244,7 +250,7 @@ void main() {
     testWidgets('只有 1 筆：提示再同步一次', (tester) async {
       await _setSize(tester, const Size(400, 2000));
       await tester.pumpWidget(
-        _wrap(RatingScreen(snapshots: [snapshots.last], now: now)),
+        _wrap(mockRatingScreen(snapshots: [snapshots.last], now: now)),
       );
       await tester.pumpAndSettle();
       expect(find.byType(LineChart), findsNothing);
@@ -263,7 +269,9 @@ void main() {
         ),
         snapshots.last,
       ];
-      await tester.pumpWidget(_wrap(RatingScreen(snapshots: down, now: now)));
+      await tester.pumpWidget(
+        _wrap(mockRatingScreen(snapshots: down, now: now)),
+      );
       await tester.pumpAndSettle();
       final delta = snapshots.last.total - 5900;
       expect(find.text('最近 $delta · 12/22'), findsOneWidget);
@@ -282,7 +290,7 @@ void main() {
           await _setSize(tester, const Size(360, 640));
           await tester.pumpWidget(
             _wrap(
-              RatingScreen(snapshots: data, now: now),
+              mockRatingScreen(snapshots: data, now: now),
               textScale: scale,
             ),
           );
@@ -298,7 +306,7 @@ void main() {
   for (final scale in [1.0, 1.3]) {
     testWidgets('360x640、字級 $scale 倍不溢出（三個分區都捲到底）', (tester) async {
       await _setSize(tester, const Size(360, 640));
-      await tester.pumpWidget(_wrap(const RatingScreen(), textScale: scale));
+      await tester.pumpWidget(_wrap(mockRatingScreen(), textScale: scale));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await _scrollToEnd(tester);
@@ -319,7 +327,7 @@ void main() {
 
   testWidgets('切到別的分頁再切回來，切換和捲動位置都還在', (tester) async {
     await _setSize(tester, const Size(400, 800));
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
     Finder tab(String label) => find.descendant(
       of: find.byType(NavigationBar),

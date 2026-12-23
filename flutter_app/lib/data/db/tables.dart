@@ -156,10 +156,10 @@ class BestRecords extends Table {
   IntColumn get dxScore => integer().nullable()();
   IntColumn get dxScoreMax => integer().nullable()();
 
-  /// `fc`／`fcp`／`ap`／`app`，null 表示沒有（實際代碼由 T14 決定）
+  /// `fc`／`fcp`／`ap`／`app`，null 表示沒有（官方圖示 `music_icon_<代碼>.png`，T14 確認）
   TextColumn get fc => text().nullable()();
 
-  /// `sync`／`fs`／`fsp`／`fsd`／`fsdp`，null 表示沒有（實際代碼由 T14 決定）
+  /// `sync`／`fs`／`fsp`／`fdx`／`fdxp`，null 表示沒有（官方圖示 `music_icon_<代碼>.png`，T14 確認）
   TextColumn get fs => text().nullable()();
 
   // 同步當下頁面上的原始資訊，換資料後重新對應用

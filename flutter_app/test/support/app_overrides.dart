@@ -1,0 +1,54 @@
+// widget 測試用的 ProviderScope：記憶體資料庫，啟動匯入改讀 fixture、
+// 在目前的 isolate 解析（widget 測試的假時間裡等不到別的 isolate）。
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:material_ui/material_ui.dart';
+
+import 'package:mai_app/data/db/app_database.dart';
+import 'package:mai_app/data/songs/catalog_import.dart';
+import 'package:mai_app/providers/catalog_provider.dart';
+import 'package:mai_app/providers/database_provider.dart';
+
+/// `test/fixtures/catalog_sample.json`（精簡格式 16 首）
+const catalogSamplePath = 'test/fixtures/catalog_sample.json';
+
+/// 讀 [path] 的歌曲資料、不開 isolate 的匯入。
+CatalogImporter fixtureImporter([String path = catalogSamplePath]) =>
+    (db) => importCatalogIfChanged(
+      db,
+      loadBytes: () async => File(path).readAsBytesSync(),
+      decode: decodeCatalogInline,
+    );
+
+/// 記憶體資料庫；[ProviderScope] 拆掉時關掉。
+AppDatabase openTestDatabase() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  return AppDatabase(NativeDatabase.memory());
+}
+
+/// 給 [ProviderScope.overrides]：資料庫換成 [db]（沒給就開新的記憶體資料庫，
+/// scope 拆掉時關掉），匯入換成 [importer]（預設 [fixtureImporter]）。
+List<Override> testAppOverrides({AppDatabase? db, CatalogImporter? importer}) =>
+    [
+      appDatabaseProvider.overrideWith((ref) {
+        if (db != null) return db;
+        final memory = openTestDatabase();
+        ref.onDispose(memory.close);
+        return memory;
+      }),
+      catalogImporterProvider.overrideWithValue(importer ?? fixtureImporter()),
+    ];
+
+/// [child] 包一層測試用的 [ProviderScope]。
+Widget withTestProviders(
+  Widget child, {
+  AppDatabase? db,
+  CatalogImporter? importer,
+}) => ProviderScope(
+  overrides: testAppOverrides(db: db, importer: importer),
+  child: child,
+);

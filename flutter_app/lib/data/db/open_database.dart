@@ -4,7 +4,10 @@
 /// 檔案位置：path_provider 的 `getApplicationSupportDirectory()` 底下的
 /// `mai_app.sqlite`。Android 上是 `/data/user/0/<applicationId>/files/mai_app.sqlite`
 /// （另有 `-wal`／`-journal` 暫存檔）。這個資料夾預設**會**被 Android 備份，
-/// 要不要排除還沒決定（PLAN.md T12a、T16）。
+/// 使用者決定資料庫跟著備份（PLAN.md T16）。
+///
+/// app 裡用 `providers/database_provider.dart` 的 `appDatabaseProvider` 拿，
+/// 不要自己呼叫。
 library;
 
 import 'package:drift_flutter/drift_flutter.dart';

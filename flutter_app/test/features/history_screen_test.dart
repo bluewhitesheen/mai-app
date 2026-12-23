@@ -10,14 +10,19 @@ import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/history/session_card.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
-Widget _wrap(Widget child, {double textScale = 1.0}) => MaterialApp(
-  theme: buildMaiTheme(),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context)
-        .copyWith(textScaler: TextScaler.linear(textScale)),
-    child: child!,
+import '../support/app_overrides.dart';
+import '../support/mock_screens.dart';
+
+Widget _wrap(Widget child, {double textScale = 1.0}) => withTestProviders(
+  MaterialApp(
+    theme: buildMaiTheme(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: child,
   ),
-  home: child,
 );
 
 Future<void> _setSize(WidgetTester tester, Size size) async {
@@ -63,7 +68,7 @@ void main() {
   });
 
   testWidgets('渲染：標題、近 7 天統計卡的數字和 domain 一致', (tester) async {
-    await tester.pumpWidget(_wrap(HistoryScreen(now: now)));
+    await tester.pumpWidget(_wrap(mockHistoryScreen(now: now)));
 
     expect(find.text('紀錄'), findsOneWidget);
     final card = find.byType(AppCard).first;
@@ -80,7 +85,7 @@ void main() {
 
   testWidgets('近 7 天統計用 now 算：往後推 30 天就變 0', (tester) async {
     await tester.pumpWidget(
-      _wrap(HistoryScreen(now: now.add(const Duration(days: 30)))),
+      _wrap(mockHistoryScreen(now: now.add(const Duration(days: 30)))),
     );
     final card = find.byType(AppCard).first;
     expect(
@@ -95,13 +100,13 @@ void main() {
 
   testWidgets('場次清單：數量和順序和 splitSessions 一致（新的在前）', (tester) async {
     await _setSize(tester, const Size(400, 800));
-    await tester.pumpWidget(_wrap(HistoryScreen(now: now)));
+    await tester.pumpWidget(_wrap(mockHistoryScreen(now: now)));
     final ids = await _scrollToEnd(tester);
     expect(ids, [for (final s in sessions) s.id]);
   });
 
   testWidgets('場次卡：日期、時間、首數、新紀錄、前 3 個新紀錄', (tester) async {
-    await tester.pumpWidget(_wrap(HistoryScreen(now: now)));
+    await tester.pumpWidget(_wrap(mockHistoryScreen(now: now)));
     final first = sessions.first;
     final card = find.byType(SessionCard).first;
     expect(tester.widget<SessionCard>(card).session.id, first.id);
@@ -178,7 +183,9 @@ void main() {
   for (final scale in [1.0, 1.3]) {
     testWidgets('360x640、字級 $scale 倍不溢出（捲到底）', (tester) async {
       await _setSize(tester, const Size(360, 640));
-      await tester.pumpWidget(_wrap(HistoryScreen(now: now), textScale: scale));
+      await tester.pumpWidget(
+        _wrap(mockHistoryScreen(now: now), textScale: scale),
+      );
       expect(tester.takeException(), isNull);
       final ids = await _scrollToEnd(tester);
       expect(ids, hasLength(sessions.length));

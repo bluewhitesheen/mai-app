@@ -43,6 +43,7 @@ class Chart {
     required this.difficulty,
     required this.constant,
     required this.isNew,
+    this._level,
   });
 
   final String id;
@@ -50,11 +51,37 @@ class Chart {
   final ChartType type;
   final Difficulty difficulty;
 
-  /// 譜面定數，例如 13.9
-  final double constant;
+  /// 譜面定數，例如 13.9；null 表示資料裡沒有真正的定數（上游還沒給、
+  /// 或國際版等級和日版不同而沒有國際版定數）。這時 rating 用
+  /// [ratingConstant]（由等級換算），畫面標「暫定」。
+  final double? constant;
+
+  final String? _level;
 
   /// 是否屬於當期新曲枠（決定進 B15 還是 B35）
   final bool isNew;
+
+  /// 顯示等級，例如 `13+`。用資料裡的值（國際版有些譜面的等級和日版不同，
+  /// 不能從定數反推）；沒給時才從 [constant] 換算，兩個都沒有是 `?`。
+  String get level =>
+      _level ?? (constant == null ? '?' : levelLabel(constant!));
+
+  /// 沒有真正的定數，rating 是用等級換算的（畫面標「暫定」）。
+  bool get isConstantEstimated => constant == null;
+
+  /// 算 rating 用的定數：有定數用定數，沒有就用 [estimatedConstant]。
+  double get ratingConstant => constant ?? estimatedConstant(level);
+
+  /// 畫面上顯示的定數：`13.7`；沒有定數時顯示等級（例如 `13+`）。
+  String get constantLabel => constant?.toStringAsFixed(1) ?? level;
+}
+
+/// 沒有定數時用等級換算：`13` → 13.0、`13+` → 13.6（該等級範圍的下限，
+/// 和 [levelLabel] 的切法一致，寧可少算不要多算）。認不得的等級是 0。
+double estimatedConstant(String level) {
+  final m = RegExp(r'^(\d+)(\+?)$').firstMatch(level.trim());
+  if (m == null) return 0;
+  return int.parse(m[1]!) + (m[2]!.isEmpty ? 0.0 : 0.6);
 }
 
 class BestRecord {
@@ -155,7 +182,7 @@ RatedRecord rate(BestRecord record) => RatedRecord(
   chart: record.chart,
   achievement: record.achievement,
   combo: record.combo,
-  rating: chartRating(record.chart.constant, record.achievement),
+  rating: chartRating(record.chart.ratingConstant, record.achievement),
   rank: rankOf(record.achievement),
 );
 

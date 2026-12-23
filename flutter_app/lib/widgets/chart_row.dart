@@ -11,6 +11,7 @@ import 'mai_badge.dart';
 /// 譜面清單的一列（原型 `ChartRow.tsx`），歌曲頁和 Rating 頁的 B50 都用這個。
 ///
 /// 版面：`[名次] 曲繪 | 曲名 / [DX][MAS 13.9] detail | value / sub`。
+/// 沒有定數的譜面是 `[DX][MAS 13+] 暫定 detail`。
 /// [detail] 在徽章右邊放不下時換到徽章下面一行；曲名和換行後的 [detail]
 /// 還是太長才以「…」截斷，窄螢幕不會溢出。
 class ChartRow extends StatelessWidget {
@@ -87,9 +88,19 @@ class ChartRow extends StatelessWidget {
                       MaiBadge(
                         label:
                             '${difficultyShortLabel(chart.difficulty)} '
-                            '${chart.constant.toStringAsFixed(1)}',
+                            '${chart.constantLabel}',
                         color: colors.difficulty(chart.difficulty),
                       ),
+                      // 沒有定數：徽章顯示等級，rating 用等級換算
+                      if (chart.isConstantEstimated)
+                        Text(
+                          estimatedConstantMark,
+                          maxLines: 1,
+                          style: AppText.small.copyWith(
+                            fontSize: 11,
+                            color: colors.textMuted,
+                          ),
+                        ),
                       Text(
                         detail,
                         maxLines: 1,
@@ -129,6 +140,9 @@ class ChartRow extends StatelessWidget {
     );
   }
 }
+
+/// 沒有定數的譜面在徽章旁邊標的字（見 [Chart.isConstantEstimated]）。
+const estimatedConstantMark = '暫定';
 
 /// 徽章用的難度縮寫：BAS / ADV / EXP / MAS / ReM。
 String difficultyShortLabel(Difficulty d) => switch (d) {

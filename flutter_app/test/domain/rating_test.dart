@@ -136,4 +136,91 @@ void main() {
       expect(r.combo, ComboMark.apPlus);
     });
   });
+
+  group('沒有定數的譜面（暫定）', () {
+    Chart estimated(String level, {bool isNew = false}) => Chart(
+      id: 'e$level',
+      title: 'Estimated $level',
+      type: ChartType.std,
+      difficulty: Difficulty.master,
+      constant: null,
+      level: level,
+      isNew: isNew,
+    );
+
+    test('estimatedConstant：等級範圍的下限，認不得是 0', () {
+      expect(estimatedConstant('13'), 13.0);
+      expect(estimatedConstant('13+'), 13.6);
+      expect(estimatedConstant('6'), 6.0);
+      expect(estimatedConstant('14+'), 14.6);
+      expect(estimatedConstant(' 12+ '), 12.6);
+      expect(estimatedConstant('?'), 0);
+      expect(estimatedConstant('12?'), 0);
+      expect(estimatedConstant(''), 0);
+    });
+
+    test('Chart：有定數照用；沒有定數用等級換算、標暫定、顯示等級', () {
+      final known = _chart('k', 13.7);
+      expect(known.isConstantEstimated, isFalse);
+      expect(known.ratingConstant, 13.7);
+      expect(known.constantLabel, '13.7');
+      // 沒給 level 時從定數換算
+      expect(known.level, '13+');
+
+      final e = estimated('13+');
+      expect(e.isConstantEstimated, isTrue);
+      expect(e.ratingConstant, 13.6);
+      expect(e.constantLabel, '13+');
+      expect(e.level, '13+');
+    });
+
+    test('level 用資料給的值，不從定數反推（國際版等級和日版不同的譜面）', () {
+      const c = Chart(
+        id: 'x',
+        title: 'x',
+        type: ChartType.dx,
+        difficulty: Difficulty.master,
+        constant: 12.7,
+        level: '12+',
+        isNew: false,
+      );
+      expect(c.level, '12+');
+      const d = Chart(
+        id: 'y',
+        title: 'y',
+        type: ChartType.dx,
+        difficulty: Difficulty.advanced,
+        constant: null,
+        isNew: false,
+      );
+      expect(d.level, '?');
+      expect(d.ratingConstant, 0);
+    });
+
+    test('rating 用等級換算的定數算，跟同定數的譜面一樣', () {
+      final r = rate(BestRecord(chart: estimated('13+'), achievement: 100.5));
+      expect(r.rating, chartRating(13.6, 100.5));
+      expect(
+        r.rating,
+        rate(BestRecord(chart: _chart('k', 13.6), achievement: 100.5)).rating,
+      );
+    });
+
+    test('computeB50 會把暫定的譜面排進去（舊曲、新曲都是）', () {
+      final b50 = computeB50([
+        BestRecord(chart: _chart('a', 13.0), achievement: 100.5),
+        BestRecord(chart: estimated('13+'), achievement: 100.5),
+        BestRecord(chart: estimated('12', isNew: true), achievement: 100.0),
+      ]);
+      expect([for (final r in b50.old) r.chart.id], ['e13+', 'a']);
+      expect(b50.fresh.single.chart.id, 'e12');
+      expect(b50.fresh.single.rating, chartRating(12.0, 100.0));
+      expect(
+        b50.total,
+        chartRating(13.6, 100.5) +
+            chartRating(13.0, 100.5) +
+            chartRating(12.0, 100.0),
+      );
+    });
+  });
 }

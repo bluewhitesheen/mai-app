@@ -127,7 +127,7 @@ void main() {
         expect(x.targetRank, 'SSS+');
         expect(
           x.gain,
-          chartRating(x.record.chart.constant, 100.5) - x.record.rating,
+          chartRating(x.record.chart.ratingConstant, 100.5) - x.record.rating,
         );
       }
     });

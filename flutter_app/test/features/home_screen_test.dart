@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +9,9 @@ import 'package:mai_app/features/home/home_screen.dart';
 import 'package:mai_app/features/home/latest_session_card.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
+
+import '../support/app_overrides.dart';
+import '../support/mock_screens.dart';
 
 Widget _wrap(Widget child) => MaterialApp(theme: buildMaiTheme(), home: child);
 
@@ -32,7 +34,7 @@ void main() {
   final b50 = computeB50(mock.bestRecords);
 
   testWidgets('首頁顯示玩家名稱、稱號、段位、Rating 與新曲／舊曲', (tester) async {
-    await tester.pumpWidget(_wrap(const HomeScreen()));
+    await tester.pumpWidget(_wrap(mockHomeScreen()));
 
     expect(find.text('mai-app'), findsOneWidget);
     expect(find.text(mock.player.name), findsOneWidget);
@@ -55,7 +57,9 @@ void main() {
 
   testWidgets('熱力圖格子：17 週 × 7 天，今天之後留白', (tester) async {
     // 2026-12-22 是週二：最後一欄有 3 格（日、一、二），共 16×7+3 格上色。
-    await tester.pumpWidget(_wrap(HomeScreen(now: DateTime(2026, 12, 22, 12))));
+    await tester.pumpWidget(
+      _wrap(mockHomeScreen(now: DateTime(2026, 12, 22, 12))),
+    );
     final cells = find.descendant(
       of: find.byType(HeatmapGrid),
       matching: find.byType(DecoratedBox),
@@ -74,7 +78,7 @@ void main() {
                 .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
-          home: const HomeScreen(),
+          home: mockHomeScreen(),
         ),
       );
       await tester.pumpAndSettle();
@@ -86,7 +90,7 @@ void main() {
 
   testWidgets('整個 app 在 360x640 下首頁不溢出，同步按鈕會開同步頁', (tester) async {
     await _setSize(tester, const Size(360, 640));
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -97,7 +101,7 @@ void main() {
   });
 
   testWidgets('NavigationBar 高度 64，標籤和圖示都在範圍內', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaiApp()));
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
     final bar = tester.getRect(find.byType(NavigationBar));
     expect(bar.height, 64);

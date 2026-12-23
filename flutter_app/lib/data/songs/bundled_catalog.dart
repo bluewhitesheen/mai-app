@@ -1,7 +1,8 @@
 /// 內建在 app 裡的歌曲資料（第一次啟動、OTA 失敗時的備援）。
 ///
 /// 檔案由 `tool/build_catalog.dart` 產生，在 `pubspec.yaml` 登記成 asset。
-/// 什麼時候匯入資料庫（比對 `catalog_meta.data_version`、在 isolate 解析）由 T17 決定。
+/// 啟動時匯入資料庫的流程（比對 `catalog_meta.data_version`、在 isolate 解析）
+/// 見 `catalog_import.dart`。
 library;
 
 import 'dart:convert';

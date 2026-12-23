@@ -1,62 +1,71 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
-import '../../data/mock.dart' as mock;
+import '../../data/songs/catalog_import.dart';
 import '../../domain/rating.dart';
 import '../../domain/song_list.dart';
+import '../../providers/catalog_provider.dart';
+import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'rank_distribution_card.dart';
 
-/// 歌曲分頁（原型 `app/src/app/(tabs)/songs.tsx`）：搜尋、等級篩選、
+/// 歌曲分頁（原型 `app/src/app/(tabs)/songs.tsx`）：搜尋、難度和等級篩選、
 /// 評價分布、隱藏未遊玩、譜面清單。
 ///
+/// 難度和等級是兩個 [OptionPicker]（點了從下方拉出選單）。等級選項是目前
+/// 地區、目前難度的資料裡實際有的等級（[availableLevels]）加上「全部」；
+/// 預設 MASTER、Lv.13+（[defaultSongDifficulty]、[preferredSongLevel]）。
+/// 選的等級在目前的資料裡不存在（換了難度或地區）就當作全部。
+///
 /// 篩選狀態放在 widget 的 State；StatefulShellRoute.indexedStack 會保留這個
-/// State，所以切分頁再切回來，篩選和捲動位置都還在。目前用 `mock.dart` 的假資料，
-/// T17 換成資料庫（屆時篩選狀態可以改放 provider）。
-class SongsScreen extends StatefulWidget {
+/// State，所以切分頁再切回來，篩選和捲動位置都還在。
+///
+/// 譜面從資料庫讀（[regionChartsProvider]，目前地區的目錄），成績從
+/// [userDataProvider]（還沒同步過是假資料，假資料的譜面對不上目錄，所以全部
+/// 「未遊玩」）。啟動匯入還沒做完時顯示載入中。
+class SongsScreen extends ConsumerStatefulWidget {
   const SongsScreen({super.key, this.charts, this.records});
 
-  /// 全部譜面；null 用假資料。測試用。
+  /// 全部譜面；null 讀 [regionChartsProvider]。測試用。
   final List<Chart>? charts;
 
-  /// 譜面 id → 最佳成績；null 用假資料。測試用。
+  /// 譜面 id → 最佳成績；null 讀 [userDataProvider]。測試用。
   final Map<String, BestRecord>? records;
 
   @override
-  State<SongsScreen> createState() => _SongsScreenState();
+  ConsumerState<SongsScreen> createState() => _SongsScreenState();
 }
 
-/// 等級篩選的選項，null 是全部。值是 [levelLabel] 的結果。
-const List<String?> _levels = [null, '12+', '13', '13+'];
+/// 難度選擇按鈕（測試用）。
+const songsDifficultyPickerKey = ValueKey('songs.difficultyPicker');
 
-/// 目前只看 MASTER（原型和假資料都只有 MASTER）。之後要加難度篩選就改這裡。
-const Difficulty _difficulty = Difficulty.master;
+/// 等級選擇按鈕（測試用）。
+const songsLevelPickerKey = ValueKey('songs.levelPicker');
 
-class _SongsScreenState extends State<SongsScreen> {
+class _SongsScreenState extends ConsumerState<SongsScreen> {
   final _query = TextEditingController();
-  String? _level = '13+';
+  Difficulty _difficulty = defaultSongDifficulty;
+
+  /// 使用者選的等級，null 是全部。畫面上用的是 [levelOrAll] 之後的值。
+  String? _level = preferredSongLevel;
   bool _hideUnplayed = false;
   String _lastQuery = '';
-  late SongList _list;
 
-  List<Chart> get _charts => widget.charts ?? mock.charts;
-  Map<String, BestRecord> get _records =>
-      widget.records ?? mock.recordByChartId;
+  /// 上次算清單用的條件以外的輸入（資料換了才重算）
+  List<Chart>? _listCharts;
+  Map<String, BestRecord>? _listRecords;
+  SongList? _list;
+
+  /// 上次算等級選項用的資料和難度
+  List<Chart>? _levelsCharts;
+  Difficulty? _levelsDifficulty;
+  List<String> _levels = const [];
 
   @override
   void initState() {
     super.initState();
-    _list = _compute();
     _query.addListener(_onQueryChanged);
-  }
-
-  @override
-  void didUpdateWidget(SongsScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.charts != widget.charts ||
-        oldWidget.records != widget.records) {
-      _list = _compute();
-    }
   }
 
   @override
@@ -65,19 +74,54 @@ class _SongsScreenState extends State<SongsScreen> {
     super.dispose();
   }
 
-  SongList _compute() => buildSongList(
-    _charts,
-    _records,
-    query: _query.text,
-    level: _level,
-    difficulty: _difficulty,
-    hideUnplayed: _hideUnplayed,
-  );
+  /// 目前難度的等級選項；資料或難度變了才重算。
+  List<String> _levelsFor(List<Chart> charts) {
+    if (!identical(charts, _levelsCharts) || _difficulty != _levelsDifficulty) {
+      _levelsCharts = charts;
+      _levelsDifficulty = _difficulty;
+      _levels = availableLevels(charts, difficulty: _difficulty);
+    }
+    return _levels;
+  }
 
-  /// 改條件並重算清單（只在條件變的時候算，不在每次 build 算）。
+  /// 只在條件或資料變的時候重算，不在每次 build 算。[level] 是
+  /// [levelOrAll] 之後的等級（只跟著資料和 [_level] 變，兩者都會讓快取失效）。
+  SongList _listFor(
+    List<Chart> charts,
+    Map<String, BestRecord> records,
+    String? level,
+  ) {
+    if (_list case final list?
+        when identical(charts, _listCharts) &&
+            identical(records, _listRecords)) {
+      return list;
+    }
+    _listCharts = charts;
+    _listRecords = records;
+    return _list = buildSongList(
+      charts,
+      records,
+      query: _query.text,
+      level: level,
+      difficulty: _difficulty,
+      hideUnplayed: _hideUnplayed,
+    );
+  }
+
+  /// 換難度：選的等級在新難度沒有就回到全部。
+  /// 畫面上看到的等級是全部（選的等級在舊難度就不存在）時，換完也是全部。
+  void _onDifficultyChanged(Difficulty d, List<Chart> charts) {
+    final shown = levelOrAll(_level, _levelsFor(charts));
+    _update(() {
+      _difficulty = d;
+      _level = levelForDifficulty(charts, shown, d);
+    });
+  }
+
+  /// 改條件，下次 build 重算清單。
   void _update(VoidCallback change) => setState(() {
     change();
-    _list = _compute();
+    _list = null;
   });
 
   void _onQueryChanged() {
@@ -90,36 +134,83 @@ class _SongsScreenState extends State<SongsScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
-    final charts = _list.charts;
-    final levelName = _level == null ? '全部' : 'Lv.$_level';
+    final allCharts = widget.charts != null
+        ? AsyncData(widget.charts!)
+        : ref.watch(regionChartsProvider);
+    final records = widget.records != null
+        ? AsyncData(widget.records!)
+        : ref.watch(userDataProvider).whenData((d) => d.recordByChartId);
+    final (chartsValue, recordsValue) = (allCharts.value, records.value);
+    // 資料還沒好（載入中、讀不到、沒有譜面）時篩選按鈕顯示預設值、不能按。
+    final ready =
+        chartsValue != null && recordsValue != null && chartsValue.isNotEmpty;
+    final levels = ready ? _levelsFor(chartsValue) : null;
+    final level = levels == null ? _level : levelOrAll(_level, levels);
+    final levelName = level == null ? '全部' : 'Lv.$level';
+    final filters = [
+      _SearchField(controller: _query),
+      _FilterPickers(
+        difficulty: _difficulty,
+        level: level,
+        levels: levels ?? [?level],
+        onDifficultyChanged: ready
+            ? (d) => _onDifficultyChanged(d, chartsValue)
+            : null,
+        onLevelChanged: ready ? (v) => _update(() => _level = v) : null,
+      ),
+    ];
 
+    // 載入中、讀不到歌曲資料：只留搜尋和篩選，下面放說明。
+    if (chartsValue == null || recordsValue == null) {
+      final failed = allCharts.hasError || records.hasError;
+      return AppScreen(
+        title: '歌曲',
+        children: [
+          ...filters,
+          LoadingHint(
+            loading: !failed,
+            text: failed ? '讀取歌曲資料失敗，請重新開啟 app 再試一次' : '載入歌曲資料…',
+          ),
+        ],
+      );
+    }
+    if (chartsValue.isEmpty && widget.charts == null) {
+      final import = ref.watch(catalogImportProvider).value;
+      return AppScreen(
+        title: '歌曲',
+        children: [
+          ...filters,
+          LoadingHint(
+            loading: false,
+            text: import?.status == CatalogImportStatus.failed
+                ? '歌曲資料匯入失敗，請重新開啟 app 再試一次'
+                : '沒有歌曲資料',
+          ),
+        ],
+      );
+    }
+
+    final list = _listFor(chartsValue, recordsValue, level);
+    final charts = list.charts;
     return AppScreen(
       title: '歌曲',
       itemCount: charts.length,
       itemBuilder: (context, i) {
         final chart = charts[i];
-        final record = _records[chart.id];
+        final record = recordsValue[chart.id];
         return ChartRow(
           key: ValueKey(chart.id),
           chart: chart,
           detail: recordDetail(record),
-          value: chart.constant.toStringAsFixed(1),
+          value: chart.constantLabel,
           sub: recordGrade(record),
         );
       },
       children: [
-        _SearchField(controller: _query),
-        Segmented<String?>(
-          value: _level,
-          onChanged: (v) => _update(() => _level = v),
-          options: [
-            for (final l in _levels)
-              SegmentOption(l, l == null ? '全部' : 'Lv.$l'),
-          ],
-        ),
+        ...filters,
         RankDistributionCard(
           title: '$levelName · ${_difficulty.label}',
-          distribution: _list.distribution,
+          distribution: list.distribution,
         ),
         _ListHeader(
           count: charts.length,
@@ -135,6 +226,61 @@ class _SongsScreenState extends State<SongsScreen> {
               style: AppText.body.copyWith(color: colors.textMuted),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// 難度和等級兩個選擇按鈕，各佔一半寬。
+class _FilterPickers extends StatelessWidget {
+  const _FilterPickers({
+    required this.difficulty,
+    required this.level,
+    required this.levels,
+    required this.onDifficultyChanged,
+    required this.onLevelChanged,
+  });
+
+  final Difficulty difficulty;
+  final String? level;
+
+  /// 等級選項（不含全部），由低到高。
+  final List<String> levels;
+  final ValueChanged<Difficulty>? onDifficultyChanged;
+  final ValueChanged<String?>? onLevelChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    return Row(
+      spacing: AppSpacing.sm,
+      children: [
+        Expanded(
+          child: OptionPicker<Difficulty>(
+            key: songsDifficultyPickerKey,
+            title: '難度',
+            value: difficulty,
+            // 5 個難度一列一個，像清單。
+            minOptionWidth: double.infinity,
+            options: [
+              for (final d in Difficulty.values)
+                PickerOption(d, d.label, color: colors.difficulty(d)),
+            ],
+            onChanged: onDifficultyChanged,
+          ),
+        ),
+        Expanded(
+          child: OptionPicker<String?>(
+            key: songsLevelPickerKey,
+            title: '等級',
+            value: level,
+            options: [
+              const PickerOption(null, '全部', buttonLabel: '全部等級'),
+              for (final l in levels) PickerOption(l, l, buttonLabel: 'Lv.$l'),
+            ],
+            onChanged: onLevelChanged,
+          ),
+        ),
       ],
     );
   }
