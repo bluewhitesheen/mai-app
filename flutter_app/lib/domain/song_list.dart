@@ -123,14 +123,44 @@ String? levelForDifficulty(
   Difficulty difficulty,
 ) => levelOrAll(level, availableLevels(charts, difficulty: difficulty));
 
+/// 目前地區全部難度的收錄版本，不含「全部」和未知版本。
+List<ChartVersion> availableVersions(Iterable<Chart> charts) {
+  final versions = {for (final c in charts) ?c.version};
+  return List.unmodifiable(
+    versions.toList()..sort((a, b) => b.id.compareTo(a.id)),
+  );
+}
+
+/// 換地區後，當地沒有這個版本就顯示全部。
+int? versionOrAll(int? id, List<ChartVersion> versions) =>
+    versions.any((v) => v.id == id) ? id : null;
+
+enum SongSort {
+  constantDesc('定數高到低'),
+  constantAsc('定數低到高'),
+  achievementDesc('達成率高到低'),
+  achievementAsc('達成率低到高'),
+  versionDesc('版本新到舊');
+
+  const SongSort(this.label);
+  final String label;
+}
+
+/// 未遊玩或版本不明的譜面，無論方向都排最後。
+int _compareValues(num? a, num? b, {bool ascending = false}) {
+  if (a == null) return b == null ? 0 : 1;
+  if (b == null) return -1;
+  return ascending ? a.compareTo(b) : b.compareTo(a);
+}
+
 /// 歌曲頁的篩選結果。
 class SongList {
   const SongList({required this.charts, required this.distribution});
 
-  /// 要顯示的譜面（套用全部條件），定數由高到低。
+  /// 要顯示的譜面（套用全部條件和排序）。
   final List<Chart> charts;
 
-  /// 搜尋和等級篩選後的評價分布。**不受**「隱藏未遊玩」影響，
+  /// 搜尋、難度、等級和版本篩選後的評價分布。**不受**「隱藏未遊玩」影響，
   /// 這樣打開隱藏時分布卡仍然看得到未遊玩幾個。
   final RankDistribution distribution;
 }
@@ -139,16 +169,18 @@ class SongList {
 /// - [query]：曲名部分符合，比對前兩邊都過 [normalizeForSearch]（不分大小寫、全半形）
 /// - [level]：譜面的顯示等級 [Chart.level]（例如 `'13+'`），null 是全部等級
 /// - [difficulty]：只留這個難度，null 是全部難度
+/// - [versionId]：目前地區的收錄版本，null 是全部版本
 /// - [hideUnplayed]：拿掉沒有成績的譜面（只影響 [SongList.charts]）
 ///
-/// 排序是定數（沒有定數的用 [Chart.ratingConstant]）由高到低，同定數維持
-/// 輸入順序（和原型的穩定排序一致）。
+/// 依 [sort] 排序，同值時依定數由高到低，再同值維持輸入順序。
 SongList buildSongList(
   List<Chart> charts,
   Map<String, BestRecord> records, {
   String query = '',
   String? level,
   Difficulty? difficulty,
+  int? versionId,
+  SongSort sort = SongSort.constantDesc,
   bool hideUnplayed = false,
 }) {
   final q = normalizeForSearch(query);
@@ -156,12 +188,25 @@ SongList buildSongList(
     for (final (i, c) in charts.indexed)
       if ((level == null || c.level == level) &&
           (difficulty == null || c.difficulty == difficulty) &&
+          (versionId == null || c.version?.id == versionId) &&
           (q.isEmpty || normalizeForSearch(c.title).contains(q)))
         (i, c),
   ];
   // Dart 的 sort 不穩定，同定數時比原始索引。
   matched.sort((a, b) {
-    final byConstant = b.$2.ratingConstant.compareTo(a.$2.ratingConstant);
+    final x = a.$2, y = b.$2;
+    final byConstant = y.ratingConstant.compareTo(x.ratingConstant);
+    final primary = switch (sort) {
+      SongSort.constantDesc => byConstant,
+      SongSort.constantAsc => -byConstant,
+      SongSort.achievementDesc || SongSort.achievementAsc => _compareValues(
+        records[x.id]?.achievement,
+        records[y.id]?.achievement,
+        ascending: sort == SongSort.achievementAsc,
+      ),
+      SongSort.versionDesc => _compareValues(x.version?.id, y.version?.id),
+    };
+    if (primary != 0) return primary;
     return byConstant != 0 ? byConstant : a.$1.compareTo(b.$1);
   });
   final sorted = [for (final e in matched) e.$2];

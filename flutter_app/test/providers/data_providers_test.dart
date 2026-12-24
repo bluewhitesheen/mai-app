@@ -78,6 +78,22 @@ void main() {
       expect(imports, 1);
     });
 
+    test('收錄版本取自各地區的譜面', () async {
+      final c = container();
+      for (final region in NetRegion.values) {
+        final charts = await c.read(regionChartsProvider(region).future);
+        for (final x in sample.charts) {
+          if (!(region == NetRegion.jp ? x.inJp : x.inIntl)) continue;
+          final id = region == NetRegion.jp ? x.versionJpId : x.versionIntlId;
+          final chart = pick(charts, x.songId, x.type, x.difficulty);
+          expect(
+            chart.version,
+            id == null ? null : (id: id, name: sample.versions[id].name),
+          );
+        }
+      }
+    });
+
     test('新曲旗標照地區的目前版本', () async {
       final c = container();
       final intl = await c.read(regionChartsProvider(NetRegion.intl).future);

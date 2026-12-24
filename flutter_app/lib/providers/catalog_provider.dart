@@ -32,7 +32,12 @@ final regionChartsProvider = FutureProvider.family<List<Chart>, NetRegion>((
   final db = ref.watch(appDatabaseProvider);
   await ref.watch(catalogImportProvider.future);
   final rows = await db.catalogDao.chartsForRegion(region);
-  return List.unmodifiable([for (final r in rows) ?chartOfRegion(r)]);
+  final names = {
+    for (final v in await db.catalogDao.allVersions()) v.id: v.name,
+  };
+  return List.unmodifiable([
+    for (final r in rows) ?chartOfRegion(r, versionNames: names),
+  ]);
 }, retry: _noRetry);
 
 /// 目前歌曲資料的版本、日期（設定頁顯示）。等啟動匯入做完才讀；資料庫沒有

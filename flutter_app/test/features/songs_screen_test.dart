@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,8 @@ import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/songs/rank_distribution_card.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
 import 'package:mai_app/main.dart';
+import 'package:mai_app/providers/catalog_provider.dart';
+import 'package:mai_app/providers/net_region_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/app_overrides.dart';
@@ -63,12 +66,19 @@ Future<void> _search(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-Chart _c(String id, Difficulty d, String level, {double? constant}) => Chart(
+Chart _c(
+  String id,
+  Difficulty d,
+  String level, {
+  double? constant,
+  ChartVersion? version,
+}) => Chart(
   id: id,
   title: id,
   type: ChartType.dx,
   difficulty: d,
   constant: constant,
+  version: version,
   level: level,
   isNew: false,
 );
@@ -101,6 +111,77 @@ Difficulty _pickedDifficulty(WidgetTester tester) => tester
     .value;
 
 void main() {
+  testWidgets('320 寬選版本和排序，換地區後版本退回全部、保留排序', (tester) async {
+    await _setSize(tester, const Size(320, 900));
+    const recent = (id: 3, name: '測試用的長版本名稱 PLUS');
+    const old = (id: 0, name: '舊版');
+    final a = _c(
+      'a',
+      Difficulty.master,
+      '13+',
+      constant: 13.7,
+      version: recent,
+    );
+    final b = _c(
+      'b',
+      Difficulty.master,
+      '13+',
+      constant: 13.9,
+      version: recent,
+    );
+    final c = _c('c', Difficulty.master, '13+', constant: 13.8, version: old);
+    final d = _c('d', Difficulty.master, '13+', constant: 13.6, version: old);
+    await tester.pumpWidget(
+      _wrap(
+        ProviderScope(
+          overrides: [
+            regionChartsProvider(NetRegion.intl)
+                .overrideWith((ref) async => [c, a, b]),
+            regionChartsProvider(NetRegion.jp)
+                .overrideWith((ref) async => [c, d]),
+          ],
+          child: SongsScreen(
+            records: {'a': BestRecord(chart: a, achievement: 99)},
+          ),
+        ),
+        textScale: 1.3,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('全部版本'), findsOneWidget);
+    expect(find.text('定數高到低'), findsOneWidget);
+    expect(_rowIds(tester), ['b', 'c', 'a']);
+    await tester.tap(find.byKey(songsVersionPickerKey));
+    await tester.pumpAndSettle();
+    expect(sheetOptionLabels(tester), ['版本', '全部', recent.name, old.name]);
+    await tapSheetOption(tester, recent.name);
+    expect(_rowIds(tester), ['b', 'a']);
+    expect(find.text('遊玩 1 / 2'), findsOneWidget);
+    await tester.tap(find.byKey(songsSortPickerKey));
+    await tester.pumpAndSettle();
+    expect(sheetOptionLabels(tester), [
+      '排序',
+      '定數高到低',
+      '定數低到高',
+      '達成率高到低',
+      '達成率低到高',
+      '版本新到舊',
+    ]);
+    await tapSheetOption(tester, '定數低到高');
+    expect(_rowIds(tester), ['a', 'b']);
+    expect(find.text('遊玩 1 / 2'), findsOneWidget);
+    expect(find.text('Lv.13+ · MASTER'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SongsScreen)),
+      listen: false,
+    );
+    await container.read(netRegionProvider.notifier).select(NetRegion.jp);
+    await tester.pumpAndSettle();
+    expect(find.text('全部版本'), findsOneWidget);
+    expect(_rowIds(tester), ['d', 'c']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('渲染：標題、搜尋框、難度和等級按鈕、分布卡、清單；預設 MASTER、Lv.13+', (tester) async {
     await _setSize(tester, const Size(400, 3000));
     await tester.pumpWidget(_wrap(mockSongsScreen()));
@@ -457,6 +538,12 @@ void main() {
     await selectSongDifficulty(tester, 'MASTER');
     await tester.enterText(find.byType(TextField), 'l');
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('隱藏未遊玩'),
+      100,
+      scrollable: _scrollable,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('隱藏未遊玩'));
     await tester.pumpAndSettle();
     final count = find.textContaining('譜面 ').evaluate().single.widget as Text;
@@ -480,6 +567,12 @@ void main() {
     );
     expect(_pickedLevel(tester), isNull);
     expect(_pickedDifficulty(tester), Difficulty.master);
+    await tester.scrollUntilVisible(
+      find.text('隱藏未遊玩'),
+      100,
+      scrollable: _scrollable,
+    );
+    await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(find.text(count.data!), findsOneWidget);
   });

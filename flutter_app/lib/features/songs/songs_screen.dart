@@ -17,7 +17,7 @@ import 'rank_distribution_card.dart';
 /// 歌曲分頁（原型 `app/src/app/(tabs)/songs.tsx`）：搜尋、難度和等級篩選、
 /// 評價分布、隱藏未遊玩、譜面清單。
 ///
-/// 難度和等級是兩個 [OptionPicker]（點了從下方拉出選單）。等級選項是目前
+/// 難度、等級、版本和排序都用 [OptionPicker]（點了從下方拉出選單）。等級選項是目前
 /// 地區、目前難度的資料裡實際有的等級（[availableLevels]）加上「全部」；
 /// 預設 MASTER、Lv.13+（[defaultSongDifficulty]、[preferredSongLevel]）。
 /// 選的等級在目前的資料裡不存在（換了難度或地區）就當作全部。
@@ -47,12 +47,17 @@ const songsDifficultyPickerKey = ValueKey('songs.difficultyPicker');
 /// 等級選擇按鈕（測試用）。
 const songsLevelPickerKey = ValueKey('songs.levelPicker');
 
+const songsVersionPickerKey = ValueKey('songs.versionPicker');
+const songsSortPickerKey = ValueKey('songs.sortPicker');
+
 class _SongsScreenState extends ConsumerState<SongsScreen> {
   final _query = TextEditingController();
   Difficulty _difficulty = defaultSongDifficulty;
 
   /// 使用者選的等級，null 是全部。畫面上用的是 [levelOrAll] 之後的值。
   String? _level = preferredSongLevel;
+  int? _versionId;
+  SongSort _sort = SongSort.constantDesc;
   bool _hideUnplayed = false;
   String _lastQuery = '';
 
@@ -65,6 +70,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   List<Chart>? _levelsCharts;
   Difficulty? _levelsDifficulty;
   List<String> _levels = const [];
+
+  List<Chart>? _versionsCharts;
+  List<ChartVersion> _versions = const [];
+
+  List<ChartVersion> _versionsFor(List<Chart> charts) {
+    if (!identical(charts, _versionsCharts)) {
+      _versionsCharts = charts;
+      _versions = availableVersions(charts);
+    }
+    return _versions;
+  }
 
   @override
   void initState() {
@@ -88,12 +104,12 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     return _levels;
   }
 
-  /// 只在條件或資料變的時候重算，不在每次 build 算。[level] 是
-  /// [levelOrAll] 之後的等級（只跟著資料和 [_level] 變，兩者都會讓快取失效）。
+  /// 只在條件或資料變的時候重算。等級和版本用畫面上實際顯示的值。
   SongList _listFor(
     List<Chart> charts,
     Map<String, BestRecord> records,
     String? level,
+    int? versionId,
   ) {
     if (_list case final list?
         when identical(charts, _listCharts) &&
@@ -107,6 +123,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       records,
       query: _query.text,
       level: level,
+      versionId: versionId,
+      sort: _sort,
       difficulty: _difficulty,
       hideUnplayed: _hideUnplayed,
     );
@@ -158,6 +176,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     final levels = ready ? _levelsFor(chartsValue) : null;
     final level = levels == null ? _level : levelOrAll(_level, levels);
     final levelName = level == null ? '全部' : 'Lv.$level';
+    final versions = ready ? _versionsFor(chartsValue) : const <ChartVersion>[];
+    final versionId = versionOrAll(_versionId, versions);
     final filters = [
       _SearchField(controller: _query),
       _FilterPickers(
@@ -168,6 +188,36 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
             ? (d) => _onDifficultyChanged(d, chartsValue)
             : null,
         onLevelChanged: ready ? (v) => _update(() => _level = v) : null,
+      ),
+      Row(
+        spacing: AppSpacing.sm,
+        children: [
+          Expanded(
+            child: OptionPicker<int?>(
+              key: songsVersionPickerKey,
+              title: '版本',
+              value: versionId,
+              minOptionWidth: double.infinity,
+              options: [
+                const PickerOption(null, '全部', buttonLabel: '全部版本'),
+                for (final v in versions) PickerOption(v.id, v.name),
+              ],
+              onChanged: ready ? (v) => _update(() => _versionId = v) : null,
+            ),
+          ),
+          Expanded(
+            child: OptionPicker<SongSort>(
+              key: songsSortPickerKey,
+              title: '排序',
+              value: _sort,
+              minOptionWidth: double.infinity,
+              options: [
+                for (final s in SongSort.values) PickerOption(s, s.label),
+              ],
+              onChanged: ready ? (s) => _update(() => _sort = s) : null,
+            ),
+          ),
+        ],
       ),
     ];
 
@@ -207,7 +257,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     final userData = widget.records == null
         ? ref.watch(userDataProvider).value
         : null;
-    final list = _listFor(chartsValue, recordsValue, level);
+    final list = _listFor(chartsValue, recordsValue, level, versionId);
     final charts = list.charts;
     return AppScreen(
       title: '歌曲',

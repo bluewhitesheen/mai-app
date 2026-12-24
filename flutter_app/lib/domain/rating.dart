@@ -48,6 +48,9 @@ enum SyncMark {
   final String label;
 }
 
+/// 譜面在目前地區的收錄版本。目錄的版本 id 越大越新。
+typedef ChartVersion = ({int id, String name});
+
 class Chart {
   const Chart({
     required this.id,
@@ -59,6 +62,7 @@ class Chart {
     required this.isNew,
     this._level,
     this.imageName,
+    this.version,
   });
 
   final String id;
@@ -69,6 +73,7 @@ class Chart {
 
   /// 封面檔名；null 是不知道（對不到歌曲資料的紀錄），畫面顯示色塊。
   final String? imageName;
+  final ChartVersion? version;
   final ChartType type;
   final Difficulty difficulty;
 

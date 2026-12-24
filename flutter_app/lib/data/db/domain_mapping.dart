@@ -57,7 +57,10 @@ SyncMark syncOf(String? fs) => switch (fs) {
 
 /// 某地區看到的譜面 → [Chart]（等級、定數、新曲旗標都依地區）。
 /// 類型或難度認不得（宴、資料壞掉）時是 null。
-Chart? chartOfRegion(RegionChart rc) {
+Chart? chartOfRegion(
+  RegionChart rc, {
+  Map<int, String> versionNames = const {},
+}) {
   final type = chartTypeOf(rc.chart.type);
   final difficulty = difficultyOf(rc.chart.difficulty);
   if (type == null || difficulty == null) return null;
@@ -71,6 +74,13 @@ Chart? chartOfRegion(RegionChart rc) {
     level: rc.level,
     isNew: rc.isNew,
     imageName: rc.song.imageName,
+    version: switch (rc.versionId) {
+      final id? when versionNames.containsKey(id) => (
+        id: id,
+        name: versionNames[id]!,
+      ),
+      _ => null,
+    },
   );
 }
 
@@ -101,11 +111,11 @@ SongInfo songInfoOf(SongWithCharts s) => SongInfo(
   imageName: s.song.imageName,
   charts: [
     for (final rc in s.charts)
-      if (chartOfRegion(rc) case final chart?)
+      if (chartOfRegion(rc, versionNames: s.versionNames) case final chart?)
         SongChart(
           chart: chart,
           isListed: rc.available && !rc.chart.removed,
-          versionName: s.versionNames[rc.versionId],
+          versionName: chart.version?.name,
         ),
   ],
 );

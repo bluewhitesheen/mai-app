@@ -8,10 +8,12 @@ Chart _chart(
   String id,
   double constant, {
   String? title,
+  ChartVersion? version,
   Difficulty difficulty = Difficulty.master,
 }) => Chart(
   id: id,
   title: title ?? id,
+  version: version,
   type: ChartType.dx,
   difficulty: difficulty,
   constant: constant,
@@ -87,6 +89,59 @@ void main() {
       expect(normalizeForSearch('ＣＨＡＯＳ！'), 'chaos!');
       expect(normalizeForSearch('Ａ\u3000Ｂ'), 'a b');
       expect(normalizeForSearch('きゅうくらりん'), 'きゅうくらりん');
+    });
+  });
+
+  group('版本與排序', () {
+    const old = (id: 0, name: '乙');
+    const recent = (id: 10, name: '甲');
+    final a = _chart('a', 12, version: old);
+    final b = _chart('b', 13, version: recent);
+    final c = _chart('c', 13, version: recent);
+    final d = _chart('d', 14, version: recent);
+    final e = _chart('e', 15);
+    final charts = [a, c, e, b, d];
+    final records = {
+      'a': _rec(a, 98),
+      'b': _rec(b, 98),
+      'c': _rec(c, 98),
+      'e': _rec(e, 0),
+    };
+    List<String> sorted(SongSort sort) =>
+        _ids(buildSongList(charts, records, sort: sort));
+
+    test('版本由新到舊，重複和未知不列，其他地區沒有就退回全部', () {
+      final versions = availableVersions(charts);
+      expect(versions, [recent, old]);
+      expect(versionOrAll(0, versions), 0);
+      expect(versionOrAll(10, availableVersions([a])), isNull);
+      expect(versionOrAll(null, versions), isNull);
+    });
+
+    test('定數雙向同值維持輸入順序，版本同值先比定數，未知最後', () {
+      expect(sorted(SongSort.constantDesc), ['e', 'd', 'c', 'b', 'a']);
+      expect(sorted(SongSort.constantAsc), ['a', 'c', 'b', 'd', 'e']);
+      expect(sorted(SongSort.versionDesc), ['d', 'c', 'b', 'a', 'e']);
+    });
+
+    test('達成率雙向同分先比定數再比輸入順序，未遊玩排在零分之後', () {
+      expect(sorted(SongSort.achievementDesc), ['c', 'b', 'a', 'e', 'd']);
+      expect(sorted(SongSort.achievementAsc), ['e', 'c', 'b', 'a', 'd']);
+    });
+
+    test('分布只統計選取版本，排序和隱藏未遊玩不影響分布', () {
+      for (final sort in SongSort.values) {
+        final list = buildSongList(
+          charts,
+          records,
+          versionId: 10,
+          sort: sort,
+          hideUnplayed: true,
+        );
+        expect(_ids(list), ['c', 'b']);
+        expect(list.distribution.total, 3);
+        expect(list.distribution.played, 2);
+      }
     });
   });
 
