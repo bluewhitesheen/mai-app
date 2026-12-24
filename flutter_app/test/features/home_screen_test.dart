@@ -35,6 +35,7 @@ void main() {
 
   testWidgets('首頁顯示玩家名稱、稱號、Rating 與新曲／舊曲', (tester) async {
     await tester.pumpWidget(_wrap(mockHomeScreen()));
+    await tester.pumpAndSettle();
 
     expect(find.text('mai-app'), findsOneWidget);
     expect(find.text(mock.player.name), findsOneWidget);
@@ -59,6 +60,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(mockHomeScreen(now: DateTime(2026, 12, 22, 12))),
     );
+    await tester.pumpAndSettle();
     final cells = find.descendant(
       of: find.byType(HeatmapGrid),
       matching: find.byType(DecoratedBox),

@@ -6,12 +6,13 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
 import '../../domain/completion.dart';
-import '../../domain/dates.dart';
 import '../../domain/heatmap.dart';
+import '../../domain/play_settings.dart';
 import '../../domain/rating.dart';
 import '../../domain/sessions.dart';
 import '../../providers/net_region_provider.dart';
 import '../../providers/net_sync_provider.dart';
+import '../../providers/play_settings_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'heatmap_card.dart';
@@ -35,7 +36,8 @@ class HomeScreen extends ConsumerWidget {
     final trailing = _SyncIconButton(onPressed: openSync);
 
     final region = ref.watch(viewedRegionProvider);
-    if (region == null) {
+    final settings = ref.watch(playSettingsProvider).value;
+    if (region == null || settings == null) {
       return AppScreen(
         title: 'mai-app',
         trailing: trailing,
@@ -69,7 +71,7 @@ class HomeScreen extends ConsumerWidget {
               color: MaiColors.of(context).textSecondary,
             ),
           ),
-        if (d != null) ..._activity(d, now, openSync, openHistory),
+        if (d != null) ..._activity(d, now, settings, openSync, openHistory),
       ],
     );
   }
@@ -78,22 +80,29 @@ class HomeScreen extends ConsumerWidget {
   List<Widget> _activity(
     UserData d,
     DateTime now,
+    PlaySettings settings,
     VoidCallback onSync,
     VoidCallback onOpenHistory,
   ) {
-    final sessions = splitSessions(d.plays);
+    final sessions = splitSessions(d.plays, gapMinutes: settings.gapMinutes);
+    final heatmap = buildHeatmap(
+      d.plays,
+      today: now,
+      startHour: settings.startHour,
+    );
     return [
       // 只有玩家資料、沒有成績：卡片上是官方 Rating，這裡再引導去同步。
       if (d.player != null && !d.hasRecords) _syncPrompt(d.region, onSync),
       HeatmapCard(
-        heatmap: buildHeatmap(d.plays, today: now),
-        todayCount: dailyPlayCounts(d.plays)[dateOnly(now)] ?? 0,
+        heatmap: heatmap,
+        todayCount: heatmap.todayCount,
         totalCount: d.plays.length,
         onOpenHistory: onOpenHistory,
       ),
       if (sessions.isNotEmpty)
         LatestSessionCard(
           session: sessions.first,
+          startHour: settings.startHour,
           now: now,
           onTap: onOpenHistory,
         ),

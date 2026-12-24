@@ -4,6 +4,10 @@ library;
 /// 只留年月日（當地時間 0 點）。
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// 遊玩日以當地時間換日，用日曆日期退一天，避免夏令時間影響。
+DateTime playDay(DateTime time, int startHour) =>
+    DateTime(time.year, time.month, time.day - (time.hour < startHour ? 1 : 0));
+
 /// [a] 到 [b] 相差幾個「日曆日」（b 比 a 晚為正）。
 ///
 /// 用 UTC 的年月日算，不受夏令時間影響（某些日子不是 24 小時）。

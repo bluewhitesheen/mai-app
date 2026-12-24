@@ -3,6 +3,7 @@ library;
 
 import 'package:drift/drift.dart';
 
+import '../../domain/play_settings.dart';
 import '../net/net_regions.dart';
 import '../ota/ota_manifest.dart';
 import 'app_database.dart';
@@ -13,6 +14,9 @@ part 'user_dao.g.dart';
 abstract final class SettingKey {
   /// 同步頁選的伺服器，值是 [NetRegion.name]
   static const netRegion = 'net_region';
+
+  static const startHour = 'day_start_hour';
+  static const gapMinutes = 'session_gap_minutes';
 
   /// 上次檢查 OTA 版本檔的時間（失敗也算），值是 UTC 的 ISO 8601
   static const otaCheckedAt = 'ota_checked_at';
@@ -54,6 +58,17 @@ class UserDao extends DatabaseAccessor<AppDatabase> with _$UserDaoMixin {
 
   Future<void> saveNetRegion(NetRegion region) =>
       _saveSetting(SettingKey.netRegion, region.name);
+
+  Future<PlaySettings> savedPlaySettings() async => PlaySettings.fromStored(
+    await _setting(SettingKey.startHour),
+    await _setting(SettingKey.gapMinutes),
+  );
+
+  Future<void> saveStartHour(int hour) =>
+      _saveSetting(SettingKey.startHour, '$hour');
+
+  Future<void> saveGapMinutes(int minutes) =>
+      _saveSetting(SettingKey.gapMinutes, '$minutes');
 
   /// 距離上次檢查 OTA 滿 [interval] 就把現在記成檢查時間、回 true；還沒滿回
   /// false。讀和寫在同一個交易裡，同時呼叫兩次只有一次拿到 true。

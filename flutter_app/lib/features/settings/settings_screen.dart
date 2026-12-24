@@ -6,16 +6,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
-import '../../domain/sessions.dart';
+import '../../domain/play_settings.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/net_region_provider.dart';
+import '../../providers/play_settings_provider.dart';
 import '../../widgets/widgets.dart';
 import 'setting_row.dart';
 
 /// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料三組。
 ///
 /// 「伺服器」切換正在看的區域（跟首頁滑卡片一樣）；「登入並同步」進 `/sync`；「補抓遊玩
-/// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；其他列是之後的功能，點了只顯示「之後加入」。列上的值是 app 現在實際的行為。
+/// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；「紀錄」組的設定兩區共用。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -23,6 +24,8 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
     final region = ref.watch(netRegionProvider);
+    final settings = ref.watch(playSettingsProvider).value;
+    final notifier = ref.read(playSettingsProvider.notifier);
     final catalog = ref.watch(catalogMetaProvider);
     return AppScreen(
       title: '設定',
@@ -47,14 +50,24 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
-        const _Group(
+        _Group(
           title: '紀錄',
           rows: [
-            // 熱力圖、每日首數現在以午夜換日（原型寫的 04:00 是之後的預設）。
-            SettingRow.comingSoon(label: '一天的起始時間', value: '00:00'),
-            SettingRow.comingSoon(
-              label: '分場間隔',
-              value: '$defaultSessionGapMin 分鐘',
+            _optionRow(
+              context,
+              '一天的起始時間',
+              settings?.startHour,
+              PlaySettings.hours,
+              (hour) => '${hour.toString().padLeft(2, '0')}:00',
+              (hour) => notifier.select(startHour: hour),
+            ),
+            _optionRow(
+              context,
+              '分場間隔',
+              settings?.gapMinutes,
+              PlaySettings.gaps,
+              (minutes) => '$minutes 分鐘',
+              (minutes) => notifier.select(gapMinutes: minutes),
             ),
           ],
         ),
@@ -83,6 +96,30 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 }
+
+SettingRow _optionRow(
+  BuildContext context,
+  String label,
+  int? value,
+  List<int> options,
+  String Function(int) format,
+  Future<void> Function(int) select,
+) => SettingRow(
+  label: label,
+  value: value == null ? '…' : format(value),
+  onTap: value == null
+      ? null
+      : () async {
+          final picked = await showOptionSheet<int>(
+            context,
+            title: label,
+            minOptionWidth: 120,
+            options: [for (final v in options) PickerOption(v, format(v))],
+            value: value,
+          );
+          if (picked != null) await select(picked.$1);
+        },
+);
 
 Future<void> _pickRegion(
   BuildContext context,

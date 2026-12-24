@@ -17,11 +17,11 @@ int heatLevelForCount(int count) {
   return 4;
 }
 
-/// 每天（當地時間 0 點）玩了幾首。
-Map<DateTime, int> dailyPlayCounts(Iterable<Play> plays) {
+/// 每個遊玩日玩了幾首。
+Map<DateTime, int> dailyPlayCounts(Iterable<Play> plays, {int startHour = 0}) {
   final counts = <DateTime, int>{};
   for (final p in plays) {
-    final day = dateOnly(p.playedAt);
+    final day = playDay(p.playedAt, startHour);
     counts[day] = (counts[day] ?? 0) + 1;
   }
   return counts;
@@ -30,9 +30,12 @@ Map<DateTime, int> dailyPlayCounts(Iterable<Play> plays) {
 class Heatmap {
   const Heatmap({
     required this.start,
+    required this.todayCount,
     required this.levels,
     required this.monthStarts,
   });
+
+  final int todayCount;
 
   /// 第一格（第 0 週的週日）。
   final DateTime start;
@@ -51,10 +54,11 @@ class Heatmap {
 Heatmap buildHeatmap(
   Iterable<Play> plays, {
   required DateTime today,
+  int startHour = 0,
   int weeks = defaultHeatmapWeeks,
 }) {
-  final counts = dailyPlayCounts(plays);
-  final t = dateOnly(today);
+  final counts = dailyPlayCounts(plays, startHour: startHour);
+  final t = playDay(today, startHour);
   // DateTime.weekday：週一 = 1 … 週日 = 7；換成週日 = 0。
   final dow = t.weekday % 7;
   // 用年月日相加（DateTime 會自動進位），不用固定 24 小時，避開夏令時間。
@@ -78,6 +82,7 @@ Heatmap buildHeatmap(
   }
   return Heatmap(
     start: dayAt(0),
+    todayCount: counts[t] ?? 0,
     levels: List.unmodifiable(levels),
     monthStarts: List.unmodifiable(monthStarts),
   );

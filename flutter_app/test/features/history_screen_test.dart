@@ -69,6 +69,7 @@ void main() {
 
   testWidgets('渲染：標題、近 7 天統計卡的數字和 domain 一致', (tester) async {
     await tester.pumpWidget(_wrap(mockHistoryScreen(now: now)));
+    await tester.pumpAndSettle();
 
     expect(find.text('紀錄'), findsOneWidget);
     final card = find.byType(AppCard).first;
@@ -87,6 +88,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(mockHistoryScreen(now: now.add(const Duration(days: 30)))),
     );
+    await tester.pumpAndSettle();
     final card = find.byType(AppCard).first;
     expect(
       find.descendant(of: card, matching: find.text('0 場')),
@@ -101,12 +103,14 @@ void main() {
   testWidgets('場次清單：數量和順序和 splitSessions 一致（新的在前）', (tester) async {
     await _setSize(tester, const Size(400, 800));
     await tester.pumpWidget(_wrap(mockHistoryScreen(now: now)));
+    await tester.pumpAndSettle();
     final ids = await _scrollToEnd(tester);
     expect(ids, [for (final s in sessions) s.id]);
   });
 
   testWidgets('場次卡：日期、時間、首數、新紀錄、前 3 個新紀錄', (tester) async {
     await tester.pumpWidget(_wrap(mockHistoryScreen(now: now)));
+    await tester.pumpAndSettle();
     final first = sessions.first;
     final card = find.byType(SessionCard).first;
     expect(tester.widget<SessionCard>(card).session.id, first.id);
@@ -186,6 +190,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(mockHistoryScreen(now: now), textScale: scale),
       );
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       // 展開一場，每一首都列出來
       final toggle = find.textContaining('顯示全部').first;

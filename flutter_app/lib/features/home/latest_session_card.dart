@@ -11,11 +11,13 @@ class LatestSessionCard extends StatelessWidget {
   const LatestSessionCard({
     super.key,
     required this.session,
+    this.startHour = 0,
     required this.now,
     required this.onTap,
   });
 
   final Session session;
+  final int startHour;
   final DateTime now;
   final VoidCallback onTap;
 
@@ -37,7 +39,10 @@ class LatestSessionCard extends StatelessWidget {
               ),
             ),
             Text(
-              relativeDayLabel(session.start, now: now),
+              relativeDayLabel(
+                playDay(session.start, startHour),
+                now: playDay(now, startHour),
+              ),
               style: AppText.small.copyWith(color: colors.textMuted),
             ),
           ],

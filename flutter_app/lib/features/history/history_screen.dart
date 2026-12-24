@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../data/net/net_playlog_fetcher.dart';
 import '../../domain/history.dart';
 import '../../domain/sessions.dart';
+import '../../providers/play_settings_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'session_card.dart';
@@ -41,11 +42,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ? AsyncData(widget.data!)
         : ref.watch(userDataProvider);
     final d = async.value;
+    final settings = ref.watch(playSettingsProvider).value;
     final mostPlayed = TextButton(
       onPressed: () => context.push(AppRoutes.mostPlayed),
       child: const Text('最常玩'),
     );
-    if (d == null) {
+    if (d == null || settings == null) {
       return AppScreen(
         title: '紀錄',
         trailing: mostPlayed,
@@ -58,7 +60,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
     }
     final now = widget.now ?? DateTime.now();
-    final sessions = splitSessions(d.plays);
+    final sessions = splitSessions(d.plays, gapMinutes: settings.gapMinutes);
     final summary = summarizeHistory(sessions, now: now);
 
     return AppScreen(
@@ -74,6 +76,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           child: SessionCard(
             key: ValueKey(session.id),
             session: session,
+            startHour: settings.startHour,
             region: d.region,
             expanded: _expanded.contains(session.id),
             onToggle: () => _toggle(session.id),

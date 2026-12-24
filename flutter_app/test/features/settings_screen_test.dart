@@ -55,12 +55,11 @@ void main() {
       expect(widget.value, value, reason: label);
       expect(
         widget.comingSoon,
-        !const {'伺服器', '登入並同步', '補抓遊玩次數', '歌曲資料日期'}.contains(label),
+        const {'備份與還原', '清除本機資料'}.contains(label),
         reason: label,
       );
     }
-    // 「之後」標籤：除了伺服器、登入並同步、補抓遊玩次數、歌曲資料日期以外 4 列都有
-    expect(find.text('之後'), findsNWidgets(4));
+    expect(find.text('之後'), findsNWidgets(2));
     expect(find.textContaining('mai-app'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -91,18 +90,39 @@ void main() {
     expect(find.text('日版'), findsNothing);
   });
 
+  testWidgets('窄螢幕放大字級可選換日時間和分場間隔', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap(const SettingsScreen(), textScale: 1.3));
+    await tester.pumpAndSettle();
+    for (final (label, value) in [('一天的起始時間', '04:00'), ('分場間隔', '120 分鐘')]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(value));
+      await tester.tap(find.text(value));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SettingRow, value), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('點還沒做的項目只顯示「之後加入」，不換頁', (tester) async {
     await tester.pumpWidget(_wrap(const SettingsScreen()));
-    await tester.tap(find.text('一天的起始時間'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('備份與還原'));
     await tester.pump();
-    expect(find.text('「一天的起始時間」之後加入，現在還不能用。'), findsOneWidget);
+    expect(find.text('「備份與還原」之後加入，現在還不能用。'), findsOneWidget);
     expect(find.byType(SettingsScreen), findsOneWidget);
 
     // 再點別的，前一個提示會被換掉
-    await tester.tap(find.text('分場間隔'));
+    await tester.tap(find.text('清除本機資料'));
     await tester.pumpAndSettle();
-    expect(find.text('「一天的起始時間」之後加入，現在還不能用。'), findsNothing);
-    expect(find.text('「分場間隔」之後加入，現在還不能用。'), findsOneWidget);
+    expect(find.text('「備份與還原」之後加入，現在還不能用。'), findsNothing);
+    expect(find.text('「清除本機資料」之後加入，現在還不能用。'), findsOneWidget);
   });
 
   testWidgets('在 app 裡從設定點「登入並同步」進 /sync，關掉回設定', (tester) async {

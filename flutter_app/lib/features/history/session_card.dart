@@ -16,6 +16,7 @@ class SessionCard extends StatelessWidget {
   const SessionCard({
     super.key,
     required this.session,
+    this.startHour = 0,
     this.region,
     this.maxNewBests = 3,
     this.expanded = false,
@@ -23,6 +24,7 @@ class SessionCard extends StatelessWidget {
   });
 
   final Session session;
+  final int startHour;
   final NetRegion? region;
   final int maxNewBests;
   final bool expanded;
@@ -48,7 +50,7 @@ class SessionCard extends StatelessWidget {
           runSpacing: AppSpacing.xs,
           children: [
             Text(
-              sessionDateLabel(session.start),
+              sessionDateLabel(playDay(session.start, startHour)),
               style: AppText.heading
                   .merge(AppText.number)
                   .copyWith(color: colors.text),
