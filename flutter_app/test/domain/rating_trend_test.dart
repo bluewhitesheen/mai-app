@@ -149,6 +149,40 @@ void main() {
     });
   });
 
+  test('選取保留起點和同分紀錄，差值包含前一期，排除補點', () {
+    final same = snap(DateTime(2026, 10, 1), 120);
+    final trend = buildRatingTrend([
+      same,
+      snap(start, 120),
+      snap(DateTime(2026, 8), 100),
+      snap(DateTime(2026, 11), 110),
+    ], now: now)!;
+    expect(trend.nearest(0)!.delta, 20);
+    expect(trend.nearest(8 / trend.maxX)!.snapshot, same);
+    expect(trend.nearest(8 / trend.maxX)!.delta, 0);
+    expect(trend.nearest(1)!.delta, -10);
+    final old = buildRatingTrend([same, same], now: now, days: 30)!;
+    expect(old.nearest(0), isNull);
+  });
+
+  test('全部從第一筆當天開始，跨年刻度精簡且不重疊', () {
+    final trend = buildRatingTrend(
+      [snap(now, 200), snap(DateTime(2019, 3, 5, 10), 80)],
+      now: now,
+      days: null,
+    )!;
+    expect(trend.start, DateTime(2019, 3, 5));
+    expect(trend.nearest(0)!.delta, isNull);
+    expect(trend.change, 120);
+    expect(trend.ticks.length, lessThanOrEqualTo(3));
+    final labels = trend.labels(250, 78).toList();
+    expect(labels.first.label, contains('2026/'));
+    expect(labels.length, greaterThan(1));
+    for (var i = 1; i < labels.length; i++) {
+      expect(labels[i].left + 78, lessThanOrEqualTo(labels[i - 1].left));
+    }
+  });
+
   group('monthTicks', () {
     test('期間內每個月 1 日', () {
       expect(monthTicks(start, now), const [

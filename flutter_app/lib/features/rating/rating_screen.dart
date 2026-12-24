@@ -39,6 +39,7 @@ class RatingScreen extends ConsumerStatefulWidget {
 }
 
 class _RatingScreenState extends ConsumerState<RatingScreen> {
+  TrendPeriod _period = TrendPeriod.quarter;
   B50Section _section = B50Section.old;
 
   /// 上次計算用的輸入（換了才重算，不在每次 build 算）
@@ -68,9 +69,17 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
     _b50 = computeB50(records);
     _suggestions = suggestImprovements(_b50);
     _view = b50Section(_b50, _section);
-    _trend = buildRatingTrend(snapshots, now: widget.now ?? DateTime.now());
+    _updateTrend();
     _recentChange = latestRatingChange(snapshots);
     _snapshotCount = snapshots.length;
+  }
+
+  void _updateTrend() {
+    _trend = buildRatingTrend(
+      _snapshots!,
+      now: widget.now ?? DateTime.now(),
+      days: _period.days,
+    );
   }
 
   void _select(B50Section section) => setState(() {
@@ -144,6 +153,11 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
         RatingTotalCard(
           b50: _b50,
           trend: _trend,
+          period: _period,
+          onPeriodChanged: (period) => setState(() {
+            _period = period;
+            _updateTrend();
+          }),
           recentChange: _recentChange,
           snapshotCount: _snapshotCount,
         ),

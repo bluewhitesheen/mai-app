@@ -15,11 +15,15 @@ class RatingTotalCard extends StatelessWidget {
     super.key,
     required this.b50,
     this.trend,
+    required this.period,
+    required this.onPeriodChanged,
     this.recentChange,
     this.snapshotCount = 0,
   });
 
   final B50 b50;
+  final TrendPeriod period;
+  final ValueChanged<TrendPeriod> onPeriodChanged;
 
   /// 走勢；null 顯示空狀態。
   final RatingTrend? trend;
@@ -79,7 +83,12 @@ class RatingTotalCard extends StatelessWidget {
               .merge(AppText.number)
               .copyWith(color: colors.textSecondary),
         ),
-        RatingTrendSection(trend: trend, snapshotCount: snapshotCount),
+        RatingTrendSection(
+          trend: trend,
+          period: period,
+          onPeriodChanged: onPeriodChanged,
+          snapshotCount: snapshotCount,
+        ),
       ],
     );
   }

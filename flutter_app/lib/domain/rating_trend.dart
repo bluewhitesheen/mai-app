@@ -41,6 +41,26 @@ class RatingSnapshot {
 /// 預設的走勢期間（天）。
 const int defaultTrendDays = 90;
 
+enum TrendPeriod {
+  month(30, '近 30 天'),
+  quarter(defaultTrendDays, '近 90 天'),
+  halfYear(180, '近 180 天'),
+  year(365, '近 1 年'),
+  all(null, '全部');
+
+  const TrendPeriod(this.days, this.label);
+  final int? days;
+  final String label;
+}
+
+/// 真實快照，保留同分紀錄。差值可能用到期間外的前一筆。
+class TrendSample {
+  const TrendSample(this.x, this.snapshot, this.delta);
+  final double x;
+  final RatingSnapshot snapshot;
+  final int? delta;
+}
+
 /// 依時間由舊到新排序；同時間的維持原本順序（資料庫是依 id）。
 List<RatingSnapshot> sortSnapshots(Iterable<RatingSnapshot> snapshots) {
   final indexed = snapshots.indexed.toList()
@@ -98,6 +118,7 @@ class RatingTrend {
     required this.end,
     required this.days,
     required this.points,
+    required this.samples,
     required this.lastSnapshotX,
     required this.startTotal,
     required this.endTotal,
@@ -120,6 +141,34 @@ class RatingTrend {
   /// 最後一點一定在 [maxX]（最新分數一路延續到現在）。
   final List<TrendPoint> points;
 
+  final List<TrendSample> samples;
+
+  /// 依手指在圖上的水平比例找最近一筆，等距時選較新的。
+  TrendSample? nearest(double fraction) {
+    final x = fraction.clamp(0, 1) * maxX;
+    TrendSample? best;
+    for (final sample in samples) {
+      if (best != null && (sample.x - x).abs() > (best.x - x).abs()) break;
+      best = sample;
+    }
+    return best;
+  }
+
+  /// 從右邊排起，靠邊的標籤移入圖內，省略會重疊的刻度。
+  Iterable<({double left, String label})> labels(
+    double width,
+    double size,
+  ) sync* {
+    var edge = width;
+    for (final tick in ticks.reversed) {
+      final center = maxX == 0 ? 0.0 : tick.x / maxX * width;
+      final left = (center - size / 2).clamp(0.0, width - size).toDouble();
+      if (left + size > edge) continue;
+      yield (left: left, label: tick.label);
+      edge = left - 4;
+    }
+  }
+
   /// 最新一筆快照的 x（畫圓點的位置）。
   final double lastSnapshotX;
 
@@ -136,7 +185,7 @@ class RatingTrend {
   final double minY;
   final double maxY;
 
-  /// 期間內每個月 1 日的刻度。
+  /// 期間內選出的月份刻度。
   final List<MonthTick> ticks;
 
   double get minX => 0;
@@ -150,23 +199,32 @@ class RatingTrend {
 RatingTrend? buildRatingTrend(
   Iterable<RatingSnapshot> snapshots, {
   required DateTime now,
-  int days = defaultTrendDays,
+  int? days = defaultTrendDays,
 }) {
-  assert(days > 0);
+  assert(days == null || days > 0);
   final sorted = sortSnapshots(snapshots);
   if (sorted.length < 2) return null;
 
   final latest = sorted.last;
   final end = latest.takenAt.isAfter(now) ? latest.takenAt : now;
   final day = dateOnly(end);
-  final start = DateTime(day.year, day.month, day.day - days);
+  // 未指定天數時，從第一筆當天的零點開始。
+  final start = days == null
+      ? dateOnly(sorted.first.takenAt)
+      : DateTime(day.year, day.month, day.day - days);
   final maxX = _daysBetween(start, end);
 
   RatingSnapshot? before;
-  final inside = <RatingSnapshot>[];
-  for (final s in sorted) {
-    if (s.takenAt.isAfter(start)) {
-      inside.add(s);
+  final inside = <TrendSample>[];
+  for (final (i, s) in sorted.indexed) {
+    if (!s.takenAt.isBefore(start)) {
+      inside.add(
+        TrendSample(
+          _daysBetween(start, s.takenAt),
+          s,
+          i == 0 ? null : s.total - sorted[i - 1].total,
+        ),
+      );
     } else {
       before = s;
     }
@@ -179,13 +237,10 @@ RatingTrend? buildRatingTrend(
   }
 
   if (before != null) add(TrendPoint(x: 0, total: before.total, at: start));
-  for (final (i, s) in inside.indexed) {
+  for (final (i, sample) in inside.indexed) {
+    final s = sample.snapshot;
     add(
-      TrendPoint(
-        x: _daysBetween(start, s.takenAt),
-        total: s.total,
-        at: s.takenAt,
-      ),
+      TrendPoint(x: sample.x, total: s.total, at: s.takenAt),
       // 最新一筆一定留著，圓點要畫在它上面。
       keep: i == inside.length - 1,
     );
@@ -204,15 +259,37 @@ RatingTrend? buildRatingTrend(
   return RatingTrend(
     start: start,
     end: end,
-    days: days,
+    days: days ?? calendarDaysBetween(start, end),
+    samples: List.unmodifiable(inside),
     points: List.unmodifiable(points),
     lastSnapshotX: lastSnapshotX,
-    startTotal: (before ?? inside.first).total,
+    startTotal: (before ?? inside.first.snapshot).total,
     endTotal: latest.total,
     minY: lo - pad,
     maxY: hi + pad,
-    ticks: monthTicks(start, end),
+    ticks: trendTicks(start, end),
   );
+}
+
+/// 以最近的月份往前取樣，跨年用年／月，保留較寬的間距。
+List<MonthTick> trendTicks(DateTime start, DateTime end) {
+  final months = monthTicks(start, end);
+  final crossYear = start.year != end.year;
+  final limit = crossYear ? 3 : 4;
+  if (months.length <= limit && !crossYear) return months;
+  final step = (months.length / limit).ceil();
+  final ticks = <MonthTick>[];
+  for (var i = months.length - 1; i >= 0; i -= step) {
+    final tick = months[i];
+    final date = DateTime(end.year, end.month - (months.length - 1 - i));
+    ticks.add(
+      MonthTick(
+        x: tick.x,
+        label: crossYear ? '${date.year}/${date.month}' : tick.label,
+      ),
+    );
+  }
+  return List.unmodifiable(ticks.reversed);
 }
 
 /// [start] 之後、[end] 以前（含）每個月 1 日 0 點的刻度，x 是距離 [start] 的天數。

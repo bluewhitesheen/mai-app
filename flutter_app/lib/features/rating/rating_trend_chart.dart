@@ -2,7 +2,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../domain/dates.dart';
 import '../../domain/rating_trend.dart';
+import '../../widgets/widgets.dart';
 
 /// 總分卡下半部的「Rating 走勢」：標題列（近 90 天 +N）＋階梯線＋月份。
 ///
@@ -13,9 +15,13 @@ class RatingTrendSection extends StatelessWidget {
     super.key,
     required this.trend,
     required this.snapshotCount,
+    required this.period,
+    required this.onPeriodChanged,
   });
 
   final RatingTrend? trend;
+  final TrendPeriod period;
+  final ValueChanged<TrendPeriod> onPeriodChanged;
 
   /// 全部快照的數量，空狀態用來分「還沒有」和「只有 1 筆」。
   final int snapshotCount;
@@ -28,17 +34,14 @@ class RatingTrendSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.xs),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            spacing: AppSpacing.sm,
-            children: [
-              Flexible(
+        Row(
+          spacing: AppSpacing.sm,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Text(
                   'Rating 走勢',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppText.small.copyWith(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -46,20 +49,27 @@ class RatingTrendSection extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trend != null)
-                Flexible(
-                  child: Text(
-                    '近 ${trend.days} 天 ${formatSignedDelta(trend.change)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.number.copyWith(
-                      fontSize: 12,
-                      color: colors.textMuted,
-                    ),
-                  ),
+            ),
+            if (trend != null)
+              Expanded(
+                flex: 2,
+                child: OptionPicker<TrendPeriod>(
+                  title: '走勢期間',
+                  value: period,
+                  onChanged: onPeriodChanged,
+                  minOptionWidth: double.infinity,
+                  options: [
+                    for (final p in TrendPeriod.values)
+                      PickerOption(
+                        p,
+                        p.label,
+                        buttonLabel:
+                            '${p.label} ${formatSignedDelta(trend.change)}',
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
         if (trend == null)
           Text(
@@ -69,16 +79,21 @@ class RatingTrendSection extends StatelessWidget {
             style: AppText.small.copyWith(color: colors.textMuted),
           )
         else
-          RatingTrendChart(trend: trend),
+          RatingTrendChart(key: ObjectKey(trend), trend: trend, period: period),
       ],
     );
   }
 }
 
 /// 走勢的線圖本身（fl_chart 的 [LineChart]）：沒有格線、沒有 y 軸，
-/// 只有一條強調色的階梯線、最新一筆的圓點、底下月份。不能點。
-class RatingTrendChart extends StatelessWidget {
-  const RatingTrendChart({super.key, required this.trend});
+/// 只有一條強調色的階梯線、最新一筆的圓點、底下月份。
+class RatingTrendChart extends StatefulWidget {
+  const RatingTrendChart({
+    super.key,
+    required this.trend,
+    required this.period,
+  });
+  final TrendPeriod period;
 
   final RatingTrend trend;
 
@@ -86,7 +101,20 @@ class RatingTrendChart extends StatelessWidget {
   static const double plotHeight = 64;
 
   @override
+  State<RatingTrendChart> createState() => _RatingTrendChartState();
+}
+
+class _RatingTrendChartState extends State<RatingTrendChart> {
+  TrendSample? _selected;
+
+  void _select(TrendSample? sample) {
+    if (sample != _selected) setState(() => _selected = sample);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final trend = widget.trend;
+    final selected = _selected;
     final colors = MaiColors.of(context);
     final labelStyle = AppText.number.copyWith(
       fontSize: 11,
@@ -95,50 +123,17 @@ class RatingTrendChart extends StatelessWidget {
     // 月份那一列的高度跟著字級放大，1.3 倍時才不會被切掉。
     final labelHeight =
         MediaQuery.textScalerOf(context).scale(labelStyle.fontSize!) * 1.4;
-    const labelGap = 4.0;
-    final ticks = {for (final t in trend.ticks) t.x.round(): t.label};
-
-    Widget bottomTitle(double value, TitleMeta meta) {
-      final day = value.round();
-      final label = (value - day).abs() < 1e-6 ? ticks[day] : null;
-      if (label == null) return const SizedBox.shrink();
-      return SideTitleWidget(
-        meta: meta,
-        space: labelGap,
-        fitInside: SideTitleFitInsideData.fromTitleMeta(
-          meta,
-          distanceFromEdge: 0,
-        ),
-        child: Text(label, maxLines: 1, style: labelStyle),
-      );
-    }
-
-    const hidden = AxisTitles(sideTitles: SideTitles(showTitles: false));
     final accent = colors.accent;
     final chart = LineChart(
       LineChartData(
         minX: trend.minX,
-        maxX: trend.maxX,
+        maxX: trend.maxX == 0 ? 1 : trend.maxX,
         minY: trend.minY,
         maxY: trend.maxY,
         gridData: const FlGridData(show: false),
         borderData: FlBorderData(show: false),
         lineTouchData: const LineTouchData(enabled: false),
-        titlesData: FlTitlesData(
-          leftTitles: hidden,
-          rightTitles: hidden,
-          topTitles: hidden,
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              interval: 1,
-              minIncluded: false,
-              maxIncluded: false,
-              reservedSize: labelHeight + labelGap,
-              getTitlesWidget: bottomTitle,
-            ),
-          ),
-        ),
+        titlesData: const FlTitlesData(show: false),
         lineBarsData: [
           LineChartBarData(
             spots: [
@@ -159,21 +154,104 @@ class RatingTrendChart extends StatelessWidget {
                   FlDotCirclePainter(radius: 4, color: accent, strokeWidth: 0),
             ),
           ),
+          if (selected != null)
+            LineChartBarData(
+              spots: [FlSpot(selected.x, selected.snapshot.total.toDouble())],
+              dotData: FlDotData(
+                getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+                  radius: 5,
+                  color: colors.surface,
+                  strokeWidth: 3,
+                  strokeColor: accent,
+                ),
+              ),
+            ),
         ],
       ),
+      duration: Duration.zero,
     );
 
-    return Semantics(
-      container: true,
-      label:
-          '近 ${trend.days} 天 Rating 由 ${trend.startTotal} '
-          '到 ${trend.endTotal}（${formatSignedDelta(trend.change)}）',
-      child: ExcludeSemantics(
-        child: SizedBox(
-          height: plotHeight + labelHeight + labelGap,
-          child: chart,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          label:
+              '${widget.period.label} Rating 由 ${trend.startTotal} '
+              '到 ${trend.endTotal}（${formatSignedDelta(trend.change)}）',
+          child: ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final size = MediaQuery.textScalerOf(context)
+                    .scale(trend.start.year == trend.end.year ? 32 : 60)
+                    .clamp(0.0, width)
+                    .toDouble();
+                TrendSample? hit(Offset at) => trend.nearest(at.dx / width);
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (event) {
+                    final sample = hit(event.localPosition);
+                    _select(sample == selected ? null : sample);
+                  },
+                  onHorizontalDragStart: (event) =>
+                      _select(hit(event.localPosition)),
+                  onHorizontalDragUpdate: (event) =>
+                      _select(hit(event.localPosition)),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: RatingTrendChart.plotHeight,
+                        child: IgnorePointer(child: chart),
+                      ),
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        height: labelHeight,
+                        width: width,
+                        child: Stack(
+                          children: [
+                            for (final tick in trend.labels(width, size))
+                              Positioned(
+                                left: tick.left,
+                                width: size,
+                                height: labelHeight,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(tick.label, style: labelStyle),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
         ),
-      ),
+        if (selected != null)
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '${dateTimeLabel(selected.snapshot.takenAt)}\n'
+                    '總分 ${selected.snapshot.total}（${selected.delta == null ? '首筆' : formatSignedDelta(selected.delta!)}）\n'
+                    'B35 ${selected.snapshot.oldTotal} · B15 ${selected.snapshot.newTotal}',
+                    style: AppText.small.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: '取消選取',
+                onPressed: () => _select(null),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }
