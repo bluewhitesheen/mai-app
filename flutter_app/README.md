@@ -29,6 +29,23 @@ flutter build apk --debug                       # build/app/outputs/flutter-apk/
 flutter build apk --release --split-per-abi     # 依 CPU 架構各出一個 APK
 ```
 
+### 正式簽章
+
+release 用 `android/key.properties` 指定的 keystore 簽章。這個檔案和 keystore 都不進 git：
+
+```properties
+storeFile=<keystore 的路徑；相對路徑從 android/ 算起，Windows 也用 / 分隔>
+storePassword=<keystore 密碼>
+keyAlias=<alias>
+keyPassword=<key 密碼>
+```
+
+- 沒有 `key.properties` 時，release 會退回 debug key 並印出警告。這種 APK 只能自己測試，不要散布。
+- 確認 APK 是用哪個憑證簽的：`apksigner verify --print-certs -v <apk>`（在 Android SDK 的 `build-tools/<版本>/`）。
+- **keystore 或密碼弄丟，就不能再更新已安裝的 app**：Android 只接受同一個 key 簽的更新，換 key 只能先移除再裝，app 裡的資料會不見。keystore 和密碼要一起備份到這台電腦以外的地方，也不要外流。
+- 已經裝了 debug key 版本的手機，不能直接裝正式版。要先裝一次帶 key rotation lineage（debug → 正式）的過渡版，之後才能裝正式版（Android 13 以上）。做法見 [apksigner](https://developer.android.com/tools/apksigner) 的 `rotate` 和 `sign --lineage`。lineage 裡舊 key 的 `installed-data` 和 `permission` 能力要開，少了 `permission` 會被拒絕（`INSTALL_FAILED_DUPLICATE_PERMISSION`）。
+- **裝了正式版、有真實資料的手機，不要對它跑 `flutter run`（debug）、`flutter install` 或 integration test**：debug 版的簽章不同，裝不上去時 flutter 會自動移除舊 app 再裝，資料會全部不見；`flutter install` 則是一律先移除。更新只用 `adb install -r <apk>`，失敗時不會動到舊 app。
+
 ## 檢查
 
 ```bash
