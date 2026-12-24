@@ -33,9 +33,7 @@ class _MostPlayedScreenState extends ConsumerState<MostPlayedScreen> {
     final charts = catalog?.value;
     final data = stats?.value;
     if (failed || charts == null || data == null) {
-      return AppScreen(
-        title: '最常玩',
-        trailing: const BackButton(),
+      return _Page(
         children: [
           LoadingHint(
             loading: !failed,
@@ -48,10 +46,8 @@ class _MostPlayedScreenState extends ConsumerState<MostPlayedScreen> {
     final result = mostPlayed(charts, data.charts);
     final entries = _bySong ? result.songs : result.charts;
     final colors = MaiColors.of(context);
-    return AppScreen(
-      title: '最常玩',
+    return _Page(
       tag: Pill(label: region!.label),
-      trailing: const BackButton(),
       itemCount: entries.length,
       itemBuilder: (context, i) {
         final entry = entries[i];
@@ -101,4 +97,59 @@ class _MostPlayedScreenState extends ConsumerState<MostPlayedScreen> {
       ],
     );
   }
+}
+
+/// 標題列固定在上面（跟其他推出來的頁面一樣），下面是說明和延遲建立的清單。
+class _Page extends StatelessWidget {
+  const _Page({
+    this.tag,
+    this.itemCount = 0,
+    this.itemBuilder,
+    required this.children,
+  });
+
+  final Widget? tag;
+  final int itemCount;
+  final NullableIndexedWidgetBuilder? itemBuilder;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Row(
+        spacing: AppSpacing.sm,
+        children: [
+          const Flexible(child: Text('最常玩')),
+          ?tag,
+        ],
+      ),
+    ),
+    body: SafeArea(
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            sliver: SliverList.separated(
+              itemCount: children.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
+              itemBuilder: (_, i) => children[i],
+            ),
+          ),
+          if (itemBuilder case final builder? when itemCount > 0)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              sliver: SliverList.builder(
+                itemCount: itemCount,
+                itemBuilder: builder,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
