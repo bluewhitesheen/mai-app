@@ -35,6 +35,7 @@ class RatingTrendSection extends StatelessWidget {
       spacing: AppSpacing.sm,
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           spacing: AppSpacing.sm,
           children: [
             Flexible(
