@@ -60,6 +60,7 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 版本紀錄：
 
 - v1 → v2：`best_records`、`plays`、`rating_snapshots` 加上 `region`（國際版、日版是不同帳號，成績分開存），新增 `player_profiles`、`app_settings`。v1 的 app 沒寫過使用者資料，所以那三張表直接重建；歌曲資料不動。
+- v2 → v3：`plays` 加 `is_new_best`（官方頁面的 NEW RECORD，官方只留最近 50 筆，不存就補不回來）。只加欄位，資料都不動。
 
 ## 歌曲資料格式
 

@@ -1,14 +1,22 @@
 // 同步寫入（不綁來源的部分）：完整才寫、一個交易、兩區分開。
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/db/app_database.dart';
+import 'package:mai_app/data/db/records_dao.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
+import 'package:mai_app/data/net/net_playlog_parser.dart';
+import 'package:mai_app/data/net/net_record_parser.dart';
+import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
+import 'package:mai_app/data/songs/song_matcher.dart';
 import 'package:mai_app/data/sync/sync_writer.dart';
 import 'package:mai_app/domain/rating.dart';
 
 import '../../support/app_overrides.dart';
 import '../../support/catalog_fixture.dart';
+import '../../support/fake_playlog_fetcher.dart';
 import '../../support/net_pages.dart';
 
 void main() {
@@ -24,6 +32,116 @@ void main() {
 
   Matcher throwsKind(SyncWriteErrorKind kind) =>
       throwsA(isA<SyncWriteException>().having((e) => e.kind, 'kind', kind));
+
+  group('遊玩紀錄', () {
+    final page = parseNetPlaylog(
+      File('test/fixtures/playlog_intl.html').readAsStringSync(),
+    );
+    final t = DateTime.utc(2026, 12, 20, 12);
+
+    Future<SyncPlaysResult> write(
+      List<NetPlay> plays, {
+      NetRegion region = NetRegion.intl,
+      bool Function()? isCancelled,
+    }) => writeSyncedPlays(
+      db,
+      region: region,
+      plays: plays,
+      syncedAt: t0,
+      isCancelled: isCancelled,
+    );
+
+    test('整頁寫進去；重複同步不增加；兩區分開', () async {
+      final first = await write(page);
+      expect((first.total, first.inserted), (8, 8));
+      // 兩首 Link（假封面，分不出來）、不在 sample 目錄的、不存在的曲
+      expect((first.unmatchedCount, first.utageCount), (4, 0));
+      final again = await write(page);
+      expect((again.total, again.inserted), (8, 0));
+
+      final rows = await db.recordsDao.recentPlays(NetRegion.intl);
+      expect(rows, hasLength(8));
+      expect(rows.first.songId, 'Fraq');
+      expect(rows.first.playedAt.isAtSameMomentAs(page.first.playedAt), isTrue);
+      expect(rows.first.rawImageName, '0000000000000001.png');
+      expect(rows.where((r) => r.isNewBest), hasLength(3));
+
+      expect(await db.recordsDao.recentPlays(NetRegion.jp), isEmpty);
+      expect((await write(page, region: NetRegion.jp)).inserted, 8);
+    });
+
+    test('之後的同步只新增沒存過的', () async {
+      await write(page.sublist(3));
+      expect((await write(page)).inserted, 3);
+      expect(await db.recordsDao.recentPlays(NetRegion.intl), hasLength(8));
+    });
+
+    test('同一分鐘、同一首、同一個 TRACK，差幾秒就是不同筆', () async {
+      final plays = [
+        for (final s in [5, 40])
+          netPlay('Fraq', playedAt: t.add(Duration(seconds: s))),
+      ];
+      expect((await write(plays)).inserted, 2);
+      expect((await write(plays)).inserted, 0);
+    });
+
+    test('同名歌 Link 用封面對；分不出來的未對應，換歌曲資料後再對一次', () async {
+      const file = '0000000000000002.png';
+      final plays = [
+        netPlay('Link', type: 'std', playedAt: t, imageName: file),
+      ];
+      expect((await write(plays)).unmatchedCount, 1);
+      expect(
+        (await db.recordsDao.recentPlays(NetRegion.intl)).single.songId,
+        isNull,
+      );
+
+      await (db.update(db.songs)..where((s) => s.id.equals('Link'))).write(
+        SongsCompanion(imageName: Value(catalogImageName(file)!)),
+      );
+      expect(await db.recordsDao.rematchRecords(), 1);
+      expect(
+        (await db.recordsDao.recentPlays(NetRegion.intl)).single.songId,
+        'Link',
+      );
+      // 直接寫也對得到；重新對應後鍵沒變，不會重複
+      final again = await write(plays);
+      expect((again.inserted, again.unmatchedCount), (0, 0));
+    });
+
+    test('宴照樣存，另外算筆數', () async {
+      final r = await write([
+        netPlay('[宴]テスト', type: 'utage', difficulty: 'utage', playedAt: t),
+      ]);
+      expect((r.inserted, r.unmatchedCount, r.utageCount), (1, 0, 1));
+    });
+
+    test('取消、沒有歌曲資料：什麼都沒寫', () async {
+      await expectLater(
+        write(page, isCancelled: () => true),
+        throwsKind(SyncWriteErrorKind.cancelled),
+      );
+      // 寫完、提交前才取消
+      var checks = 0;
+      await expectLater(
+        write(page, isCancelled: () => ++checks > 1),
+        throwsKind(SyncWriteErrorKind.cancelled),
+      );
+      expect(await db.recordsDao.recentPlays(NetRegion.intl), isEmpty);
+
+      final empty = openTestDatabase();
+      addTearDown(empty.close);
+      await expectLater(
+        writeSyncedPlays(
+          empty,
+          region: NetRegion.intl,
+          plays: page,
+          syncedAt: t0,
+        ),
+        throwsKind(SyncWriteErrorKind.noCatalog),
+      );
+    });
+  });
 
   test('寫入成績和 snapshot（含官方 Rating、資料版本）；沒玩過的不寫', () async {
     final result = await writeSyncedRecords(
@@ -79,6 +197,69 @@ void main() {
     expect(rows, hasLength(3));
     // 每次同步各一筆 snapshot
     expect(await db.recordsDao.allSnapshots(NetRegion.intl), hasLength(3));
+  });
+
+  test('以前沒對到的 Link：重新同步後換成對到的，不重複', () async {
+    const category = 'niconico＆VOCALOID™';
+    // 舊版 app 存下來的樣子：四個難度都沒有 song_id
+    await db.recordsDao.upsertBestRecords([
+      for (final d in ['basic', 'advanced', 'expert', 'master'])
+        BestRecordInput(
+          songId: null,
+          type: 'std',
+          difficulty: d,
+          achievement: 990000,
+          rawTitle: 'Link',
+          rawCategory: category,
+        ),
+    ], region: NetRegion.intl);
+
+    // 頁面上兩首 Link 都有
+    final pages = [
+      for (final spec in netRecordPages)
+        NetRecordPageResult(
+          spec: spec,
+          records: [
+            if (spec.difficulty != 'remaster')
+              for (final (c, achievement) in [
+                (category, 1000000),
+                ('maimai', 970000),
+              ])
+                NetRecord(
+                  title: 'Link',
+                  difficulty: spec.difficulty,
+                  type: 'std',
+                  level: '12',
+                  category: c,
+                  achievement: achievement,
+                ),
+          ],
+        ),
+    ];
+    for (var i = 0; i < 2; i++) {
+      final result = await writeSyncedRecords(
+        db,
+        region: NetRegion.intl,
+        pages: pages,
+        syncedAt: t0.add(Duration(hours: i)),
+      );
+      expect(result.unmatched, isEmpty);
+      expect(await db.recordsDao.unmatchedBestRecords(NetRegion.intl), isEmpty);
+      final rows = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
+      expect(rows, hasLength(8));
+      expect(
+        {
+          for (final r in rows)
+            (r.record.songId, r.record.difficulty): r.record.achievement,
+        },
+        {
+          for (final d in ['basic', 'advanced', 'expert', 'master']) ...{
+            ('Link（niconico＆ボーカロイド）', d): 1000000,
+            ('Link', d): 970000,
+          },
+        },
+      );
+    }
   });
 
   test('兩區分開：同一首歌各自一筆，Rating 用各自的定數', () async {

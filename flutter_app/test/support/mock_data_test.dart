@@ -36,12 +36,12 @@ void main() {
     expect(ps, hasLength(138));
     expect(ps.where((p) => p.isNewBest), hasLength(21));
     expect(minutes(ps[0]), -85226);
-    expect(ps[0].chart.id, 'c7');
+    expect(ps[0].chart!.id, 'c7');
     expect(ps[0].achievement, closeTo(96.120620, 1e-6));
-    expect(ps[1].chart.id, 'c18');
+    expect(ps[1].chart!.id, 'c18');
     expect(ps[1].isNewBest, isTrue);
     expect(minutes(ps.last), -1646);
-    expect(ps.last.chart.id, 'c5');
+    expect(ps.last.chart!.id, 'c5');
 
     // 同一天跑兩次結果一樣
     expect(

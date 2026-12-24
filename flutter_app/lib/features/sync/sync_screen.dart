@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_client.dart';
 import '../../data/net/net_player_parser.dart';
+import '../../data/net/net_playlog_fetcher.dart';
 import '../../data/net/net_record_parser.dart';
 import '../../data/net/net_records_fetcher.dart';
 import '../../data/net/net_regions.dart';
@@ -14,6 +15,7 @@ import '../../data/sync/sync_writer.dart';
 import '../../domain/dates.dart';
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
+import '../../providers/net_dump_provider.dart';
 import '../../providers/net_player_provider.dart';
 import '../../providers/net_records_provider.dart';
 import '../../providers/net_region_provider.dart';
@@ -29,8 +31,9 @@ import '../../widgets/widgets.dart';
 /// 區域，要換先「清除」；不做同時登入兩區。
 ///
 /// 已登入時可以「抓取玩家資料」（[netPlayerProvider]）和「抓取成績」
-/// （[netRecordsProvider]），抓完存進資料庫。兩個按鈕不會同時送請求。
+/// （[netRecordsProvider]，成績存好後接著抓最近遊玩紀錄），抓完存進資料庫。兩個按鈕不會同時送請求。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
+/// 診斷版（[netDumpEnabledProvider]）多一個 [_DumpSection]。
 class SyncScreen extends ConsumerWidget {
   const SyncScreen({super.key});
 
@@ -116,7 +119,7 @@ class _LoggedOutCard extends StatelessWidget {
   }
 }
 
-class _LoggedInCard extends StatelessWidget {
+class _LoggedInCard extends ConsumerWidget {
   const _LoggedInCard({
     required this.session,
     required this.onRelogin,
@@ -128,7 +131,7 @@ class _LoggedInCard extends StatelessWidget {
   final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
     final names = session.cookieNames;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
@@ -166,8 +169,11 @@ class _LoggedInCard extends StatelessWidget {
         ),
         const _PlayerSection(),
         const _RecordsSection(),
+        if (ref.watch(netDumpEnabledProvider)) const _DumpSection(),
         Text(
           '先抓玩家資料再抓成績，官方 Rating 才會一起記進走勢。'
+          '抓成績時會一起抓最近遊玩紀錄，官方只提供最近 $netPlaylogLimit 筆，'
+          '要定期同步才會完整。'
           '登入資訊只放在記憶體，關掉 app 就會清掉；抓到的資料會留著。',
           style: AppText.small.copyWith(color: colors.textMuted),
         ),
@@ -202,12 +208,13 @@ class _PlayerSection extends ConsumerWidget {
     final result = ref.watch(netPlayerProvider);
     final loading = result?.isLoading ?? false;
     final recordsRunning = ref.watch(netRecordsProvider)?.running ?? false;
+    final dumping = ref.watch(netDumpProvider)?.running ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          onPressed: loading || recordsRunning
+          onPressed: loading || recordsRunning || dumping
               ? null
               : () => ref.read(netPlayerProvider.notifier).fetch(),
           icon: loading
@@ -311,7 +318,8 @@ class _ErrorLine extends StatelessWidget {
   }
 }
 
-/// 「抓取成績」按鈕、進度（第幾頁／共幾頁）、錯誤和每個難度抓到幾筆。
+/// 「抓取成績」按鈕、進度（第幾頁／共幾頁）、錯誤和每個難度抓到幾筆；
+/// 接著抓的最近遊玩紀錄另外顯示（[_PlaysResult]）。
 class _RecordsSection extends ConsumerWidget {
   const _RecordsSection();
 
@@ -321,13 +329,14 @@ class _RecordsSection extends ConsumerWidget {
     final state = ref.watch(netRecordsProvider);
     final running = state?.running ?? false;
     final playerLoading = ref.watch(netPlayerProvider)?.isLoading ?? false;
+    final dumping = ref.watch(netDumpProvider)?.running ?? false;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          onPressed: running || playerLoading
+          onPressed: running || playerLoading || dumping
               ? null
               : () => ref.read(netRecordsProvider.notifier).fetch(),
           icon: running
@@ -346,6 +355,8 @@ class _RecordsSection extends ConsumerWidget {
             key: const Key('sync-records-progress'),
             state.saving
                 ? '抓完了，正在存進 app…'
+                : state.plays != null
+                ? '成績存好了，正在抓最近遊玩紀錄…'
                 : state.currentIndex == null
                 ? '準備中…'
                 : '第 ${state.currentIndex! + 1}／${state.total} 頁'
@@ -370,6 +381,132 @@ class _RecordsSection extends ConsumerWidget {
           Text('這次的成績沒有存進 app，原本的資料沒有變。', style: detail),
         if (state != null && state.pages.isNotEmpty)
           _RecordsResult(state: state),
+        if (state?.plays case final plays? when !plays.running)
+          _PlaysResult(state: plays),
+      ],
+    );
+  }
+}
+
+/// 最近遊玩紀錄的結果，跟成績分開：這裡失敗，成績還是存好了。
+class _PlaysResult extends StatelessWidget {
+  const _PlaysResult({required this.state});
+
+  final NetPlaysState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    final detail = AppText.small
+        .merge(AppText.number)
+        .copyWith(color: colors.textSecondary);
+    final saved = state.saved;
+    if (saved == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          _ErrorLine(
+            key: const Key('sync-plays-error'),
+            message:
+                '遊玩紀錄：'
+                '${state.error?.message ?? state.saveError?.message ?? ''}',
+          ),
+          Text('成績已經存好了，只有這次的遊玩紀錄沒有存。', style: detail),
+        ],
+      );
+    }
+    return Container(
+      key: const Key('sync-plays-result'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.xs,
+        children: [
+          if (saved.total == 0)
+            Text('官方頁面上沒有遊玩紀錄', style: detail)
+          else ...[
+            Text('最近遊玩紀錄 ${saved.total} 筆', style: detail),
+            if (saved.unmatchedCount > 0)
+              Text('對不到歌曲資料 ${saved.unmatchedCount} 筆，照樣存著。', style: detail),
+            if (saved.utageCount > 0)
+              Text('宴 ${saved.utageCount} 筆，不算進 Rating。', style: detail),
+            Text(
+              saved.inserted == 0
+                  ? '已存進 app：沒有新的遊玩紀錄'
+                  : '已存進 app：新增 ${saved.inserted} 筆遊玩紀錄',
+              style: detail.copyWith(color: colors.positive),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 診斷版才有：「存下遊玩紀錄頁」按鈕、進度和結果。
+class _DumpSection extends ConsumerWidget {
+  const _DumpSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = MaiColors.of(context);
+    final state = ref.watch(netDumpProvider);
+    final running = state?.running ?? false;
+    final otherRunning =
+        (ref.watch(netPlayerProvider)?.isLoading ?? false) ||
+        (ref.watch(netRecordsProvider)?.running ?? false);
+    final detail = AppText.small.copyWith(color: colors.textSecondary);
+    final index = state?.index;
+    final total = state?.total;
+    final result = state?.result;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        FilledButton.icon(
+          onPressed: running || otherRunning
+              ? null
+              : () => ref.read(netDumpProvider.notifier).dump(),
+          icon: running
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_alt),
+          label: Text(running ? '存下頁面中…' : '存下遊玩紀錄頁'),
+        ),
+        if (running) ...[
+          LinearProgressIndicator(
+            value: index == null || total == null ? null : index / total,
+          ),
+          Text(
+            key: const Key('sync-dump-progress'),
+            index == null
+                ? '準備中…'
+                : '第 ${index + 1}／$total 頁（${state?.label}），每頁間隔 '
+                      '${netRecordPageInterval.inSeconds} 秒',
+            style: detail.merge(AppText.number),
+          ),
+        ],
+        if (result != null) ...[
+          if (result.savedFiles.isEmpty)
+            const _ErrorLine(key: Key('sync-dump-empty'), message: '一頁都沒有存下來。')
+          else
+            Text(
+              key: const Key('sync-dump-saved'),
+              '已存下 ${result.savedFiles.length} 頁'
+              '${result.failures.isEmpty ? '，全部完成。' : '，有些頁沒存到：'}',
+              style: detail.copyWith(color: colors.positive),
+            ),
+          for (final f in result.failures)
+            _ErrorLine(message: '${f.label}：${f.message}'),
+          if (result.stopped) Text('已停止，後面的頁沒有抓。', style: detail),
+        ],
       ],
     );
   }
@@ -426,7 +563,8 @@ class _RecordsResult extends StatelessWidget {
   }
 }
 
-/// 對不到歌曲資料的譜面：筆數和曲名（最多列 [_maxShown] 首，曲名不重複）。
+/// 對不到歌曲資料的譜面：筆數、曲名和頁面上的原始類別（最多列 [_maxShown] 首，
+/// 曲名和類別都一樣的只列一次）。
 class _UnmatchedList extends StatelessWidget {
   const _UnmatchedList({required this.unmatched, required this.savedCount});
 
@@ -444,19 +582,23 @@ class _UnmatchedList extends StatelessWidget {
     if (unmatched.isEmpty) {
       return Text('全部都對得到歌曲資料', style: style);
     }
-    final titles = {for (final r in unmatched) r.title}.toList();
+    final songs = {for (final r in unmatched) (r.title, r.category)}.toList();
     return Column(
       key: const Key('sync-records-unmatched'),
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.xs,
       children: [
         Text(
-          '對不到歌曲資料 ${unmatched.length} 筆（${titles.length} 首）：',
+          '對不到歌曲資料 ${unmatched.length} 筆（${songs.length} 首）：',
           style: style.merge(AppText.number),
         ),
-        for (final t in titles.take(_maxShown)) Text('・$t', style: style),
-        if (titles.length > _maxShown)
-          Text('…還有 ${titles.length - _maxShown} 首', style: style),
+        for (final (title, category) in songs.take(_maxShown))
+          Text(
+            category == null ? '・$title' : '・$title（類別：$category）',
+            style: style,
+          ),
+        if (songs.length > _maxShown)
+          Text('…還有 ${songs.length - _maxShown} 首', style: style),
         if (savedCount > 0)
           Text(
             '其中 $savedCount 筆有成績，會先存著，但不算進 Rating。',

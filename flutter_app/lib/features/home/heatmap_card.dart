@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../data/net/net_playlog_fetcher.dart';
 import '../../domain/heatmap.dart';
 import '../../widgets/widgets.dart';
 
@@ -66,7 +67,8 @@ class HeatmapCard extends StatelessWidget {
         ),
         if (totalCount == 0)
           Text(
-            '還沒有遊玩紀錄。目前同步只抓最佳成績，之後的版本才會抓遊玩紀錄。',
+            '還沒有遊玩紀錄。抓取成績時會一起抓，官方只提供最近 $netPlaylogLimit 筆，'
+            '要定期同步才會完整。',
             style: AppText.small.copyWith(color: colors.textMuted),
           ),
         Semantics(

@@ -77,7 +77,7 @@ final userDataProvider = FutureProvider<UserData>((ref) async {
     player: profile == null ? null : playerOf(profile),
     charts: charts,
     bestRecords: [for (final r in rows) ?bestRecordOf(r, region)],
-    plays: List.unmodifiable([for (final p in plays) ?playOf(p, byKey)]),
+    plays: List.unmodifiable([for (final p in plays) playOf(p, byKey)]),
     ratingSnapshots: List.unmodifiable(snapshots.map(ratingSnapshotOf)),
   );
 }, retry: (_, _) => null);

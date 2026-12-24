@@ -77,32 +77,34 @@ BestRecord? bestRecordOf(BestRecordWithChart row, NetRegion region) {
 /// 遊玩紀錄 → [Play]。[charts] 是 [chartKey] → 譜面（目前地區的目錄）。
 ///
 /// 對不到目錄的紀錄還是要顯示：用原始曲名、等級組一個沒有定數的 [Chart]
-/// （id 以 `raw:` 開頭，不會和目錄的撞）。類型或難度認不得的是 null。
-Play? playOf(DbPlay p, Map<String, Chart> charts) {
+/// （id 以 `raw:` 開頭，不會和目錄的撞）。類型或難度認不得的（宴）沒有 [Chart]，
+/// 但還是一次遊玩，不能丟掉。
+Play playOf(DbPlay p, Map<String, Chart> charts) {
   final known = p.songId == null
       ? null
       : charts[chartKey(p.songId!, p.type, p.difficulty)];
-  final Chart chart;
-  if (known != null) {
-    chart = known;
-  } else {
+  var chart = known;
+  if (chart == null) {
     final type = chartTypeOf(p.type);
     final difficulty = difficultyOf(p.difficulty);
-    if (type == null || difficulty == null) return null;
-    chart = Chart(
-      id: 'raw:${chartKey(p.rawTitle, p.type, p.difficulty)}',
-      title: p.rawTitle,
-      type: type,
-      difficulty: difficulty,
-      constant: p.constantAtPlay,
-      level: p.rawLevel,
-      isNew: false,
-    );
+    if (type != null && difficulty != null) {
+      chart = Chart(
+        id: 'raw:${chartKey(p.rawTitle, p.type, p.difficulty)}',
+        title: p.rawTitle,
+        type: type,
+        difficulty: difficulty,
+        constant: p.constantAtPlay,
+        level: p.rawLevel,
+        isNew: false,
+      );
+    }
   }
   return Play(
     playedAt: p.playedAt,
     chart: chart,
+    title: chart?.title ?? p.rawTitle,
     achievement: p.achievement / 10000,
+    isNewBest: p.isNewBest,
   );
 }
 

@@ -335,6 +335,55 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('有遊玩紀錄：首頁的累計和最近一次、紀錄頁的場次和近 7 天都是真資料', (tester) async {
+      await _setSize(tester, const Size(400, 3000));
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      // 當地時間，跟跑測試的時區無關
+      final now = DateTime(2026, 12, 24, 12);
+      PlayInput play(
+        DateTime at, {
+        String title = 'TRUST',
+        bool best = false,
+      }) => PlayInput(
+        playedAt: at,
+        track: 1,
+        songId: title == 'TRUST' ? title : null,
+        type: title == 'TRUST' ? 'std' : 'utage',
+        difficulty: title == 'TRUST' ? 'master' : 'utage',
+        achievement: 1005000,
+        rawTitle: title,
+        isNewBest: best,
+      );
+      await db.recordsDao.upsertBestRecords([
+        _trustMaster,
+      ], region: NetRegion.intl);
+      await db.recordsDao.insertPlays([
+        play(DateTime(2026, 12, 1, 20)),
+        play(DateTime(2026, 12, 23, 20)),
+        play(DateTime(2026, 12, 23, 20, 5), title: '[宴]テスト'),
+        play(DateTime(2026, 12, 23, 20, 10), best: true),
+      ], region: NetRegion.intl);
+
+      await tester.pumpWidget(_app(HomeScreen(now: now), db: db));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('今日 0 首 · 累計 4 首'), findsOneWidget);
+      expect(find.textContaining('還沒有遊玩紀錄'), findsNothing);
+      expect(find.text('最近一次遊玩'), findsOneWidget);
+      expect(find.text('昨天'), findsOneWidget);
+      expect(find.text('3 首'), findsOneWidget);
+      expect(find.text('新紀錄 1'), findsOneWidget);
+
+      await tester.pumpWidget(_app(HistoryScreen(now: now), db: db));
+      await tester.pumpAndSettle();
+      expect(find.text('1 場'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget); // 總場次
+      expect(find.text('20:00 – 20:10 · 10 分'), findsOneWidget);
+      expect(find.text('100.5000%'), findsOneWidget);
+      expect(find.text('官方只提供最近 50 筆，要定期同步才會完整。'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('有成績、沒有遊玩紀錄：首頁不壞、紀錄頁是空狀態', (tester) async {
       final db = openTestDatabase();
       addTearDown(db.close);

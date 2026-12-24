@@ -56,7 +56,7 @@ class SessionCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  p.chart.title,
+                  p.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: small.copyWith(color: colors.textSecondary),

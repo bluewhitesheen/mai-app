@@ -2,10 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/net/net_client.dart';
+import '../data/net/net_playlog_fetcher.dart';
 import '../data/net/net_records_fetcher.dart';
+import '../data/net/net_session.dart';
 import '../data/sync/sync_writer.dart';
 import 'catalog_provider.dart';
 import 'database_provider.dart';
+import 'net_dump_provider.dart';
 import 'net_player_provider.dart';
 import 'net_session_provider.dart';
 import 'user_data_provider.dart';
@@ -14,6 +17,29 @@ import 'user_data_provider.dart';
 final netRecordsFetcherProvider = Provider<NetRecordsFetcher>(
   (ref) => HttpNetRecordsFetcher(),
 );
+
+/// 抓最近遊玩紀錄用的實作（widget 測試換成假的）。
+final netPlaylogFetcherProvider = Provider<NetPlaylogFetcher>(
+  (ref) => HttpNetPlaylogFetcher(),
+);
+
+/// 成績存好之後，抓最近遊玩紀錄的狀態。失敗不影響已經存好的成績。
+@immutable
+class NetPlaysState {
+  const NetPlaysState({this.saved, this.error, this.saveError});
+
+  /// 存進資料庫的結果；還沒存、或沒存成功是 null。
+  final SyncPlaysResult? saved;
+
+  /// 沒抓到的原因。
+  final NetFetchException? error;
+
+  /// 抓到了但沒存進去的原因。
+  final SyncWriteException? saveError;
+
+  /// 還在抓或還在存。
+  bool get running => saved == null && error == null && saveError == null;
+}
 
 /// 同步頁「抓取成績」的狀態。
 @immutable
@@ -28,9 +54,10 @@ class NetRecordsState {
     this.saving = false,
     this.saved,
     this.saveError,
+    this.plays,
   });
 
-  /// 總頁數。
+  /// 成績清單的總頁數（不含最近遊玩紀錄頁）。
   final int total;
   final bool running;
 
@@ -55,6 +82,9 @@ class NetRecordsState {
   /// 抓完了但沒寫進去的原因。
   final SyncWriteException? saveError;
 
+  /// 最近遊玩紀錄；成績還沒存好（或沒存成功）是 null，就不會去抓。
+  final NetPlaysState? plays;
+
   int get recordCount => pages.fold(0, (n, p) => n + p.records.length);
   int get playedCount => pages.fold(0, (n, p) => n + p.playedCount);
 
@@ -73,7 +103,8 @@ class NetRecordsState {
 }
 
 /// 同步頁「抓取成績」：null 是還沒抓。五個難度都抓完才寫進資料庫
-/// （[writeSyncedRecords]），中途出錯或取消就不寫。換 session（清除、重新登入）就回到
+/// （[writeSyncedRecords]），中途出錯或取消就不寫。成績存好之後接著抓最近遊玩紀錄
+/// （[NetRecordsState.plays]），分開寫、分開回報。換 session（清除、重新登入）就回到
 /// null，正在抓的也不再送下一個請求。
 final netRecordsProvider =
     NotifierProvider<NetRecordsNotifier, NetRecordsState?>(
@@ -92,6 +123,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
     final session = ref.read(netSessionProvider);
     if (session == null || (state?.running ?? false)) return;
     if (ref.read(netPlayerProvider)?.isLoading ?? false) return;
+    if (ref.read(netDumpProvider)?.running ?? false) return;
 
     // 抓的期間清除或重新登入了：之後的結果屬於舊的 session，丟掉。
     bool stale() =>
@@ -159,17 +191,79 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
         '[sync] records: saved ${saved.savedCount}, '
         '${saved.unmatched.length} unmatched',
       );
+      // 對不到的只印類別的原始寫法（查類別對照用），不印曲名和成績。
+      final categories = <String?, int>{};
+      for (final r in saved.unmatched) {
+        categories[r.category] = (categories[r.category] ?? 0) + 1;
+      }
+      for (final MapEntry(key: category, value: count) in categories.entries) {
+        debugPrint('[sync] unmatched category: "$category" x$count');
+      }
       container.invalidate(userDataProvider);
     } on SyncWriteException catch (e) {
       debugPrint('[sync] records: not saved: $e');
       saveError = e;
     }
     if (stale()) return;
-    state = NetRecordsState(
+    // 成績的結果先顯示；running 還是 true，其他按鈕要等遊玩紀錄也抓完。
+    NetRecordsState withPlays(NetPlaysState? plays) => NetRecordsState(
       total: total,
+      running: plays?.running ?? false,
       pages: result.pages,
       saved: saved,
       saveError: saveError,
+      plays: plays,
     );
+    if (saved == null) {
+      state = withPlays(null);
+      return;
+    }
+    state = withPlays(const NetPlaysState());
+    final plays = await _syncPlays(session, stale);
+    if (stale()) return;
+    state = withPlays(plays);
+  }
+
+  /// 抓最近遊玩紀錄並存起來。不丟例外；[stale] 之後的回傳值沒有意義。
+  Future<NetPlaysState> _syncPlays(
+    NetSession session,
+    bool Function() stale,
+  ) async {
+    final container = ref.container;
+    try {
+      final plays = await ref
+          .read(netPlaylogFetcherProvider)
+          .fetchPlaylog(session, isCancelled: stale);
+      if (plays == null || stale()) {
+        return const NetPlaysState(
+          saveError: SyncWriteException(SyncWriteErrorKind.cancelled),
+        );
+      }
+      final saved = await writeSyncedPlays(
+        ref.read(appDatabaseProvider),
+        region: session.region,
+        plays: plays,
+        syncedAt: DateTime.now(),
+        isCancelled: stale,
+      );
+      debugPrint(
+        '[sync] playlog: ${saved.inserted} new of ${saved.total}, '
+        '${saved.unmatchedCount} unmatched, ${saved.utageCount} utage',
+      );
+      container.invalidate(userDataProvider);
+      return NetPlaysState(saved: saved);
+    } on NetFetchException catch (e) {
+      debugPrint('[sync] playlog failed: $e');
+      return NetPlaysState(error: e);
+    } on SyncWriteException catch (e) {
+      debugPrint('[sync] playlog: not saved: $e');
+      return NetPlaysState(saveError: e);
+    } catch (e) {
+      // 不讓沒料到的錯誤把 app 弄當；log 只印型別。
+      debugPrint('[sync] playlog failed: ${e.runtimeType}');
+      return const NetPlaysState(
+        error: NetFetchException(NetFetchErrorKind.unexpected),
+      );
+    }
   }
 }

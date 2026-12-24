@@ -84,6 +84,27 @@ void main() {
     });
   }
 
+  test('國際版 Re:MASTER（record_intl_remaster.html）：結構一樣，類別有三個是英文', () {
+    final page = parseNetRecordPage(
+      File('test/fixtures/record_intl_remaster.html').readAsStringSync(),
+      difficulty: DifficultyCode.remaster,
+    );
+    expect(page.records, hasLength(19));
+    expect(page.listedTotal, 19);
+    expect({for (final r in page.records) r.category}.toList(), [
+      'POPS＆ANIME',
+      'niconico＆VOCALOID™',
+      '東方Project',
+      'GAME＆VARIETY',
+      'maimai',
+      'オンゲキ＆CHUNITHM',
+    ]);
+    expect([
+      for (final r in page.records.where((r) => r.played))
+        (r.achievement, r.dxScore, r.dxScoreMax, r.fc, r.fs),
+    ], _fake);
+  });
+
   test('同名歌 Link：兩首都是 STD，用類別區分（Re:MASTER 只有 maimai 那首）', () {
     for (final d in DifficultyCode.all) {
       final links = parseNetRecordPage(

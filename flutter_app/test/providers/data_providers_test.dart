@@ -211,15 +211,15 @@ void main() {
       expect(rate(love).rating, chartRating(6.0, 100.0));
 
       expect(d.plays, hasLength(2));
-      final matched = d.plays.firstWhere((p) => p.chart.title == 'Saika');
-      expect(matched.chart.id, chartKey('Saika', 'dx', 'master'));
+      final matched = d.plays.firstWhere((p) => p.title == 'Saika');
+      expect(matched.chart!.id, chartKey('Saika', 'dx', 'master'));
       expect(matched.achievement, 100.3);
       expect(matched.playedAt, t);
-      final raw = d.plays.firstWhere((p) => p.chart.title == 'どこにもない曲');
-      expect(raw.chart.id, startsWith('raw:'));
-      expect(raw.chart.difficulty, Difficulty.expert);
-      expect(raw.chart.level, '11+');
-      expect(raw.chart.isConstantEstimated, isTrue);
+      final raw = d.plays.firstWhere((p) => p.title == 'どこにもない曲');
+      expect(raw.chart!.id, startsWith('raw:'));
+      expect(raw.chart!.difficulty, Difficulty.expert);
+      expect(raw.chart!.level, '11+');
+      expect(raw.chart!.isConstantEstimated, isTrue);
 
       expect(d.ratingSnapshots, hasLength(1));
       expect(d.lastSync, t);

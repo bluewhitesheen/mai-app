@@ -10,8 +10,10 @@ import 'package:mai_app/app/router.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/net/net_client.dart';
+import 'package:mai_app/data/net/net_page_dump.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
+import 'package:mai_app/data/net/net_playlog_parser.dart';
 import 'package:mai_app/data/net/net_record_parser.dart';
 import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
@@ -19,6 +21,7 @@ import 'package:mai_app/data/net/net_session.dart';
 import 'package:mai_app/data/songs/catalog.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
+import 'package:mai_app/providers/net_dump_provider.dart';
 import 'package:mai_app/providers/net_player_provider.dart';
 import 'package:mai_app/providers/net_records_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
@@ -26,6 +29,7 @@ import 'package:mai_app/providers/net_session_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/app_overrides.dart';
+import '../support/fake_playlog_fetcher.dart';
 
 /// 測試用路由：`/sync` 是真的 [SyncScreen]；`/sync/login` 換成假的頁面
 /// （真的 WebView 在 widget 測試裡跑不起來），用跟 app 一樣的
@@ -91,6 +95,27 @@ class _FakeRecordsFetcher implements NetRecordsFetcher {
     final call = _RecordsCall(session, onPageStart, onPageDone, isCancelled);
     calls.add(call);
     return call.completer.future;
+  }
+}
+
+/// 假的存頁面：測試自己呼叫進度 callback、決定結果。
+class _FakeDumper implements NetPageDumper {
+  final List<NetSession> calls = [];
+  void Function(int, int, String)? onPageStart;
+  bool Function()? isCancelled;
+  late Completer<NetDumpResult> completer;
+
+  @override
+  Future<NetDumpResult> dump(
+    NetSession session, {
+    void Function(int index, int total, String label)? onPageStart,
+    bool Function()? isCancelled,
+  }) {
+    calls.add(session);
+    this.onPageStart = onPageStart;
+    this.isCancelled = isCancelled;
+    completer = Completer();
+    return completer.future;
   }
 }
 
@@ -165,13 +190,23 @@ Widget _wrap({
   NetPlayerFetcher? fetcher,
   NetRecordsFetcher? recordsFetcher,
   AppDatabase? db,
+  NetPageDumper? dumper,
+  FakePlaylogFetcher? playlog,
 }) => ProviderScope(
   overrides: [
+    // 有給 dumper 就是診斷版；沒給就用預設（關）。
+    if (dumper != null) ...[
+      netDumpEnabledProvider.overrideWithValue(true),
+      netPageDumperProvider.overrideWithValue(dumper),
+    ],
     // 歌曲資料只有 Song 0～2（DX MASTER）：其他的算對不到。
     ...testAppOverrides(db: db, importer: _threeSongs),
     netPlayerFetcherProvider.overrideWithValue(fetcher ?? _FakeFetcher()),
     netRecordsFetcherProvider.overrideWithValue(
       recordsFetcher ?? _FakeRecordsFetcher(),
+    ),
+    netPlaylogFetcherProvider.overrideWithValue(
+      playlog ?? FakePlaylogFetcher(),
     ),
   ],
   child: MaterialApp.router(
@@ -521,6 +556,40 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('對不到的清單列出頁面上的原始類別；曲名和類別都一樣才合併', (tester) async {
+      final fetcher = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
+      _login(tester, _jpSession);
+      await tester.pump();
+      await tester.ensureVisible(recordsButton());
+      await tester.tap(recordsButton());
+      await tester.pump();
+      fetcher.calls.single.completer.complete(
+        NetRecordsResult(
+          pages: [
+            for (final spec in netRecordPages)
+              NetRecordPageResult(
+                spec: spec,
+                records: [
+                  for (final category in ['NEW & GENRE™', 'maimai'])
+                    NetRecord(
+                      title: 'Link',
+                      difficulty: spec.difficulty,
+                      type: 'std',
+                      level: '12',
+                      category: category,
+                    ),
+                ],
+              ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('對不到歌曲資料 10 筆（2 首）：'), findsOneWidget);
+      expect(find.text('・Link（類別：NEW & GENRE™）'), findsOneWidget);
+      expect(find.text('・Link（類別：maimai）'), findsOneWidget);
+    });
+
     testWidgets('中途登入失效：顯示錯誤和已抓到的部分，可以再按', (tester) async {
       final fetcher = _FakeRecordsFetcher();
       await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
@@ -651,6 +720,198 @@ void main() {
       expect(_container(tester).read(netRecordsProvider), isNull);
       expect(find.byKey(const Key('sync-records-result')), findsNothing);
       expect(find.text('抓取成績中…'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('存下遊玩紀錄頁（診斷版）', () {
+    final button = find.widgetWithText(FilledButton, '存下遊玩紀錄頁');
+
+    bool enabled(WidgetTester tester, String label) =>
+        tester
+            .widget<ButtonStyleButton>(find.widgetWithText(FilledButton, label))
+            .onPressed !=
+        null;
+
+    Future<void> press(WidgetTester tester, _FakeDumper dumper) async {
+      tester.view.physicalSize = const Size(400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_wrap(dumper: dumper));
+      _login(tester);
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+    }
+
+    testWidgets('預設關閉：沒有按鈕，直接呼叫 notifier 也不會執行', (tester) async {
+      final dumper = _FakeDumper();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...testAppOverrides(importer: _threeSongs),
+            netPageDumperProvider.overrideWithValue(dumper),
+          ],
+          child: MaterialApp.router(
+            theme: buildMaiTheme(),
+            routerConfig: _router(),
+          ),
+        ),
+      );
+      _login(tester);
+      await tester.pump();
+      expect(netDumpBuildFlag, isFalse);
+      expect(find.text('抓取成績'), findsOneWidget);
+      expect(find.textContaining('存下'), findsNothing);
+      await _container(tester).read(netDumpProvider.notifier).dump();
+      expect(dumper.calls, isEmpty);
+      expect(_container(tester).read(netDumpProvider), isNull);
+    });
+
+    testWidgets('開啟：進度 → 寫出存了幾頁；抓的時候別的按鈕不能按', (tester) async {
+      final dumper = _FakeDumper();
+      await press(tester, dumper);
+      expect(dumper.calls, [same(_session)]);
+      expect(find.text('準備中…'), findsOneWidget);
+      expect(enabled(tester, '抓取玩家資料'), isFalse);
+      expect(enabled(tester, '抓取成績'), isFalse);
+      // 直接呼叫也不會並行
+      final c = _container(tester);
+      await c.read(netPlayerProvider.notifier).fetch();
+      await c.read(netRecordsProvider.notifier).fetch();
+      await c.read(netDumpProvider.notifier).dump();
+      expect(c.read(netPlayerProvider), isNull);
+      expect(c.read(netRecordsProvider), isNull);
+      expect(dumper.calls, hasLength(1));
+
+      dumper.onPageStart!(1, 6, '明細頁 1');
+      await tester.pump();
+      expect(find.text('第 2／6 頁（明細頁 1），每頁間隔 2 秒'), findsOneWidget);
+
+      dumper.completer.complete(
+        NetDumpResult(savedFiles: netDumpFileNames(NetRegion.intl)),
+      );
+      await tester.pump();
+      expect(find.text('已存下 6 頁，全部完成。'), findsOneWidget);
+      expect(find.byKey(const Key('sync-dump-progress')), findsNothing);
+      expect(enabled(tester, '存下遊玩紀錄頁'), isTrue);
+      expect(enabled(tester, '抓取成績'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('部分失敗：寫出存了幾頁和哪一頁失敗', (tester) async {
+      final dumper = _FakeDumper();
+      await press(tester, dumper);
+      dumper.completer.complete(
+        const NetDumpResult(
+          savedFiles: ['a.html', 'b.html'],
+          failures: [NetDumpFailure('Rating 對象曲頁', '官方伺服器回應異常')],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('已存下 2 頁，有些頁沒存到：'), findsOneWidget);
+      expect(find.text('Rating 對象曲頁：官方伺服器回應異常'), findsOneWidget);
+      expect(find.textContaining('已停止'), findsNothing);
+    });
+
+    testWidgets('登入失效：寫出原因和已停止；例外也不會當掉', (tester) async {
+      final dumper = _FakeDumper();
+      await press(tester, dumper);
+      dumper.completer.complete(
+        const NetDumpResult(
+          failures: [NetDumpFailure('最近遊玩紀錄', '登入已失效')],
+          stopped: true,
+        ),
+      );
+      await tester.pump();
+      expect(find.text('一頁都沒有存下來。'), findsOneWidget);
+      expect(find.text('最近遊玩紀錄：登入已失效'), findsOneWidget);
+      expect(find.text('已停止，後面的頁沒有抓。'), findsOneWidget);
+
+      await tester.tap(button);
+      await tester.pump();
+      dumper.completer.completeError(StateError('boom'));
+      await tester.pump();
+      expect(find.textContaining('未預期的錯誤'), findsOneWidget);
+      expect(find.textContaining('boom'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('抓到一半清除登入：取消，結果丟掉', (tester) async {
+      final dumper = _FakeDumper();
+      await press(tester, dumper);
+      expect(dumper.isCancelled!(), isFalse);
+      await tester.tap(find.text('清除'));
+      await tester.pump();
+      expect(dumper.isCancelled!(), isTrue);
+      dumper.completer.complete(const NetDumpResult(savedFiles: ['a.html']));
+      await tester.pump();
+      expect(_container(tester).read(netDumpProvider), isNull);
+    });
+  });
+
+  group('最近遊玩紀錄', () {
+    final button = find.widgetWithText(FilledButton, '抓取成績');
+    final played = DateTime.utc(2026, 12, 20, 12);
+
+    Future<void> sync(WidgetTester tester, FakePlaylogFetcher playlog) async {
+      tester.view.physicalSize = const Size(360, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final records = _FakeRecordsFetcher();
+      await tester.pumpWidget(
+        _wrap(textScale: 1.3, recordsFetcher: records, playlog: playlog),
+      );
+      _login(tester);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('官方只提供最近 50 筆'), findsOneWidget);
+      await tester.tap(button);
+      await tester.pump();
+      records.calls.single.completer.complete(_fullResult());
+    }
+
+    testWidgets('成績先顯示，遊玩紀錄抓完再顯示筆數', (tester) async {
+      final gate = Completer<List<NetPlay>?>();
+      await sync(tester, FakePlaylogFetcher(() => gate.future));
+      // 還在跑，進度圈會一直動，不能 pumpAndSettle
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+      expect(find.text('成績存好了，正在抓最近遊玩紀錄…'), findsOneWidget);
+      expect(find.byKey(const Key('sync-plays-result')), findsNothing);
+      expect(button, findsNothing);
+
+      gate.complete([
+        netPlay('Song 0', playedAt: played),
+        netPlay('ない曲', track: 2, playedAt: played),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('最近遊玩紀錄 2 筆'), findsOneWidget);
+      expect(find.text('對不到歌曲資料 1 筆，照樣存著。'), findsOneWidget);
+      expect(find.text('已存進 app：新增 2 筆遊玩紀錄'), findsOneWidget);
+      expect(button, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('遊玩紀錄失敗：成績照樣顯示已存', (tester) async {
+      await sync(
+        tester,
+        FakePlaylogFetcher(
+          () => Future.error(
+            const NetFetchException(
+              NetFetchErrorKind.parse,
+              page: NetPageKind.playlog,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+      expect(find.byKey(const Key('sync-records-error')), findsNothing);
+      expect(find.byKey(const Key('sync-plays-error')), findsOneWidget);
+      expect(find.text('遊玩紀錄：讀不懂最近遊玩紀錄頁，官方網頁可能改版了。'), findsOneWidget);
+      expect(find.text('成績已經存好了，只有這次的遊玩紀錄沒有存。'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

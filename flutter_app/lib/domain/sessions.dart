@@ -4,15 +4,20 @@ library;
 import 'rating.dart';
 
 class Play {
-  const Play({
+  /// [chart] 和 [title] 至少要給一個；沒給 [title] 就用譜面的曲名。
+  Play({
     required this.playedAt,
     required this.chart,
     required this.achievement,
     this.isNewBest = false,
-  });
+    String? title,
+  }) : title = title ?? chart!.title;
 
   final DateTime playedAt;
-  final Chart chart;
+
+  /// null 是不能算 rating 的譜面（宴）；照樣算進場次和每日首數。
+  final Chart? chart;
+  final String title;
   final double achievement;
 
   /// 這次讓該譜面最佳成績更新了

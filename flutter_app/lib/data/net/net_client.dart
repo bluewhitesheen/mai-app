@@ -54,7 +54,8 @@ enum NetFetchErrorKind {
 /// 抓的是哪一種頁面（錯誤訊息用）。
 enum NetPageKind {
   player('玩家資料頁'),
-  records('成績清單頁');
+  records('成績清單頁'),
+  playlog('最近遊玩紀錄頁');
 
   const NetPageKind(this.label);
   final String label;
@@ -115,22 +116,30 @@ String? netCookieHeader(Iterable<NetCookie> cookies) {
   return parts.isEmpty ? null : parts.join('; ');
 }
 
-/// 可以帶 query 的頁面和各自允許的參數名稱（白名單）。值只能是 1～3 位數字
-/// （[netPageUrl] 會檢查）。不在這裡的頁面一律不能帶 query。
+/// 可以帶 query 的頁面，和各自允許的參數名稱、值的格式（白名單，[netPageUrl]
+/// 會檢查）。不在這裡的頁面一律不能帶 query。
 ///
 /// - 成績清單（T14）：`record/musicGenre/search/?genre=99&diff=<0～4>`，
 ///   genre 99 是全部類別，diff 是難度（BASIC 0～Re:MASTER 4）。
-const Map<String, Set<String>> netAllowedQueryParams = {
-  '/maimai-mobile/record/musicGenre/search/': {'genre', 'diff'},
+/// - 遊玩紀錄明細（T18）：`record/playlogDetail/?idx=<編號>,<unix 秒>`，
+///   值從清單頁的表單來。
+final Map<String, Map<String, RegExp>> netAllowedQueryParams = {
+  '/maimai-mobile/record/musicGenre/search/': {
+    'genre': _smallNumberPattern,
+    'diff': _smallNumberPattern,
+  },
+  '/maimai-mobile/record/playlogDetail/': {
+    'idx': RegExp(r'^[0-9]{1,12}(,[0-9]{1,12}){0,3}$'),
+  },
 };
 
-final RegExp _queryValuePattern = RegExp(r'^[0-9]{1,3}$');
+final RegExp _smallNumberPattern = RegExp(r'^[0-9]{1,3}$');
 
 /// [path]（`/maimai-mobile/...`）在 [region] 的網址。不在
 /// [netMobilePathPrefix] 底下、path 裡含 query／fragment 的丟 [ArgumentError]。
 ///
 /// [query] 只能用在 [netAllowedQueryParams] 列出的頁面，參數名稱要在白名單裡、
-/// 值只能是數字，不然也丟 [ArgumentError]。
+/// 值要符合格式，不然也丟 [ArgumentError]。
 Uri netPageUrl(
   NetRegion region,
   String path, {
@@ -148,7 +157,7 @@ Uri netPageUrl(
       throw ArgumentError.value(path, 'path', '這個頁面不能帶 query');
     }
     for (final MapEntry(:key, :value) in query.entries) {
-      if (!allowed.contains(key) || !_queryValuePattern.hasMatch(value)) {
+      if (!(allowed[key]?.hasMatch(value) ?? false)) {
         throw ArgumentError.value(key, 'query', '不在白名單裡的參數或值');
       }
     }

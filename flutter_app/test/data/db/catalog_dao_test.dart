@@ -211,7 +211,7 @@ void main() {
         'std',
         'master',
         990000,
-        rawCategory: 'niconico＆VOCALOID',
+        rawCategory: 'niconico＆VOCALOID™',
       ),
       best(null, 'Link', 'std', 'expert', 980000), // 沒有類別，Link 分不出來
     ], region: NetRegion.intl);

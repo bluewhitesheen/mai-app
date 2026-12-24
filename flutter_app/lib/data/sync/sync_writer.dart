@@ -10,9 +10,12 @@ import '../db/app_database.dart';
 import '../db/domain_mapping.dart';
 import '../db/records_dao.dart';
 import '../net/net_player_parser.dart';
+import '../net/net_playlog_parser.dart';
 import '../net/net_record_parser.dart';
 import '../net/net_records_fetcher.dart';
 import '../net/net_regions.dart';
+import '../songs/catalog.dart';
+import '../songs/song_matcher.dart';
 
 enum SyncWriteErrorKind {
   /// 不是五個難度都有。
@@ -37,7 +40,7 @@ class SyncWriteException implements Exception {
   /// 畫面上顯示的訊息。
   String get message => switch (kind) {
     SyncWriteErrorKind.incomplete => '成績沒有抓完整，請再試一次。',
-    SyncWriteErrorKind.noCatalog => 'app 裡沒有歌曲資料，沒辦法儲存成績。請重新開啟 app 再試一次。',
+    SyncWriteErrorKind.noCatalog => 'app 裡沒有歌曲資料，沒辦法儲存。請重新開啟 app 再試一次。',
     SyncWriteErrorKind.cancelled => '同步已取消。',
     SyncWriteErrorKind.database => '寫入資料庫失敗，請再試一次。',
   };
@@ -148,6 +151,94 @@ Future<SyncWriteResult> writeSyncedRecords(
         savedCount: inputs.length,
         unmatched: List.unmodifiable(unmatchedNetRecords(pages, matcher)),
         b50: b50,
+      );
+    }),
+  );
+}
+
+/// 寫入遊玩紀錄成功的結果。
+class SyncPlaysResult {
+  const SyncPlaysResult({
+    required this.total,
+    required this.inserted,
+    required this.unmatchedCount,
+    required this.utageCount,
+  });
+
+  /// 頁面上有幾筆。
+  final int total;
+
+  /// 其中幾筆是新的（之前沒存過）。
+  final int inserted;
+
+  /// [total] 裡對不到歌曲資料的筆數（不含宴）。照樣存，換歌曲資料後會再對一次。
+  final int unmatchedCount;
+
+  /// [total] 裡宴的筆數。歌曲資料不收宴，所以一定對不到。
+  final int utageCount;
+}
+
+/// 寫入最近遊玩紀錄頁上的 [plays]，全部在一個交易裡，失敗就整個復原，丟
+/// [SyncWriteException]。已經存過的略過（鍵見 `Plays`），所以可以一直重複同步。
+///
+/// 呼叫前歌曲資料要已經匯入。[isCancelled] 在交易開始和提交前各檢查一次。
+Future<SyncPlaysResult> writeSyncedPlays(
+  AppDatabase db, {
+  required NetRegion region,
+  required List<NetPlay> plays,
+  required DateTime syncedAt,
+  bool Function()? isCancelled,
+}) {
+  void checkCancelled() {
+    if (isCancelled?.call() ?? false) {
+      throw const SyncWriteException(SyncWriteErrorKind.cancelled);
+    }
+  }
+
+  return _guard(
+    () => db.transaction(() async {
+      checkCancelled();
+      if (await db.catalogDao.currentMeta() == null) {
+        throw const SyncWriteException(SyncWriteErrorKind.noCatalog);
+      }
+      final matcher = await db.recordsDao.buildSongMatcher();
+      final inputs = [
+        for (final p in plays)
+          PlayInput(
+            playedAt: p.playedAt,
+            track: p.track,
+            songId: matcher.match(
+              rawTitle: p.title,
+              type: p.type,
+              difficulty: p.difficulty,
+              // 這一頁沒有類別，同名歌靠封面區分。
+              imageName: catalogImageName(p.imageName),
+            ),
+            type: p.type,
+            difficulty: p.difficulty,
+            achievement: p.achievement,
+            dxScore: p.dxScore,
+            dxScoreMax: p.dxScoreMax,
+            fc: p.fc,
+            fs: p.fs,
+            isNewBest: p.isNewBest,
+            rawTitle: p.title,
+            rawLevel: p.level,
+            rawImageName: p.imageName,
+          ),
+      ];
+      final inserted = await db.recordsDao.insertPlays(
+        inputs,
+        region: region,
+        now: syncedAt,
+      );
+      checkCancelled();
+      final utage = inputs.where((p) => p.type == ChartTypeCode.utage).length;
+      return SyncPlaysResult(
+        total: inputs.length,
+        inserted: inserted,
+        unmatchedCount: inputs.where((p) => p.songId == null).length - utage,
+        utageCount: utage,
       );
     }),
   );

@@ -58,6 +58,7 @@ class PlayInput {
     this.dxScoreMax,
     this.fc,
     this.fs,
+    this.isNewBest = false,
     this.constantAtPlay,
     this.rawCategory,
     this.rawLevel,
@@ -77,9 +78,14 @@ class PlayInput {
   final int? dxScoreMax;
   final String? fc;
   final String? fs;
+
+  /// 這次刷新了最佳達成率（官方頁面的 NEW RECORD）
+  final bool isNewBest;
   final double? constantAtPlay;
   final String? rawCategory;
   final String? rawLevel;
+
+  /// 官方封面檔名（不是目錄的 sha256 檔名）
   final String? rawImageName;
 }
 
@@ -263,6 +269,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
             dxScoreMax: Value(p.dxScoreMax),
             fc: Value(p.fc),
             fs: Value(p.fs),
+            isNewBest: Value(p.isNewBest),
             constantAtPlay: Value(p.constantAtPlay),
             rawTitle: p.rawTitle,
             rawCategory: Value(p.rawCategory),
@@ -423,6 +430,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
           type: p.type,
           difficulty: p.difficulty,
           rawCategory: p.rawCategory,
+          imageName: catalogImageName(p.rawImageName),
         );
         if (id == null || id == p.songId) continue;
         await (update(plays)..where((x) => x.id.equals(p.id))).write(

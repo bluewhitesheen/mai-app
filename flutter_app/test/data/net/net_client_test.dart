@@ -70,6 +70,18 @@ void main() {
 
   group('netPageUrl 的 query 白名單', () {
     const records = '/maimai-mobile/record/musicGenre/search/';
+    const playlogDetail = '/maimai-mobile/record/playlogDetail/';
+
+    test('遊玩紀錄明細頁可以帶 idx（編號,時間）', () {
+      final url = netPageUrl(
+        NetRegion.intl,
+        playlogDetail,
+        query: const {'idx': '3,1700000000'},
+      );
+      expect(url.host, 'maimaidx-eng.com');
+      expect(url.path, playlogDetail);
+      expect(url.queryParameters, {'idx': '3,1700000000'});
+    });
 
     test('成績清單頁可以帶 genre、diff（數字）', () {
       expect(
@@ -81,7 +93,7 @@ void main() {
         'https://maimaidx.jp/maimai-mobile/record/musicGenre/search/'
         '?genre=99&diff=3',
       );
-      expect(netAllowedQueryParams.keys, [records]);
+      expect(netAllowedQueryParams.keys, [records, playlogDetail]);
     });
 
     test('沒帶 query 時跟原本一樣', () {
@@ -104,6 +116,11 @@ void main() {
         (records, {'diff': 'abc'}),
         (records, {'diff': '1234'}),
         (records, {'diff': '%33'}),
+        (records, {'diff': '3,4'}),
+        (playlogDetail, {'diff': '3'}),
+        (playlogDetail, {'idx': ''}),
+        (playlogDetail, {'idx': '3,'}),
+        (playlogDetail, {'idx': '3,1&x=1'}),
       ]) {
         expect(
           () => netPageUrl(NetRegion.jp, path, query: query),

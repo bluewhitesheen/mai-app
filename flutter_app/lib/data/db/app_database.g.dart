@@ -3494,6 +3494,21 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isNewBestMeta = const VerificationMeta(
+    'isNewBest',
+  );
+  @override
+  late final GeneratedColumn<bool> isNewBest = GeneratedColumn<bool>(
+    'is_new_best',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_new_best" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _constantAtPlayMeta = const VerificationMeta(
     'constantAtPlay',
   );
@@ -3574,6 +3589,7 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
     dxScoreMax,
     fc,
     fs,
+    isNewBest,
     constantAtPlay,
     rawTitle,
     rawCategory,
@@ -3671,6 +3687,12 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
     }
     if (data.containsKey('fs')) {
       context.handle(_fsMeta, fs.isAcceptableOrUnknown(data['fs']!, _fsMeta));
+    }
+    if (data.containsKey('is_new_best')) {
+      context.handle(
+        _isNewBestMeta,
+        isNewBest.isAcceptableOrUnknown(data['is_new_best']!, _isNewBestMeta),
+      );
     }
     if (data.containsKey('constant_at_play')) {
       context.handle(
@@ -3778,6 +3800,10 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
         DriftSqlType.string,
         data['${effectivePrefix}fs'],
       ),
+      isNewBest: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_new_best'],
+      )!,
       constantAtPlay: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}constant_at_play'],
@@ -3817,7 +3843,8 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   /// 哪一區的帳號（`NetRegion.name`）
   final String region;
 
-  /// 官方頁面上的遊玩時間（精確到分）
+  /// 遊玩時間（官方清單頁 `idx` 裡的 unix 秒，頁面上顯示的只到分）。讀回來是
+  /// 裝置時區。
   final DateTime playedAt;
 
   /// TRACK 01～04；頁面上拿不到時存 0
@@ -3833,11 +3860,16 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   final String? fc;
   final String? fs;
 
+  /// 這次刷新了這個譜面的最佳達成率（官方頁面達成率旁的 NEW RECORD，v3 加的）
+  final bool isNewBest;
+
   /// 遊玩當時的定數（可不填）。之後定數調整了，還能顯示當時的 rating
   final double? constantAtPlay;
   final String rawTitle;
   final String? rawCategory;
   final String? rawLevel;
+
+  /// 官方封面檔名；對同名歌用（`catalogImageName`）
   final String? rawImageName;
   final DateTime importedAt;
   const DbPlay({
@@ -3853,6 +3885,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     this.dxScoreMax,
     this.fc,
     this.fs,
+    required this.isNewBest,
     this.constantAtPlay,
     required this.rawTitle,
     this.rawCategory,
@@ -3885,6 +3918,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     if (!nullToAbsent || fs != null) {
       map['fs'] = Variable<String>(fs);
     }
+    map['is_new_best'] = Variable<bool>(isNewBest);
     if (!nullToAbsent || constantAtPlay != null) {
       map['constant_at_play'] = Variable<double>(constantAtPlay);
     }
@@ -3922,6 +3956,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
           : Value(dxScoreMax),
       fc: fc == null && nullToAbsent ? const Value.absent() : Value(fc),
       fs: fs == null && nullToAbsent ? const Value.absent() : Value(fs),
+      isNewBest: Value(isNewBest),
       constantAtPlay: constantAtPlay == null && nullToAbsent
           ? const Value.absent()
           : Value(constantAtPlay),
@@ -3957,6 +3992,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
       dxScoreMax: serializer.fromJson<int?>(json['dxScoreMax']),
       fc: serializer.fromJson<String?>(json['fc']),
       fs: serializer.fromJson<String?>(json['fs']),
+      isNewBest: serializer.fromJson<bool>(json['isNewBest']),
       constantAtPlay: serializer.fromJson<double?>(json['constantAtPlay']),
       rawTitle: serializer.fromJson<String>(json['rawTitle']),
       rawCategory: serializer.fromJson<String?>(json['rawCategory']),
@@ -3981,6 +4017,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
       'dxScoreMax': serializer.toJson<int?>(dxScoreMax),
       'fc': serializer.toJson<String?>(fc),
       'fs': serializer.toJson<String?>(fs),
+      'isNewBest': serializer.toJson<bool>(isNewBest),
       'constantAtPlay': serializer.toJson<double?>(constantAtPlay),
       'rawTitle': serializer.toJson<String>(rawTitle),
       'rawCategory': serializer.toJson<String?>(rawCategory),
@@ -4003,6 +4040,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     Value<int?> dxScoreMax = const Value.absent(),
     Value<String?> fc = const Value.absent(),
     Value<String?> fs = const Value.absent(),
+    bool? isNewBest,
     Value<double?> constantAtPlay = const Value.absent(),
     String? rawTitle,
     Value<String?> rawCategory = const Value.absent(),
@@ -4022,6 +4060,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     dxScoreMax: dxScoreMax.present ? dxScoreMax.value : this.dxScoreMax,
     fc: fc.present ? fc.value : this.fc,
     fs: fs.present ? fs.value : this.fs,
+    isNewBest: isNewBest ?? this.isNewBest,
     constantAtPlay: constantAtPlay.present
         ? constantAtPlay.value
         : this.constantAtPlay,
@@ -4051,6 +4090,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
           : this.dxScoreMax,
       fc: data.fc.present ? data.fc.value : this.fc,
       fs: data.fs.present ? data.fs.value : this.fs,
+      isNewBest: data.isNewBest.present ? data.isNewBest.value : this.isNewBest,
       constantAtPlay: data.constantAtPlay.present
           ? data.constantAtPlay.value
           : this.constantAtPlay,
@@ -4083,6 +4123,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
           ..write('dxScoreMax: $dxScoreMax, ')
           ..write('fc: $fc, ')
           ..write('fs: $fs, ')
+          ..write('isNewBest: $isNewBest, ')
           ..write('constantAtPlay: $constantAtPlay, ')
           ..write('rawTitle: $rawTitle, ')
           ..write('rawCategory: $rawCategory, ')
@@ -4107,6 +4148,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     dxScoreMax,
     fc,
     fs,
+    isNewBest,
     constantAtPlay,
     rawTitle,
     rawCategory,
@@ -4130,6 +4172,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
           other.dxScoreMax == this.dxScoreMax &&
           other.fc == this.fc &&
           other.fs == this.fs &&
+          other.isNewBest == this.isNewBest &&
           other.constantAtPlay == this.constantAtPlay &&
           other.rawTitle == this.rawTitle &&
           other.rawCategory == this.rawCategory &&
@@ -4151,6 +4194,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   final Value<int?> dxScoreMax;
   final Value<String?> fc;
   final Value<String?> fs;
+  final Value<bool> isNewBest;
   final Value<double?> constantAtPlay;
   final Value<String> rawTitle;
   final Value<String?> rawCategory;
@@ -4170,6 +4214,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     this.dxScoreMax = const Value.absent(),
     this.fc = const Value.absent(),
     this.fs = const Value.absent(),
+    this.isNewBest = const Value.absent(),
     this.constantAtPlay = const Value.absent(),
     this.rawTitle = const Value.absent(),
     this.rawCategory = const Value.absent(),
@@ -4190,6 +4235,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     this.dxScoreMax = const Value.absent(),
     this.fc = const Value.absent(),
     this.fs = const Value.absent(),
+    this.isNewBest = const Value.absent(),
     this.constantAtPlay = const Value.absent(),
     required String rawTitle,
     this.rawCategory = const Value.absent(),
@@ -4216,6 +4262,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     Expression<int>? dxScoreMax,
     Expression<String>? fc,
     Expression<String>? fs,
+    Expression<bool>? isNewBest,
     Expression<double>? constantAtPlay,
     Expression<String>? rawTitle,
     Expression<String>? rawCategory,
@@ -4236,6 +4283,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
       if (dxScoreMax != null) 'dx_score_max': dxScoreMax,
       if (fc != null) 'fc': fc,
       if (fs != null) 'fs': fs,
+      if (isNewBest != null) 'is_new_best': isNewBest,
       if (constantAtPlay != null) 'constant_at_play': constantAtPlay,
       if (rawTitle != null) 'raw_title': rawTitle,
       if (rawCategory != null) 'raw_category': rawCategory,
@@ -4258,6 +4306,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     Value<int?>? dxScoreMax,
     Value<String?>? fc,
     Value<String?>? fs,
+    Value<bool>? isNewBest,
     Value<double?>? constantAtPlay,
     Value<String>? rawTitle,
     Value<String?>? rawCategory,
@@ -4278,6 +4327,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
       dxScoreMax: dxScoreMax ?? this.dxScoreMax,
       fc: fc ?? this.fc,
       fs: fs ?? this.fs,
+      isNewBest: isNewBest ?? this.isNewBest,
       constantAtPlay: constantAtPlay ?? this.constantAtPlay,
       rawTitle: rawTitle ?? this.rawTitle,
       rawCategory: rawCategory ?? this.rawCategory,
@@ -4326,6 +4376,9 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     if (fs.present) {
       map['fs'] = Variable<String>(fs.value);
     }
+    if (isNewBest.present) {
+      map['is_new_best'] = Variable<bool>(isNewBest.value);
+    }
     if (constantAtPlay.present) {
       map['constant_at_play'] = Variable<double>(constantAtPlay.value);
     }
@@ -4362,6 +4415,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
           ..write('dxScoreMax: $dxScoreMax, ')
           ..write('fc: $fc, ')
           ..write('fs: $fs, ')
+          ..write('isNewBest: $isNewBest, ')
           ..write('constantAtPlay: $constantAtPlay, ')
           ..write('rawTitle: $rawTitle, ')
           ..write('rawCategory: $rawCategory, ')
@@ -7175,6 +7229,7 @@ typedef $$PlaysTableCreateCompanionBuilder = PlaysCompanion Function({
   Value<int?> dxScoreMax,
   Value<String?> fc,
   Value<String?> fs,
+  Value<bool> isNewBest,
   Value<double?> constantAtPlay,
   required String rawTitle,
   Value<String?> rawCategory,
@@ -7195,6 +7250,7 @@ typedef $$PlaysTableUpdateCompanionBuilder = PlaysCompanion Function({
   Value<int?> dxScoreMax,
   Value<String?> fc,
   Value<String?> fs,
+  Value<bool> isNewBest,
   Value<double?> constantAtPlay,
   Value<String> rawTitle,
   Value<String?> rawCategory,
@@ -7268,6 +7324,11 @@ class $$PlaysTableFilterComposer extends Composer<_$AppDatabase, $PlaysTable> {
 
   ColumnFilters<String> get fs => $composableBuilder(
     column: $table.fs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isNewBest => $composableBuilder(
+    column: $table.isNewBest,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7371,6 +7432,11 @@ class $$PlaysTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isNewBest => $composableBuilder(
+    column: $table.isNewBest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get constantAtPlay => $composableBuilder(
     column: $table.constantAtPlay,
     builder: (column) => ColumnOrderings(column),
@@ -7453,6 +7519,9 @@ class $$PlaysTableAnnotationComposer
   GeneratedColumn<String> get fs =>
       $composableBuilder(column: $table.fs, builder: (column) => column);
 
+  GeneratedColumn<bool> get isNewBest =>
+      $composableBuilder(column: $table.isNewBest, builder: (column) => column);
+
   GeneratedColumn<double> get constantAtPlay => $composableBuilder(
     column: $table.constantAtPlay,
     builder: (column) => column,
@@ -7520,6 +7589,7 @@ class $$PlaysTableTableManager
                 Value<int?> dxScoreMax = const Value.absent(),
                 Value<String?> fc = const Value.absent(),
                 Value<String?> fs = const Value.absent(),
+                Value<bool> isNewBest = const Value.absent(),
                 Value<double?> constantAtPlay = const Value.absent(),
                 Value<String> rawTitle = const Value.absent(),
                 Value<String?> rawCategory = const Value.absent(),
@@ -7539,6 +7609,7 @@ class $$PlaysTableTableManager
                 dxScoreMax: dxScoreMax,
                 fc: fc,
                 fs: fs,
+                isNewBest: isNewBest,
                 constantAtPlay: constantAtPlay,
                 rawTitle: rawTitle,
                 rawCategory: rawCategory,
@@ -7560,6 +7631,7 @@ class $$PlaysTableTableManager
                 Value<int?> dxScoreMax = const Value.absent(),
                 Value<String?> fc = const Value.absent(),
                 Value<String?> fs = const Value.absent(),
+                Value<bool> isNewBest = const Value.absent(),
                 Value<double?> constantAtPlay = const Value.absent(),
                 required String rawTitle,
                 Value<String?> rawCategory = const Value.absent(),
@@ -7579,6 +7651,7 @@ class $$PlaysTableTableManager
                 dxScoreMax: dxScoreMax,
                 fc: fc,
                 fs: fs,
+                isNewBest: isNewBest,
                 constantAtPlay: constantAtPlay,
                 rawTitle: rawTitle,
                 rawCategory: rawCategory,

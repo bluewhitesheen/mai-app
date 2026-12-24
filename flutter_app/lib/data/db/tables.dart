@@ -181,6 +181,7 @@ class BestRecords extends Table {
 /// 每一次遊玩（官方最近遊玩頁，T18）。
 ///
 /// 去重複的鍵：`(region, played_at, track, raw_title, type, difficulty)`。
+/// 時間精確到秒，所以同一分鐘的多首不會被當成同一筆。
 /// 用原始曲名而不是 song_id，重新對應後鍵也不會變。
 @DataClassName('DbPlay')
 @TableIndex(
@@ -199,7 +200,8 @@ class Plays extends Table {
   /// 哪一區的帳號（`NetRegion.name`）
   TextColumn get region => text()();
 
-  /// 官方頁面上的遊玩時間（精確到分）
+  /// 遊玩時間（官方清單頁 `idx` 裡的 unix 秒，頁面上顯示的只到分）。讀回來是
+  /// 裝置時區。
   DateTimeColumn get playedAt => dateTime()();
 
   /// TRACK 01～04；頁面上拿不到時存 0
@@ -215,11 +217,16 @@ class Plays extends Table {
   TextColumn get fc => text().nullable()();
   TextColumn get fs => text().nullable()();
 
+  /// 這次刷新了這個譜面的最佳達成率（官方頁面達成率旁的 NEW RECORD，v3 加的）
+  BoolColumn get isNewBest => boolean().withDefault(const Constant(false))();
+
   /// 遊玩當時的定數（可不填）。之後定數調整了，還能顯示當時的 rating
   RealColumn get constantAtPlay => real().nullable()();
   TextColumn get rawTitle => text()();
   TextColumn get rawCategory => text().nullable()();
   TextColumn get rawLevel => text().nullable()();
+
+  /// 官方封面檔名；對同名歌用（`catalogImageName`）
   TextColumn get rawImageName => text().nullable()();
   DateTimeColumn get importedAt => dateTime()();
 }

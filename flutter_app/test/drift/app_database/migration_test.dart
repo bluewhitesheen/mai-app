@@ -11,6 +11,7 @@ import 'generated/schema.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -135,6 +136,108 @@ void main() {
         expect(await newDb.select(newDb.bestRecords).get(), isEmpty);
         expect(await newDb.select(newDb.plays).get(), isEmpty);
         expect(await newDb.select(newDb.ratingSnapshots).get(), isEmpty);
+      },
+    );
+  });
+
+  test('v2 → v3：成績、遊玩紀錄、snapshot、玩家資料、設定、歌曲都原封不動', () async {
+    const at = 1766500000;
+    await verifier.testWithDataIntegrity(
+      oldVersion: 2,
+      newVersion: 3,
+      createOld: v2.DatabaseAtV2.new,
+      createNew: v3.DatabaseAtV3.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.songs,
+          const v2.SongsData(
+            id: 'Fraq',
+            title: 'Fraq',
+            artist: 'a',
+            category: 'maimai',
+            imageName: 'x.png',
+            versionId: 0,
+            isLocked: 0,
+            isUtage: 0,
+            removed: 0,
+          ),
+        );
+        batch.insertAll(oldDb.bestRecords, [
+          for (final (i, region) in ['intl', 'jp'].indexed)
+            v2.BestRecordsData(
+              id: i + 1,
+              region: region,
+              songId: 'Fraq',
+              type: 'dx',
+              difficulty: 'master',
+              achievement: 1000000 + i,
+              fc: 'fc',
+              rawTitle: 'Fraq',
+              updatedAt: at,
+            ),
+        ]);
+        batch.insert(
+          oldDb.plays,
+          const v2.PlaysData(
+            id: 7,
+            region: 'intl',
+            playedAt: at,
+            track: 2,
+            type: 'dx',
+            difficulty: 'master',
+            achievement: 990000,
+            rawTitle: 'Fraq',
+            importedAt: at,
+          ),
+        );
+        batch.insert(
+          oldDb.ratingSnapshots,
+          const v2.RatingSnapshotsData(
+            id: 1,
+            region: 'intl',
+            takenAt: at,
+            total: 300,
+            newTotal: 100,
+            oldTotal: 200,
+            officialRating: 301,
+          ),
+        );
+        batch.insert(
+          oldDb.playerProfiles,
+          const v2.PlayerProfilesData(
+            region: 'intl',
+            name: 'テスト',
+            officialRating: 301,
+            fetchedAt: at,
+          ),
+        );
+        batch.insert(
+          oldDb.appSettings,
+          const v2.AppSettingsData(key: 'k', value: 'v'),
+        );
+      },
+      validateItems: (newDb) async {
+        expect((await newDb.select(newDb.songs).get()).single.id, 'Fraq');
+        expect(
+          [
+            for (final b in await newDb.select(newDb.bestRecords).get())
+              (b.id, b.region, b.songId, b.achievement, b.fc, b.updatedAt),
+          ],
+          [
+            (1, 'intl', 'Fraq', 1000000, 'fc', at),
+            (2, 'jp', 'Fraq', 1000001, 'fc', at),
+          ],
+        );
+        final play = (await newDb.select(newDb.plays).get()).single;
+        expect((play.id, play.playedAt, play.track), (7, at, 2));
+        expect((play.achievement, play.isNewBest), (990000, 0));
+        final s = (await newDb.select(newDb.ratingSnapshots).get()).single;
+        expect((s.total, s.officialRating, s.takenAt), (300, 301, at));
+        final p = (await newDb.select(newDb.playerProfiles).get()).single;
+        expect((p.region, p.name, p.officialRating), ('intl', 'テスト', 301));
+        final setting = (await newDb.select(newDb.appSettings).get()).single;
+        expect((setting.key, setting.value), ('k', 'v'));
       },
     );
   });

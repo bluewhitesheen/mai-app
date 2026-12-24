@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,5 +70,9 @@ extension _Migrations on GeneratedDatabase {
       await m.createIndex(schema.playsPlayedAt);
       await m.createIndex(schema.ratingSnapshotsTakenAt);
     }),
+    // v3：遊玩紀錄多記「刷新最佳達成率」。只加一欄（有預設值），所有資料都不動。
+    from2To3: (m, schema) async {
+      await m.addColumn(schema.plays, schema.plays.isNewBest);
+    },
   );
 }

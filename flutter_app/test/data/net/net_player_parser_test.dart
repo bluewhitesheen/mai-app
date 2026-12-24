@@ -6,8 +6,7 @@ import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 
-/// 每一區的去個資 fixture 和它的假資料。國際版拿到後加一筆 `player_intl.html`
-/// （兩區共用同一組測試）。
+/// 每一區的去個資 fixture 和它的假資料（兩區共用同一組測試）。
 const _fixtures = {
   NetRegion.jp: (
     file: 'test/fixtures/player_jp.html',
@@ -23,6 +22,19 @@ const _fixtures = {
           'https://maimaidx.jp/maimai-mobile/img/course/course_rank_test.png',
       classRankImageUrl:
           'https://maimaidx.jp/maimai-mobile/img/class/class_rank_test.png',
+    ),
+  ),
+  NetRegion.intl: (
+    file: 'test/fixtures/player_intl.html',
+    expected: NetPlayer(
+      name: 'ＴＥＳＴＰＬＡＹＥＲ',
+      rating: 12345,
+      title: 'テストの称号',
+      titleRarity: 'Silver',
+      stars: 7,
+      iconUrl: 'https://maimaidx-eng.com/maimai-mobile/img/Icon/0123456789abcdef.png',
+      courseRankImageUrl: 'https://maimaidx-eng.com/maimai-mobile/img/course/course_rank_test.png',
+      classRankImageUrl: 'https://maimaidx-eng.com/maimai-mobile/img/class/class_rank_test.png',
     ),
   ),
 };

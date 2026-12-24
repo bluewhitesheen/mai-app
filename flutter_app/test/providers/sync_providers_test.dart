@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/db/app_database.dart';
@@ -20,6 +21,7 @@ import 'package:mai_app/providers/net_session_provider.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
 
 import '../support/app_overrides.dart';
+import '../support/fake_playlog_fetcher.dart';
 import '../support/net_pages.dart';
 
 class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
@@ -48,7 +50,9 @@ NetSession _session(NetRegion region) => NetSession(
 void main() {
   late AppDatabase db;
   late _Fetcher fetcher;
+  late FakePlaylogFetcher playlog;
   setUp(() {
+    playlog = FakePlaylogFetcher();
     db = openTestDatabase();
     fetcher = _Fetcher();
   });
@@ -60,6 +64,7 @@ void main() {
         ...testAppOverrides(db: db),
         netPlayerFetcherProvider.overrideWithValue(fetcher),
         netRecordsFetcherProvider.overrideWithValue(fetcher),
+        netPlaylogFetcherProvider.overrideWithValue(playlog),
       ],
     );
     addTearDown(c.dispose);
@@ -103,6 +108,122 @@ void main() {
     await syncRecords(c);
     final again = await c.read(userDataProvider.future);
     expect(again.bestRecords.single.achievement, 100.5);
+  });
+
+  group('成績存好後接著抓遊玩紀錄', () {
+    final played = DateTime.utc(2026, 12, 20, 12);
+    final plays = [
+      netPlay('Saika', track: 2, isNewBest: true, playedAt: played),
+      netPlay(
+        '[宴]テスト',
+        type: 'utage',
+        difficulty: 'utage',
+        playedAt: played.subtract(const Duration(minutes: 5)),
+      ),
+    ];
+
+    test('寫進資料庫、畫面的資料跟著更新；重複同步不增加；宴也算一次遊玩', () async {
+      final c = container();
+      login(c, NetRegion.intl);
+      serve(1000000);
+      playlog.respond = () async {
+        // 成績已經存好才來抓，而且還算在執行中（別的按鈕不能按）
+        final s = c.read(netRecordsProvider)!;
+        expect((s.running, s.saved?.savedCount), (true, 1));
+        expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isTrue);
+        return plays;
+      };
+      for (final inserted in [2, 0]) {
+        await syncRecords(c);
+        final s = c.read(netRecordsProvider)!;
+        expect(s.running, isFalse);
+        expect(s.plays!.saved!.inserted, inserted);
+      }
+      final d = await c.read(userDataProvider.future);
+      expect(d.plays, hasLength(2));
+      final saika = d.plays.firstWhere((p) => p.title == 'Saika');
+      expect(saika.isNewBest, isTrue);
+      expect(saika.playedAt.isAtSameMomentAs(played), isTrue);
+      expect(saika.playedAt.isUtc, isFalse);
+      expect(d.plays.firstWhere((p) => p.title == '[宴]テスト').chart, isNull);
+    });
+
+    test('遊玩紀錄失敗：成績還在，錯誤分開記', () async {
+      final c = container();
+      login(c, NetRegion.intl);
+      serve(1000000);
+      for (final (error, kind) in <(Object, NetFetchErrorKind)>[
+        (
+          const NetFetchException(NetFetchErrorKind.parse),
+          NetFetchErrorKind.parse,
+        ),
+        (StateError('x'), NetFetchErrorKind.unexpected),
+      ]) {
+        playlog.respond = () => Future.error(error);
+        await syncRecords(c);
+        final s = c.read(netRecordsProvider)!;
+        expect((s.running, s.error, s.saveError), (false, null, null));
+        expect(s.saved!.savedCount, 1);
+        expect(s.plays!.error!.kind, kind);
+      }
+      final d = await c.read(userDataProvider.future);
+      expect(d.bestRecords, hasLength(1));
+      expect(d.plays, isEmpty);
+    });
+
+    test('成績沒抓完就不抓遊玩紀錄', () async {
+      final c = container();
+      login(c, NetRegion.intl);
+      fetcher.records = () async => const NetRecordsResult(
+        pages: [],
+        error: NetFetchException(NetFetchErrorKind.network),
+      );
+      await syncRecords(c);
+      expect(playlog.calls, 0);
+      expect(c.read(netRecordsProvider)!.plays, isNull);
+    });
+
+    test('抓遊玩紀錄時換帳號：不寫進任何一區，成績留著', () async {
+      final c = container();
+      login(c, NetRegion.intl);
+      serve(1000000);
+      playlog.respond = () async {
+        login(c, NetRegion.jp);
+        expect(playlog.isCancelled!(), isTrue);
+        return plays;
+      };
+      await syncRecords(c);
+      expect(c.read(netRecordsProvider), isNull);
+      for (final region in NetRegion.values) {
+        expect(await db.recordsDao.recentPlays(region), isEmpty);
+      }
+      expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isTrue);
+    });
+  });
+
+  test('對不到的：log 只印類別的原始寫法和筆數', () async {
+    final logs = <String>[];
+    final original = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logs.add('$message');
+    addTearDown(() => debugPrint = original);
+    final c = container();
+    login(c, NetRegion.intl);
+    await c.read(netPlayerProvider.notifier).fetch();
+    fetcher.records = () async => NetRecordsResult(
+      pages: netPages([
+        netRecord('ない曲1', category: 'NEW & GENRE™', achievement: 987654),
+        netRecord('ない曲2', category: 'NEW & GENRE™'),
+        netRecord('ない曲3'),
+      ]),
+    );
+    await syncRecords(c);
+    expect(logs.where((l) => l.contains('unmatched category')), [
+      '[sync] unmatched category: "NEW & GENRE™" x2',
+      '[sync] unmatched category: "null" x1',
+    ]);
+    for (final secret in ['ない曲', '987654', 'テスト']) {
+      expect(logs.join('\n'), isNot(contains(secret)));
+    }
   });
 
   test('中途失敗：不寫，舊資料留著，state 有錯誤', () async {
