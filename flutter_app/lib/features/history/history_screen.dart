@@ -12,7 +12,7 @@ import 'session_card.dart';
 /// 紀錄分頁（原型 `app/src/app/(tabs)/history.tsx`）：近 7 天統計卡，
 /// 下面是場次清單（新的在前）。資料從 [userDataProvider] 讀。
 /// 遊玩紀錄跟著「同步」一起抓；官方只留最近 50 筆，要定期同步才會完整。
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key, this.now, this.data});
 
   /// 「近 7 天」的基準；null 就用 [DateTime.now]。測試用。
@@ -22,8 +22,22 @@ class HistoryScreen extends ConsumerWidget {
   final UserData? data;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = data != null ? AsyncData(data!) : ref.watch(userDataProvider);
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  /// 展開的場次（[Session.id]）。放在這裡，卡片捲出畫面再回來還是展開的。
+  final _expanded = <String>{};
+
+  void _toggle(String id) => setState(() {
+    if (!_expanded.remove(id)) _expanded.add(id);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final async = widget.data != null
+        ? AsyncData(widget.data!)
+        : ref.watch(userDataProvider);
     final d = async.value;
     if (d == null) {
       return AppScreen(
@@ -36,7 +50,7 @@ class HistoryScreen extends ConsumerWidget {
         ],
       );
     }
-    final now = this.now ?? DateTime.now();
+    final now = widget.now ?? DateTime.now();
     final sessions = splitSessions(d.plays);
     final summary = summarizeHistory(sessions, now: now);
 
@@ -45,10 +59,19 @@ class HistoryScreen extends ConsumerWidget {
       tag: Pill(label: d.region.label),
       // 場次可能很多（真資料會累積好幾年），用 lazy 清單。
       itemCount: sessions.length,
-      itemBuilder: (context, i) => Padding(
-        padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpacing.lg),
-        child: SessionCard(key: ValueKey(sessions[i].id), session: sessions[i]),
-      ),
+      itemBuilder: (context, i) {
+        final session = sessions[i];
+        return Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpacing.lg),
+          child: SessionCard(
+            key: ValueKey(session.id),
+            session: session,
+            region: d.region,
+            expanded: _expanded.contains(session.id),
+            onToggle: () => _toggle(session.id),
+          ),
+        );
+      },
       children: [
         _SummaryCard(summary: summary),
         if (sessions.isEmpty) const _EmptyHint(),

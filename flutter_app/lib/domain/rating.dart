@@ -35,9 +35,23 @@ enum ComboMark {
   final String label;
 }
 
+/// 同步遊玩（SYNC PLAY）的標記，由低到高；達成高的就包含低的。
+enum SyncMark {
+  none(''),
+  sync('SYNC'),
+  fs('FS'),
+  fsPlus('FS+'),
+  fdx('FDX'),
+  fdxPlus('FDX+');
+
+  const SyncMark(this.label);
+  final String label;
+}
+
 class Chart {
   const Chart({
     required this.id,
+    this.songId,
     required this.title,
     required this.type,
     required this.difficulty,
@@ -48,6 +62,9 @@ class Chart {
   });
 
   final String id;
+
+  /// 歌曲資料裡的歌曲 id，單曲頁用；null 是對不到歌曲資料的紀錄。
+  final String? songId;
   final String title;
 
   /// 封面檔名；null 是不知道（對不到歌曲資料的紀錄），畫面顯示色塊。
@@ -93,6 +110,9 @@ class BestRecord {
     required this.chart,
     required this.achievement,
     this.combo = ComboMark.none,
+    this.sync = SyncMark.none,
+    this.dxScore,
+    this.dxScoreMax,
   });
 
   final Chart chart;
@@ -100,6 +120,11 @@ class BestRecord {
   /// 達成率（%），例如 100.5113
   final double achievement;
   final ComboMark combo;
+  final SyncMark sync;
+
+  /// DX Score 的得分和上限；null 是官方頁面上沒有。
+  final int? dxScore;
+  final int? dxScoreMax;
 }
 
 class RatedRecord extends BestRecord {
@@ -107,6 +132,9 @@ class RatedRecord extends BestRecord {
     required super.chart,
     required super.achievement,
     super.combo,
+    super.sync,
+    super.dxScore,
+    super.dxScoreMax,
     required this.rating,
     required this.rank,
   });
@@ -186,6 +214,9 @@ RatedRecord rate(BestRecord record) => RatedRecord(
   chart: record.chart,
   achievement: record.achievement,
   combo: record.combo,
+  sync: record.sync,
+  dxScore: record.dxScore,
+  dxScoreMax: record.dxScoreMax,
   rating: chartRating(record.chart.ratingConstant, record.achievement),
   rank: rankOf(record.achievement),
 );

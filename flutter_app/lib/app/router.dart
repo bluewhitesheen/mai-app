@@ -1,6 +1,6 @@
 /// App 的路由：5 個分頁（[StatefulShellRoute.indexedStack]，各分頁的
 /// Navigator 和捲動位置會保留），外加 shell 外面、全螢幕推上去的 `/sync` 和
-/// `/import`。
+/// `/import`、`/song`。
 ///
 /// 從 Expo 原型的 `app/src/app/_layout.tsx`、`(tabs)/_layout.tsx` 移植。
 library;
@@ -10,12 +10,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/net/net_regions.dart';
+import '../domain/rating.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/import/chrome_guide_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/rating/rating_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/song_detail/song_detail_screen.dart';
 import '../features/songs/songs_screen.dart';
 import '../features/sync/net_login_screen.dart';
 import '../features/sync/sync_screen.dart';
@@ -43,7 +45,11 @@ abstract final class AppRoutes {
   /// `MaiApp` 自動打開，其他地方不要開。
   static const importFile = '/import';
 
-  /// [syncLogin] 的 query 參數名稱，值是 [NetRegion.name]。
+  /// 單曲頁（[SongDetailScreen]），在分頁 shell 外面。用 [songFor] 組出位置再
+  /// `context.push`。
+  static const song = '/song';
+
+  /// [syncLogin]、[song] 的 query 參數名稱，值是 [NetRegion.name]。
   static const regionParam = 'region';
 
   /// 開 [region] 登入頁的位置，例如 `/sync/login?region=jp`。
@@ -52,7 +58,29 @@ abstract final class AppRoutes {
     queryParameters: {regionParam: region.name},
   ).toString();
 
-  /// 從 [syncLogin] 的位置讀出伺服器；沒帶或認不得就回 [defaultNetRegion]。
+  /// [song] 的 query 參數名稱：歌曲 id、[ChartType.name]、[Difficulty.name]。
+  static const songIdParam = 'id';
+  static const chartTypeParam = 'type';
+  static const difficultyParam = 'difficulty';
+
+  /// 開 [songId] 這首歌在 [region] 的單曲頁，停在 [type]、[difficulty] 的譜面。
+  /// 歌曲 id 是曲名，什麼字元都可能有，所以放在 query（[Uri] 會編碼），不放路徑。
+  static String songFor({
+    required NetRegion region,
+    required String songId,
+    required ChartType type,
+    required Difficulty difficulty,
+  }) => Uri(
+    path: song,
+    queryParameters: {
+      regionParam: region.name,
+      songIdParam: songId,
+      chartTypeParam: type.name,
+      difficultyParam: difficulty.name,
+    },
+  ).toString();
+
+  /// 從位置讀出伺服器；沒帶或認不得就回 [defaultNetRegion]。
   static NetRegion regionOf(Uri location) =>
       netRegionByName(location.queryParameters[regionParam]) ??
       defaultNetRegion;
@@ -104,6 +132,20 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
             builder: (context, state) => const ChromeGuideScreen(),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.song,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final query = state.uri.queryParameters;
+          return SongDetailScreen(
+            region: AppRoutes.regionOf(state.uri),
+            songId: query[AppRoutes.songIdParam] ?? '',
+            type: ChartType.values.asNameMap()[query[AppRoutes.chartTypeParam]],
+            difficulty: Difficulty.values
+                .asNameMap()[query[AppRoutes.difficultyParam]],
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.importFile,

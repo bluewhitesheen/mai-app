@@ -9,6 +9,7 @@ import '../../domain/rating_trend.dart';
 import '../../domain/rating_view.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
+import '../song_detail/open_song.dart';
 import 'rating_total_card.dart';
 import 'suggestion_card.dart';
 
@@ -127,9 +128,10 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
           detail: '${r.achievement.toStringAsFixed(4)}%',
           value: '${r.rating}',
           sub: r.combo == ComboMark.none ? r.rank : r.combo.label,
+          onTap: openSongCallback(context, region: region, chart: r.chart),
         );
       },
-      footer: [SuggestionCard(suggestions: _suggestions)],
+      footer: [SuggestionCard(suggestions: _suggestions, region: region)],
       children: [
         RatingTotalCard(
           b50: _b50,

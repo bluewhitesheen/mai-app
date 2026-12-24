@@ -163,7 +163,7 @@ lib/
 │   ├─ db/      drift 本地資料庫
 │   └─ songs/   歌曲與定數資料
 ├─ providers/   riverpod provider
-└─ features/    home / songs / rating / history / sync / import / settings 各畫面
+└─ features/    home / songs / song_detail（單曲頁）/ rating / history / sync / import / settings 各畫面
 ```
 
 ## 環境上的坑

@@ -11,6 +11,7 @@ import '../../providers/catalog_provider.dart';
 import '../../providers/net_region_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
+import '../song_detail/open_song.dart';
 import 'rank_distribution_card.dart';
 
 /// 歌曲分頁（原型 `app/src/app/(tabs)/songs.tsx`）：搜尋、難度和等級篩選、
@@ -221,6 +222,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
           detail: recordDetail(record),
           value: chart.constantLabel,
           sub: recordGrade(record),
+          onTap: openSongCallback(context, region: region, chart: chart),
         );
       },
       children: [

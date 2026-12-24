@@ -8,7 +8,6 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/import/import_writer.dart';
 import '../../domain/dates.dart';
-import '../../domain/rating_trend.dart';
 import '../../providers/import_provider.dart';
 import '../../providers/net_region_provider.dart';
 import '../../widgets/widgets.dart';
@@ -132,12 +131,6 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   }
 }
 
-/// `2026/12/24 16:00`，手機當地的時間。
-String _at(DateTime time) {
-  final t = time.toLocal();
-  return '${t.year}/${formatMonthDay(t)} ${hhmm(t)}';
-}
-
 class _FailedCard extends StatelessWidget {
   const _FailedCard({required this.message, required this.onGuide});
 
@@ -197,7 +190,7 @@ class _PreviewCard extends ConsumerWidget {
               color: colors.accent,
             ),
             ValueRow(label: '伺服器', value: region.label),
-            ValueRow(label: '抓取時間', value: _at(state.takenAt)),
+            ValueRow(label: '抓取時間', value: dateTimeLabel(state.takenAt)),
             ValueRow(label: '有成績的譜面', value: '${file.playedCount} 筆'),
             ValueRow(label: '最近遊玩紀錄', value: '${file.plays.length} 筆'),
           ],
@@ -247,7 +240,7 @@ class _PreviewCard extends ConsumerWidget {
           plan.writesPlayer ? null : 'app 裡的玩家資料比較新，玩家名稱和官方 Rating 不會變。',
         FileAge.same => '這個檔案已經匯入過，再匯入一次成績不會變。',
         FileAge.older =>
-          '這個檔案比 app 裡的成績舊（上次同步 ${_at(plan.lastSync!)}）。'
+          '這個檔案比 app 裡的成績舊（上次同步 ${dateTimeLabel(plan.lastSync!)}）。'
               '成績不會變，只會補上沒存過的遊玩紀錄'
               '${plan.writesPlayer ? '，並更新玩家名稱和官方 Rating' : ''}。',
       },

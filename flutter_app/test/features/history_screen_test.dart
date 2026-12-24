@@ -187,6 +187,13 @@ void main() {
         _wrap(mockHistoryScreen(now: now), textScale: scale),
       );
       expect(tester.takeException(), isNull);
+      // 展開一場，每一首都列出來
+      final toggle = find.textContaining('顯示全部').first;
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       final ids = await _scrollToEnd(tester);
       expect(ids, hasLength(sessions.length));
     });

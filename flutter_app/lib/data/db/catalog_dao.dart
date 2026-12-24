@@ -71,6 +71,23 @@ class RegionChart {
   };
 }
 
+/// 一首歌、它的全部譜面和版本名稱（單曲頁用）
+class SongWithCharts {
+  const SongWithCharts({
+    required this.song,
+    required this.charts,
+    required this.versionNames,
+  });
+
+  final DbSong song;
+
+  /// 依類型、難度排序；含該地區沒有收錄的和 removed 的
+  final List<RegionChart> charts;
+
+  /// 版本 id → 名稱
+  final Map<int, String> versionNames;
+}
+
 @DriftAccessor(tables: [Songs, Charts, Versions, CatalogMeta])
 class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
   CatalogDao(super.attachedDatabase);
@@ -221,6 +238,34 @@ class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
           .compareTo(_difficultyOrder(b.chart.difficulty));
     });
     return result;
+  }
+
+  /// [songId] 這首歌和它的全部譜面，等級、定數、版本用 [region] 的。
+  /// 歌曲資料裡沒有這首是 null
+  Future<SongWithCharts?> songWithCharts(
+    NetRegion region,
+    String songId,
+  ) async {
+    final song = await (select(
+      songs,
+    )..where((s) => s.id.equals(songId))).getSingleOrNull();
+    if (song == null) return null;
+    final rows = await (select(
+      charts,
+    )..where((c) => c.songId.equals(songId))).get();
+    rows.sort((a, b) {
+      final byType = a.type.compareTo(b.type);
+      if (byType != 0) return byType;
+      return _difficultyOrder(a.difficulty)
+          .compareTo(_difficultyOrder(b.difficulty));
+    });
+    return SongWithCharts(
+      song: song,
+      charts: [
+        for (final c in rows) RegionChart(song: song, chart: c, region: region),
+      ],
+      versionNames: {for (final v in await allVersions()) v.id: v.name},
+    );
   }
 
   /// 單一譜面（不分地區、含 removed）

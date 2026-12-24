@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../domain/rating.dart';
 import 'jacket.dart';
 import 'mai_badge.dart';
+import 'tappable_row.dart';
 
 /// 譜面清單的一列（原型 `ChartRow.tsx`），歌曲頁和 Rating 頁的 B50 都用這個。
 ///
@@ -22,6 +23,7 @@ class ChartRow extends StatelessWidget {
     required this.detail,
     required this.value,
     this.sub,
+    this.onTap,
   });
 
   final Chart chart;
@@ -38,11 +40,14 @@ class ChartRow extends StatelessWidget {
   /// [value] 下方的小字，例如 `FC`、`SSS+`、`SSS+ · FC`。
   final String? sub;
 
+  /// 點整列時呼叫；null 表示不能點。
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     final numberSmall = AppText.small.merge(AppText.number);
-    return DecoratedBox(
+    final row = DecoratedBox(
       decoration: BoxDecoration(
         // width 0 = 1 個實體像素的細線（同原型的 hairlineWidth）
         border: Border(bottom: BorderSide(color: colors.border, width: 0)),
@@ -138,6 +143,7 @@ class ChartRow extends StatelessWidget {
         ),
       ),
     );
+    return TappableRow(onTap: onTap, child: row);
   }
 }
 

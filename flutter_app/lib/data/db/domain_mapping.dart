@@ -5,6 +5,7 @@ import '../../domain/player.dart';
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
 import '../../domain/sessions.dart';
+import '../../domain/song_detail.dart';
 import '../net/net_regions.dart';
 import '../songs/catalog.dart';
 import 'app_database.dart';
@@ -43,6 +44,17 @@ ComboMark comboOf(String? fc) => switch (fc) {
   _ => ComboMark.none,
 };
 
+/// `best_records.fs` → [SyncMark]。代碼照 `tables.dart` 的說明
+/// （`sync`／`fs`／`fsp`／`fdx`／`fdxp`），認不得的當作沒有。
+SyncMark syncOf(String? fs) => switch (fs) {
+  'sync' => SyncMark.sync,
+  'fs' => SyncMark.fs,
+  'fsp' => SyncMark.fsPlus,
+  'fdx' => SyncMark.fdx,
+  'fdxp' => SyncMark.fdxPlus,
+  _ => SyncMark.none,
+};
+
 /// 某地區看到的譜面 → [Chart]（等級、定數、新曲旗標都依地區）。
 /// 類型或難度認不得（宴、資料壞掉）時是 null。
 Chart? chartOfRegion(RegionChart rc) {
@@ -51,6 +63,7 @@ Chart? chartOfRegion(RegionChart rc) {
   if (type == null || difficulty == null) return null;
   return Chart(
     id: chartKey(rc.chart.songId, rc.chart.type, rc.chart.difficulty),
+    songId: rc.chart.songId,
     title: rc.song.title,
     type: type,
     difficulty: difficulty,
@@ -72,13 +85,36 @@ BestRecord? bestRecordOf(BestRecordWithChart row, NetRegion region) {
     chart: chart,
     achievement: row.record.achievement / 10000,
     combo: comboOf(row.record.fc),
+    sync: syncOf(row.record.fs),
+    dxScore: row.record.dxScore,
+    dxScoreMax: row.record.dxScoreMax,
   );
 }
+
+/// 一首歌和它的譜面 → [SongInfo]。類型或難度認不得的譜面不列。
+SongInfo songInfoOf(SongWithCharts s) => SongInfo(
+  id: s.song.id,
+  title: s.song.title,
+  artist: s.song.artist,
+  category: s.song.category,
+  bpm: s.song.bpm,
+  imageName: s.song.imageName,
+  charts: [
+    for (final rc in s.charts)
+      if (chartOfRegion(rc) case final chart?)
+        SongChart(
+          chart: chart,
+          isListed: rc.available && !rc.chart.removed,
+          versionName: s.versionNames[rc.versionId],
+        ),
+  ],
+);
 
 /// 遊玩紀錄 → [Play]。[charts] 是 [chartKey] → 譜面（目前地區的目錄）。
 ///
 /// 對不到目錄的紀錄還是要顯示：用原始曲名、等級組一個沒有定數的 [Chart]
-/// （id 以 `raw:` 開頭，不會和目錄的撞）。類型或難度認不得的（宴）沒有 [Chart]，
+/// （id 以 `raw:` 開頭，不會和目錄的撞）。歌曲對得到、只是這個譜面不在 [charts]
+/// 裡（例如已經下架）時還是有 `songId`。類型或難度認不得的（宴）沒有 [Chart]，
 /// 但還是一次遊玩，不能丟掉。
 Play playOf(DbPlay p, Map<String, Chart> charts) {
   final known = p.songId == null
@@ -91,6 +127,7 @@ Play playOf(DbPlay p, Map<String, Chart> charts) {
     if (type != null && difficulty != null) {
       chart = Chart(
         id: 'raw:${chartKey(p.rawTitle, p.type, p.difficulty)}',
+        songId: p.songId,
         title: p.rawTitle,
         type: type,
         difficulty: difficulty,

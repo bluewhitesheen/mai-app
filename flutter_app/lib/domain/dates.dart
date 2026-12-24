@@ -22,6 +22,12 @@ String relativeDayLabel(DateTime date, {required DateTime now}) {
   return '$diff 天前';
 }
 
+/// `2026/12/24 16:00`，手機當地的時間。
+String dateTimeLabel(DateTime d) {
+  final t = d.toLocal();
+  return '${t.year}/${t.month}/${t.day} ${hhmm(t)}';
+}
+
 /// `HH:mm`，24 小時制補零（原型的 `hhmm`）。
 String hhmm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
