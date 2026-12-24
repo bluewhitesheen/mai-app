@@ -16,7 +16,7 @@ final netPageDumperProvider = Provider<NetPageDumper>(
   (ref) => HttpNetPageDumper(),
 );
 
-/// 同步頁「存下遊玩紀錄頁」的狀態。
+/// 同步頁「存下單曲頁」的狀態。
 @immutable
 class NetDumpState {
   const NetDumpState({this.index, this.total, this.label, this.result});
@@ -32,7 +32,7 @@ class NetDumpState {
   bool get running => result == null;
 }
 
-/// 某一區的「存下遊玩紀錄頁」：null 是還沒按。這一區換 session 就回到 null，正在抓的
+/// 某一區的「存下單曲頁」：null 是還沒按。這一區換 session 就回到 null，正在抓的
 /// 也停。
 final netDumpProvider =
     NotifierProvider.family<NetDumpNotifier, NetDumpState?, NetRegion>(

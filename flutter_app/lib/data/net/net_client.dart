@@ -123,6 +123,8 @@ String? netCookieHeader(Iterable<NetCookie> cookies) {
 ///   genre 99 是全部類別，diff 是難度（BASIC 0～Re:MASTER 4）。
 /// - 遊玩紀錄明細（T18）：`record/playlogDetail/?idx=<編號>,<unix 秒>`，
 ///   值從清單頁的表單來。
+/// - 單曲頁（T24）：`record/musicDetail/?idx=<base64>`，值從成績清單頁的表單來，
+///   實際長度 172。`+`、`/`、`=` 由 [netPageUrl] 編碼。
 final Map<String, Map<String, RegExp>> netAllowedQueryParams = {
   '/maimai-mobile/record/musicGenre/search/': {
     'genre': _smallNumberPattern,
@@ -130,6 +132,9 @@ final Map<String, Map<String, RegExp>> netAllowedQueryParams = {
   },
   '/maimai-mobile/record/playlogDetail/': {
     'idx': RegExp(r'^[0-9]{1,12}(,[0-9]{1,12}){0,3}$'),
+  },
+  '/maimai-mobile/record/musicDetail/': {
+    'idx': RegExp(r'^[A-Za-z0-9+/_-]{1,510}={0,2}$'),
   },
 };
 

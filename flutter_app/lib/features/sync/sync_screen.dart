@@ -490,7 +490,7 @@ class _PlaysResult extends StatelessWidget {
   }
 }
 
-/// 診斷版才有：「存下遊玩紀錄頁」按鈕、進度和結果。
+/// 診斷版才有：「存下單曲頁」按鈕、進度和結果。
 class _DumpSection extends ConsumerWidget {
   const _DumpSection({required this.region});
 
@@ -520,7 +520,7 @@ class _DumpSection extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.save_alt),
-          label: Text(running ? '存下頁面中…' : '存下遊玩紀錄頁'),
+          label: Text(running ? '存下頁面中…' : '存下單曲頁'),
         ),
         if (running) ...[
           LinearProgressIndicator(

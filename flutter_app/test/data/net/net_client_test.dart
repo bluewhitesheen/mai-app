@@ -71,6 +71,7 @@ void main() {
   group('netPageUrl 的 query 白名單', () {
     const records = '/maimai-mobile/record/musicGenre/search/';
     const playlogDetail = '/maimai-mobile/record/playlogDetail/';
+    const musicDetail = '/maimai-mobile/record/musicDetail/';
 
     test('遊玩紀錄明細頁可以帶 idx（編號,時間）', () {
       final url = netPageUrl(
@@ -93,7 +94,53 @@ void main() {
         'https://maimaidx.jp/maimai-mobile/record/musicGenre/search/'
         '?genre=99&diff=3',
       );
-      expect(netAllowedQueryParams.keys, [records, playlogDetail]);
+      expect(netAllowedQueryParams.keys, [records, playlogDetail, musicDetail]);
+    });
+
+    test('單曲頁可以帶 base64 的 idx，+、/、= 會編碼、解回來是原值', () {
+      final idx = '${'Ab+/' * 42}ab+=';
+      expect(idx, hasLength(172));
+      final url = netPageUrl(NetRegion.intl, musicDetail, query: {'idx': idx});
+      expect(url.query, isNot(contains('+')));
+      expect(url.query, contains('%2B%2F'));
+      expect(url.query, endsWith('%3D'));
+      expect(url.queryParameters, {'idx': idx});
+      for (final ok in ['a_b-c', 'a' * 510, '${'a' * 510}==']) {
+        expect(
+          netPageUrl(
+            NetRegion.jp,
+            musicDetail,
+            query: {'idx': ok},
+          ).queryParameters,
+          {'idx': ok},
+        );
+      }
+    });
+
+    test('單曲頁的 idx 格式不對：拒絕，錯誤訊息不含原值', () {
+      for (final bad in [
+        '',
+        'SECRET IDX',
+        'SECRET&x=1',
+        'SECRET%2B',
+        'SECRET=x',
+        'SECRET===',
+        'SECRET\n',
+        '../SECRET',
+        'SECRET${'a' * 510}',
+      ]) {
+        expect(
+          () => netPageUrl(NetRegion.jp, musicDetail, query: {'idx': bad}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '$e',
+              'toString',
+              isNot(contains('SECRET')),
+            ),
+          ),
+          reason: bad,
+        );
+      }
     });
 
     test('沒帶 query 時跟原本一樣', () {
@@ -107,7 +154,7 @@ void main() {
       for (final (path, query) in [
         ('/maimai-mobile/home/', {'diff': '3'}),
         ('/maimai-mobile/record/musicGenre/', {'diff': '3'}),
-        ('/maimai-mobile/record/musicDetail/', {'idx': '1'}),
+        (musicDetail, {'diff': '3'}),
         (records, {'idx': '123'}),
         (records, {'genre': '99', 'diff': '3', 'x': '1'}),
         (records, {'diff': ''}),

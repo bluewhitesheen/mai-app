@@ -993,7 +993,7 @@ void main() {
       _login(tester);
       _login(tester, _jpSession);
       await tester.pump();
-      final button = find.widgetWithText(FilledButton, '存下遊玩紀錄頁');
+      final button = find.widgetWithText(FilledButton, '存下單曲頁');
       await tester.tap(button);
       await show(tester, NetRegion.intl);
       expect(find.text('正在存下日版的頁面，完成後才能同步國際版。'), findsOneWidget);
@@ -1010,8 +1010,8 @@ void main() {
     });
   });
 
-  group('存下遊玩紀錄頁（診斷版）', () {
-    final button = find.widgetWithText(FilledButton, '存下遊玩紀錄頁');
+  group('存下單曲頁（診斷版）', () {
+    final button = find.widgetWithText(FilledButton, '存下單曲頁');
 
     bool enabled(WidgetTester tester, String label) =>
         tester
@@ -1072,17 +1072,17 @@ void main() {
       expect(c.read(netRecordsProvider(NetRegion.intl)), isNull);
       expect(dumper.calls, hasLength(1));
 
-      dumper.onPageStart!(1, 6, '明細頁 1');
+      dumper.onPageStart!(2, 9, '單曲頁 1');
       await tester.pump();
-      expect(find.text('第 2／6 頁（明細頁 1），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 3／9 頁（單曲頁 1），每頁間隔 2 秒'), findsOneWidget);
 
       dumper.completer.complete(
         NetDumpResult(savedFiles: netDumpFileNames(NetRegion.intl)),
       );
       await tester.pump();
-      expect(find.text('已存下 6 頁，全部完成。'), findsOneWidget);
+      expect(find.text('已存下 9 頁，全部完成。'), findsOneWidget);
       expect(find.byKey(const Key('sync-dump-progress')), findsNothing);
-      expect(enabled(tester, '存下遊玩紀錄頁'), isTrue);
+      expect(enabled(tester, '存下單曲頁'), isTrue);
       expect(enabled(tester, '同步'), isTrue);
       expect(tester.takeException(), isNull);
     });
