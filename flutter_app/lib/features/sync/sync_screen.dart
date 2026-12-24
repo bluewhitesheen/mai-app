@@ -21,6 +21,7 @@ import '../../providers/net_player_provider.dart';
 import '../../providers/net_records_provider.dart';
 import '../../providers/net_region_provider.dart';
 import '../../providers/net_session_provider.dart';
+import '../../providers/net_sync_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 
@@ -31,8 +32,8 @@ import '../../widgets/widgets.dart';
 /// 「已登入」、session 的區域和讀到的 cookie 名稱（不顯示值）。已登入時不能切換
 /// 區域，要換先「清除」；不做同時登入兩區。
 ///
-/// 已登入時可以「抓取玩家資料」（[netPlayerProvider]）和「抓取成績」
-/// （[netRecordsProvider]，成績存好後接著抓最近遊玩紀錄），抓完存進資料庫。兩個按鈕不會同時送請求。
+/// 已登入時按「同步」（[netSyncProvider]）依序抓玩家資料、五個難度的成績和最近
+/// 遊玩紀錄，抓完存進資料庫。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
 /// 診斷版（[netDumpEnabledProvider]）多一個 [_DumpSection]。
 ///
@@ -206,13 +207,11 @@ class _LoggedInCard extends ConsumerWidget {
           runSpacing: AppSpacing.sm,
           children: [for (final name in names) Pill(label: name)],
         ),
-        const _PlayerSection(),
-        const _RecordsSection(),
+        const _SyncSection(),
         if (ref.watch(netDumpEnabledProvider)) const _DumpSection(),
         Text(
-          '先抓玩家資料再抓成績，官方 Rating 才會一起記進走勢。'
-          '抓成績時會一起抓最近遊玩紀錄，官方只提供最近 $netPlaylogLimit 筆，'
-          '要定期同步才會完整。'
+          '會依序抓玩家資料、成績和最近遊玩紀錄，抓完前不要關掉 app。'
+          '遊玩紀錄官方只提供最近 $netPlaylogLimit 筆，要定期同步才會完整。'
           '登入資訊只放在記憶體，關掉 app 就會清掉；抓到的資料會留著。',
           style: AppText.small.copyWith(color: colors.textMuted),
         ),
@@ -238,33 +237,37 @@ class _LoggedInCard extends ConsumerWidget {
   }
 }
 
-/// 「抓取玩家資料」按鈕和結果（loading／錯誤／玩家名稱與 Rating）。
-class _PlayerSection extends ConsumerWidget {
-  const _PlayerSection();
+/// 「同步」按鈕、進度（第幾頁／共幾頁）和各段的結果：玩家資料、每個難度的成績、
+/// 最近遊玩紀錄。流程在 [netSyncProvider]。
+class _SyncSection extends ConsumerWidget {
+  const _SyncSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final result = ref.watch(netPlayerProvider);
-    final loading = result?.isLoading ?? false;
-    final recordsRunning = ref.watch(netRecordsProvider)?.running ?? false;
+    final colors = MaiColors.of(context);
+    final running = ref.watch(netSyncProvider);
+    final player = ref.watch(netPlayerProvider);
+    final records = ref.watch(netRecordsProvider);
     final dumping = ref.watch(netDumpProvider)?.running ?? false;
+    final detail = AppText.small.copyWith(color: colors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          onPressed: loading || recordsRunning || dumping
+          onPressed: running || dumping
               ? null
-              : () => ref.read(netPlayerProvider.notifier).fetch(),
-          icon: loading
+              : () => ref.read(netSyncProvider.notifier).sync(),
+          icon: running
               ? const SizedBox.square(
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.download),
-          label: Text(loading ? '抓取中…' : '抓取玩家資料'),
+              : const Icon(Icons.sync),
+          label: Text(running ? '同步中…' : '同步'),
         ),
-        switch (result) {
+        if (running) _SyncProgress(player: player, records: records),
+        switch (player) {
           null || AsyncLoading() => const SizedBox.shrink(),
           AsyncData(:final value) => _PlayerResult(player: value),
           AsyncError(:final error) => StatusLine.error(
@@ -278,6 +281,71 @@ class _PlayerSection extends ConsumerWidget {
             },
           ),
         },
+        if (!running && player is AsyncError && records == null)
+          Text('成績還沒抓，app 裡原本的成績沒有變。', style: detail),
+        if (records != null) ..._recordsResults(records, detail),
+      ],
+    );
+  }
+
+  List<Widget> _recordsResults(NetRecordsState state, TextStyle detail) => [
+    if (state.error case final error?)
+      StatusLine.error(
+        key: const Key('sync-records-error'),
+        message:
+            '${error.message}'
+            '${state.pages.isEmpty ? '' : '（成績抓到 ${state.pages.length}／${state.total} 頁）'}',
+      ),
+    if (state.saveError case final error?)
+      StatusLine.error(
+        key: const Key('sync-records-save-error'),
+        message: error.message,
+      ),
+    if (state.error != null || state.saveError != null)
+      Text('這次的成績沒有存進 app，原本的資料沒有變。', style: detail),
+    if (state.pages.isNotEmpty) _RecordsResult(state: state),
+    if (state.plays case final plays? when !plays.running)
+      _PlaysResult(state: plays),
+  ];
+}
+
+/// 同步的進度條和「第幾頁／共 [netSyncPageCount] 頁」。
+class _SyncProgress extends StatelessWidget {
+  const _SyncProgress({required this.player, required this.records});
+
+  final AsyncValue<NetPlayer>? player;
+  final NetRecordsState? records;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    final records = this.records;
+    // done：已經抓完幾頁；label：正在抓（或等著要抓）的頁面，null 是正在存。
+    final (int done, String? label) = switch (records) {
+      null when player?.isLoading ?? true => (0, '玩家資料'),
+      null => (1, netRecordPages.first.label),
+      NetRecordsState(plays: _?) => (netSyncPageCount - 1, '最近遊玩紀錄'),
+      NetRecordsState(saving: true) => (netSyncPageCount - 1, null),
+      NetRecordsState(:final currentIndex, :final currentLabel) => (
+        (currentIndex ?? 0) + 1,
+        currentLabel ?? netRecordPages.first.label,
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        LinearProgressIndicator(value: done / netSyncPageCount),
+        Text(
+          key: const Key('sync-progress'),
+          label == null
+              ? '成績抓完了，正在存進 app…'
+              : '第 ${done + 1}／$netSyncPageCount 頁（$label），每頁間隔 '
+                    '${netRecordPageInterval.inSeconds} 秒',
+          style: AppText.small
+              .merge(AppText.number)
+              .copyWith(color: colors.textSecondary),
+        ),
       ],
     );
   }
@@ -329,76 +397,6 @@ class _PlayerResult extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 「抓取成績」按鈕、進度（第幾頁／共幾頁）、錯誤和每個難度抓到幾筆；
-/// 接著抓的最近遊玩紀錄另外顯示（[_PlaysResult]）。
-class _RecordsSection extends ConsumerWidget {
-  const _RecordsSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = MaiColors.of(context);
-    final state = ref.watch(netRecordsProvider);
-    final running = state?.running ?? false;
-    final playerLoading = ref.watch(netPlayerProvider)?.isLoading ?? false;
-    final dumping = ref.watch(netDumpProvider)?.running ?? false;
-    final detail = AppText.small.copyWith(color: colors.textSecondary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.sm,
-      children: [
-        FilledButton.icon(
-          onPressed: running || playerLoading || dumping
-              ? null
-              : () => ref.read(netRecordsProvider.notifier).fetch(),
-          icon: running
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.library_music),
-          label: Text(running ? '抓取成績中…' : '抓取成績'),
-        ),
-        if (state != null && running) ...[
-          LinearProgressIndicator(
-            value: state.total == 0 ? null : state.pages.length / state.total,
-          ),
-          Text(
-            key: const Key('sync-records-progress'),
-            state.saving
-                ? '抓完了，正在存進 app…'
-                : state.plays != null
-                ? '成績存好了，正在抓最近遊玩紀錄…'
-                : state.currentIndex == null
-                ? '準備中…'
-                : '第 ${state.currentIndex! + 1}／${state.total} 頁'
-                      '（${state.currentLabel}），每頁間隔 '
-                      '${netRecordPageInterval.inSeconds} 秒',
-            style: detail.merge(AppText.number),
-          ),
-        ],
-        if (state?.error case final error?)
-          StatusLine.error(
-            key: const Key('sync-records-error'),
-            message:
-                '${error.message}'
-                '${state!.pages.isEmpty ? '' : '（已抓到 ${state.pages.length}／${state.total} 頁）'}',
-          ),
-        if (state?.saveError case final error?)
-          StatusLine.error(
-            key: const Key('sync-records-save-error'),
-            message: error.message,
-          ),
-        if (state?.error != null || state?.saveError != null)
-          Text('這次的成績沒有存進 app，原本的資料沒有變。', style: detail),
-        if (state != null && state.pages.isNotEmpty)
-          _RecordsResult(state: state),
-        if (state?.plays case final plays? when !plays.running)
-          _PlaysResult(state: plays),
-      ],
     );
   }
 }
@@ -472,9 +470,7 @@ class _DumpSection extends ConsumerWidget {
     final colors = MaiColors.of(context);
     final state = ref.watch(netDumpProvider);
     final running = state?.running ?? false;
-    final otherRunning =
-        (ref.watch(netPlayerProvider)?.isLoading ?? false) ||
-        (ref.watch(netRecordsProvider)?.running ?? false);
+    final syncing = ref.watch(netSyncProvider);
     final detail = AppText.small.copyWith(color: colors.textSecondary);
     final index = state?.index;
     final total = state?.total;
@@ -484,7 +480,7 @@ class _DumpSection extends ConsumerWidget {
       spacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          onPressed: running || otherRunning
+          onPressed: running || syncing
               ? null
               : () => ref.read(netDumpProvider.notifier).dump(),
           icon: running
@@ -678,7 +674,7 @@ class _RatingCompareCard extends ConsumerWidget {
             style: note.merge(AppText.number),
           ),
           Text(
-            player == null ? '抓取玩家資料後就能比對。' : '兩次抓取之間有遊玩的話，數字會對不上，請兩個都重抓。',
+            player == null ? '同步後就能比對。' : '兩次抓取之間有遊玩的話，數字會對不上，請再同步一次。',
             style: note,
           ),
         ],

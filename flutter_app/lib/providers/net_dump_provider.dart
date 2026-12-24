@@ -6,6 +6,7 @@ import '../data/net/net_page_dump.dart';
 import 'net_player_provider.dart';
 import 'net_records_provider.dart';
 import 'net_session_provider.dart';
+import 'net_sync_provider.dart';
 
 /// 診斷版才是 true（`--dart-define=MAI_DUMP=true`）；測試可以換。
 final netDumpEnabledProvider = Provider<bool>((ref) => netDumpBuildFlag);
@@ -48,6 +49,7 @@ class NetDumpNotifier extends Notifier<NetDumpState?> {
     if (!ref.read(netDumpEnabledProvider)) return;
     final session = ref.read(netSessionProvider);
     if (session == null || (state?.running ?? false)) return;
+    if (ref.read(netSyncProvider)) return;
     if (ref.read(netPlayerProvider)?.isLoading ?? false) return;
     if (ref.read(netRecordsProvider)?.running ?? false) return;
 

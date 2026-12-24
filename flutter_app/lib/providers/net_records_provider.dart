@@ -42,7 +42,7 @@ class NetPlaysState {
   bool get running => saved == null && error == null && saveError == null;
 }
 
-/// 同步頁「抓取成績」的狀態。
+/// 同步第二段（成績）的狀態。
 @immutable
 class NetRecordsState {
   const NetRecordsState({
@@ -103,7 +103,7 @@ class NetRecordsState {
   );
 }
 
-/// 同步頁「抓取成績」：null 是還沒抓。五個難度都抓完才寫進資料庫
+/// 同步第二段（成績），由 `netSyncProvider` 觸發：null 是還沒抓。五個難度都抓完才寫進資料庫
 /// （[writeSyncedRecords]），中途出錯或取消就不寫。成績存好之後接著抓最近遊玩紀錄
 /// （[NetRecordsState.plays]），分開寫、分開回報。換 session（清除、重新登入）就回到
 /// null，正在抓的也不再送下一個請求。

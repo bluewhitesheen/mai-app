@@ -17,6 +17,7 @@ import 'net_player_provider.dart';
 import 'net_records_provider.dart';
 import 'net_region_provider.dart';
 import 'net_session_provider.dart';
+import 'net_sync_provider.dart';
 import 'user_data_provider.dart';
 
 /// 收別的 app 分享進來的檔案、打開官網（widget 測試換成假的）。
@@ -42,9 +43,10 @@ final bookmarkletProvider = FutureProvider<String>(
   retry: (_, _) => null,
 );
 
-/// app 內的同步正在跑（抓玩家資料、抓成績、診斷版存頁面）。這時候不能匯入。
+/// app 內的同步正在跑（整個同步流程、其中一段、診斷版存頁面）。這時候不能匯入。
 final syncBusyProvider = Provider<bool>(
   (ref) =>
+      ref.watch(netSyncProvider) ||
       ref.watch(netPlayerProvider.select((s) => s?.isLoading ?? false)) ||
       ref.watch(netRecordsProvider.select((s) => s?.running ?? false)) ||
       ref.watch(netDumpProvider.select((s) => s?.running ?? false)),

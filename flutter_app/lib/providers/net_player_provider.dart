@@ -17,7 +17,7 @@ final netPlayerFetcherProvider = Provider<NetPlayerFetcher>(
   (ref) => HttpNetPlayerFetcher(),
 );
 
-/// 同步頁「抓取玩家資料」的結果：null 是還沒抓；loading／error／data。
+/// 同步第一段（玩家資料）的結果，由 `netSyncProvider` 觸發：null 是還沒抓；loading／error／data。
 /// 錯誤是 [NetFetchException]（沒抓到）或 [SyncWriteException]（抓到但沒存進去）。
 /// 換 session（清除、重新登入）就回到 null。抓到就存進資料庫，玩家卡從
 /// [userDataProvider] 讀。

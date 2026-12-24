@@ -11,7 +11,7 @@ import 'session_card.dart';
 
 /// 紀錄分頁（原型 `app/src/app/(tabs)/history.tsx`）：近 7 天統計卡，
 /// 下面是場次清單（新的在前）。資料從 [userDataProvider] 讀。
-/// 遊玩紀錄跟著「抓取成績」一起同步；官方只留最近 50 筆，要定期同步才會完整。
+/// 遊玩紀錄跟著「同步」一起抓；官方只留最近 50 筆，要定期同步才會完整。
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key, this.now, this.data});
 
@@ -127,7 +127,7 @@ class _EmptyHint extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
       child: Text(
-        '還沒有遊玩紀錄。到同步頁按「抓取成績」，會一起抓最近的遊玩紀錄。',
+        '還沒有遊玩紀錄。到同步頁按「同步」，會一起抓最近的遊玩紀錄。',
         textAlign: TextAlign.center,
         style: AppText.small.copyWith(color: colors.textMuted),
       ),

@@ -67,7 +67,7 @@ class HeatmapCard extends StatelessWidget {
         ),
         if (totalCount == 0)
           Text(
-            '還沒有遊玩紀錄。抓取成績時會一起抓，官方只提供最近 $netPlaylogLimit 筆，'
+            '還沒有遊玩紀錄。同步時會一起抓，官方只提供最近 $netPlaylogLimit 筆，'
             '要定期同步才會完整。',
             style: AppText.small.copyWith(color: colors.textMuted),
           ),
