@@ -38,6 +38,7 @@ class NetChartPlayStats {
     required this.lastPlayedAt,
   });
 
+  /// 有成績也可能是 0（官方沒計到），照官方的。
   final int playCount;
 
   /// 最後遊玩時間（UTC），只到分。
@@ -146,7 +147,7 @@ NetChartPlayStats _chartStats(Element section) {
   if (dates.length != 1) throw const FormatException('讀不懂最後遊玩時間');
   if (counts.length != 1) throw const FormatException('讀不懂遊玩次數');
   final count = int.tryParse(counts.single.group(1)!.replaceAll(',', ''));
-  if (count == null || count < 1) throw const FormatException('讀不懂遊玩次數');
+  if (count == null) throw const FormatException('讀不懂遊玩次數');
   return NetChartPlayStats(
     playCount: count,
     lastPlayedAt: _fromJapanTime(dates.single),

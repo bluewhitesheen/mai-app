@@ -69,6 +69,14 @@ void main() {
     expect(parseNetMusicDetail(none).charts, isEmpty);
   });
 
+  test('有成績但官方的次數是 0：照官方的，不是錯誤', () {
+    final d = parseNetMusicDetail(
+      html.replaceFirst('<td>3</td>', '<td>0</td>'),
+    );
+    expect(d.charts['expert']!.playCount, 0);
+    expect(d.charts, hasLength(2));
+  });
+
   test('讀不懂就丟 FormatException', () {
     for (final (from, to, message) in [
       ('music_detail_table', 'x', '找不到歌曲資料的區塊'),
@@ -78,7 +86,6 @@ void main() {
       ('2001/09/10 00:46', '2001/13/10 00:46', '讀不懂最後遊玩時間'),
       ('2001/09/10 00:46', '2001/02/30 00:46', '讀不懂最後遊玩時間'),
       ('<td>3</td>', '<td>many</td>', '讀不懂遊玩次數'),
-      ('<td>3</td>', '<td>0</td>', '讀不懂遊玩次數'),
       ('<td>3</td>', '<td>3</td><td>4</td>', '讀不懂遊玩次數'),
       ('music_expert_score_back', 'music_utage_score_back', '認不得的難度'),
       ('music_expert_score_back', 'music_master_score_back', '同一個難度出現兩次'),

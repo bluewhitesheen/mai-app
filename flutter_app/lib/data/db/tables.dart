@@ -284,7 +284,7 @@ class ChartPlayStats extends Table {
   TextColumn get type => text()();
   TextColumn get difficulty => text()();
 
-  /// 官方的 PLAY COUNT，至少是 1
+  /// 官方的 PLAY COUNT。有成績也可能是 0（官方沒計到），實機看過
   IntColumn get playCount => integer()();
 
   /// 官方的最後遊玩時間，只到分；是整道結束的時間，比 [Plays.playedAt] 晚幾分鐘
