@@ -13,6 +13,7 @@ import '../data/net/net_regions.dart';
 import '../domain/rating.dart';
 import '../features/b50_image/b50_image_screen.dart';
 import '../features/history/history_screen.dart';
+import '../features/history/most_played_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/import/chrome_guide_screen.dart';
 import '../features/import/import_screen.dart';
@@ -31,6 +32,7 @@ abstract final class AppRoutes {
   static const songs = '/songs';
   static const rating = '/rating';
   static const history = '/history';
+  static const mostPlayed = '/most-played';
   static const settings = '/settings';
 
   /// 同步頁，在分頁 shell 外面，用 `context.push(AppRoutes.sync)` 開。
@@ -47,7 +49,7 @@ abstract final class AppRoutes {
   /// 的那一區的成績。
   static const b50Image = '/b50-image';
 
-  /// 一次補抓遊玩次數（[PlayStatsScreen]），從設定頁開。
+  /// 一次補抓遊玩次數（[PlayStatsScreen]），從設定頁或最常玩開。
   static const playStats = '/play-stats';
 
   /// 確認並匯入分享進來的成績檔（[ImportScreen]），在分頁 shell 外面。收到檔案時由
@@ -160,6 +162,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         path: AppRoutes.b50Image,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const B50ImageScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mostPlayed,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const MostPlayedScreen(),
       ),
       GoRoute(
         path: AppRoutes.playStats,

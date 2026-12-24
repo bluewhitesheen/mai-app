@@ -59,12 +59,15 @@ class ChartRow extends StatelessWidget {
           children: [
             if (index != null)
               SizedBox(
-                width: 22,
-                child: Text(
-                  '$index',
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  style: numberSmall.copyWith(color: colors.textMuted),
+                width: index! >= 100 ? 40 : 22,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$index',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: numberSmall.copyWith(color: colors.textMuted),
+                  ),
                 ),
               ),
             Jacket(title: chart.title, imageName: chart.imageName),
