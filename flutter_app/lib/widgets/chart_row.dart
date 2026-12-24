@@ -62,7 +62,7 @@ class ChartRow extends StatelessWidget {
                   style: numberSmall.copyWith(color: colors.textMuted),
                 ),
               ),
-            Jacket(title: chart.title),
+            Jacket(title: chart.title, imageName: chart.imageName),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

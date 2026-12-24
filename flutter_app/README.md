@@ -94,6 +94,23 @@ dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
 - 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/songs_sample.json --out test/fixtures/catalog_sample.json`。
 - 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 songs.json 獨立數出來，不要抄測試的實際輸出。
 
+### 線上更新（OTA）
+
+版本檔網址在建置時設定，沒設定就完全不連線：
+
+```bash
+flutter build apk --dart-define=MAI_CATALOG_MANIFEST_URL=https://<專案ID>.web.app/v1/manifest.json
+```
+
+啟動時匯入內建資料後在背景檢查，24 小時最多一次，失敗也算（`lib/data/ota/ota_updater.dart`）。
+
+封面用到才下載，之後一直留著（`lib/data/ota/cover_store.dart`）。存在 `getApplicationSupportDirectory()/covers/`，兩份 Android 備份規則都排除；版本檔的 `covers` 變成 `null` 時整個刪掉。
+
+- 成績和歌曲資料都不用等線上更新：連不上、檔案有問題就沿用手機裡的，隔天再試。
+- 封面由 `Jacket`（`lib/widgets/jacket.dart`）顯示。還沒下載到、沒有圖、圖壞掉或封面停用時，是同樣大小的色塊加曲名首字。
+- 同時最多下載 4 張，畫面上最新要的先抓；輪到時已經捲過去或換分頁的不抓。
+- 沒有圖（404）7 天後再問；其他失敗同一張停 10 分鐘，連不上時全部先停 1 分鐘。時間到之後，等那一列重新出現在畫面上才會再試。
+
 ### 檔案格式
 
 UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一行，方便看 git diff。
@@ -117,7 +134,7 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | `bpm` | 整數，可能是 null |
 | `version` | 歌曲的版本索引 |
 | `releaseDate` | `YYYY-MM-DD` |
-| `imageName` | 封面檔名（sha256 + `.png`），給之後的封面與官方封面對應 |
+| `imageName` | 封面檔名（sha256 + `.png`，內容可能是 WebP），下載封面、對應官方封面用 |
 | `locked` | 未解禁，只在 true 時出現 |
 | `comment` | 備註，非空才出現 |
 | `charts` | `[{"type", "difficulty", "jp", "intl"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |

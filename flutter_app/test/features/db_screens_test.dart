@@ -246,6 +246,15 @@ void main() {
       expect(rows.last.value, '${chartRating(12.7, 100.0)}');
       expect(find.text('MAS 13'), findsOneWidget);
       expect(find.text('暫定'), findsOneWidget);
+      // 封面檔名從資料庫帶到每個 Jacket（清單和推薦提升）
+      final imageNames = {
+        for (final s in loadCatalogSample().songs) s.title: s.imageName,
+      };
+      final jackets = tester.widgetList<Jacket>(find.byType(Jacket));
+      expect(jackets.length, greaterThan(rows.length));
+      for (final j in jackets) {
+        expect(j.imageName, imageNames[j.title]!, reason: j.title);
+      }
       // 沒有 snapshot：走勢不畫（少於 2 筆）
       expect(tester.takeException(), isNull);
     });

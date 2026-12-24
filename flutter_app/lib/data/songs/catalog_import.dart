@@ -1,12 +1,14 @@
-/// 啟動時把內建歌曲資料（`assets/catalog.json`）匯入資料庫。
+/// 把歌曲資料匯入資料庫：啟動時的內建資料（`assets/catalog.json`），以及 OTA
+/// 下載的資料（T17a）。
 ///
 /// 流程（[importCatalogIfChanged]）：
 /// 1. 讀資料庫的 `catalog_meta`（目前裝的是哪一版）。
-/// 2. 讀 asset 的 bytes（主 isolate，只是複製檔案內容）。
+/// 2. 讀資料的 bytes（內建的是 asset；主 isolate，只是複製檔案內容）。
 /// 3. 在**另一個 isolate**（[decodeCatalogInBackground]，`Isolate.run`）解 UTF-8、
-///    解 JSON，先比對 `dataVersion`（[shouldImportCatalog]），要匯入才完整解析。
-///    一樣的話什麼都不回傳，主 isolate 不用接 7000 多個譜面。
-/// 4. 要匯入就用 [CatalogDao.replaceCatalog]（一個交易；正式 app 的資料庫本身
+///    解 JSON，先決定要不要換（[shouldImportCatalog]），要匯入才完整解析。
+///    不用換的話什麼都不回傳，主 isolate 不用接 7000 多個譜面。
+/// 4. 檢查內容合不合理（[checkCatalogContent]：空目錄、OTA 數量大減）。
+/// 5. 通過才用 [CatalogDao.replaceCatalog]（一個交易；正式 app 的資料庫本身
 ///    就在 drift_flutter 的背景 isolate）。
 ///
 /// 任何一步失敗都**不丟例外**：記 log、回傳 [CatalogImportStatus.failed]，
@@ -29,6 +31,9 @@ typedef InstalledCatalog = ({
   String dataVersion,
   String source,
   String? sourceDate,
+  int formatVersion,
+  int songCount,
+  int chartCount,
 });
 
 InstalledCatalog? installedCatalogOf(DbCatalogMeta? meta) => meta == null
@@ -37,40 +42,95 @@ InstalledCatalog? installedCatalogOf(DbCatalogMeta? meta) => meta == null
         dataVersion: meta.dataVersion,
         source: meta.source,
         sourceDate: meta.sourceDate,
+        formatVersion: meta.formatVersion,
+        songCount: meta.songCount,
+        chartCount: meta.chartCount,
       );
 
-/// 要不要用這份資料（[dataVersion]、[sourceDate]）換掉資料庫裡的 [installed]。
+/// 要不要用新來的資料（[source]、[dataVersion]、[sourceDate]）換掉資料庫裡的
+/// [installed]。
 ///
-/// - 資料庫還沒有歌曲資料：要。
-/// - `dataVersion` 一樣：不要（只比一不一樣，不比大小）。
-/// - 資料庫裡的是 OTA 下載的（T17a）：只有這份的 `sourceDate` 比較新才要，
-///   避免 app 每次啟動都用內建的舊資料蓋掉 OTA 的新資料。日期缺一個就不要。
-/// - 其他（資料庫裡是舊的內建資料，通常是 app 更新了）：要。
+/// | 已安裝 | 新來的 | 規則 |
+/// |---|---|---|
+/// | 沒有 | 任何 | 換 |
+/// | 格式版本和 [catalogFormatVersion] 不同 | 內建 | 直接換 |
+/// | OTA | OTA | `dataVersion` 不同就換，不看日期（同日修正版、Roll back） |
+/// | 內建 | OTA | `dataVersion` 不同，且 `sourceDate` 不早於內建才換 |
+/// | OTA | 內建 | `dataVersion` 不同，且內建的 `sourceDate` 嚴格較新才換 |
+/// | 內建 | 內建 | `dataVersion` 不同就換（通常是 app 更新了） |
+///
+/// `dataVersion` 只比一不一樣，不比大小。要比日期的兩列，任一邊沒有日期就無法
+/// 確認新舊，一律**不換**，保留現有資料；不看日期的列不受影響。
 bool shouldImportCatalog({
+  required String source,
   required String dataVersion,
   required String? sourceDate,
   required InstalledCatalog? installed,
 }) {
   if (installed == null) return true;
+  final fromOta = source == CatalogSource.ota;
+  if (!fromOta && installed.formatVersion != catalogFormatVersion) return true;
   if (installed.dataVersion == dataVersion) return false;
-  if (installed.source == CatalogSource.ota) {
-    final mine = sourceDate, theirs = installed.sourceDate;
-    if (mine == null || theirs == null) return false;
-    return mine.compareTo(theirs) > 0;
-  }
-  return true;
+  final installedOta = installed.source == CatalogSource.ota;
+  if (fromOta == installedOta) return true;
+
+  final mine = sourceDate, theirs = installed.sourceDate;
+  if (mine == null || theirs == null) return false;
+  final order = mine.compareTo(theirs);
+  return fromOta ? order >= 0 : order > 0;
 }
 
-/// 解 [bytes]（UTF-8 的精簡格式 JSON）。不用換掉 [installed] 時回傳 null，
-/// 要換才完整解析。格式錯誤丟 [FormatException]
+/// 資料格式沒錯，但內容不合理，不匯入（[checkCatalogContent]）。
+class CatalogRejectedException implements Exception {
+  const CatalogRejectedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'CatalogRejectedException: $message';
+}
+
+/// 匯入前的檢查，不通過丟 [CatalogRejectedException]：
+///
+/// - 沒有歌曲或沒有譜面：不管來源都拒絕。
+/// - OTA 的歌曲數或譜面數比 [installed] 少 10% 以上（剛好 10% 也算）：拒絕。
+///   資料庫是空的時不比；內建資料跟著 app 發佈，也不比。
+void checkCatalogContent(
+  Catalog catalog, {
+  required String source,
+  required InstalledCatalog? installed,
+}) {
+  final songs = catalog.songs.length, charts = catalog.charts.length;
+  if (songs == 0 || charts == 0) {
+    throw CatalogRejectedException('歌曲資料是空的（$songs 首、$charts 個譜面）');
+  }
+  if (source != CatalogSource.ota || installed == null) return;
+  void check(String what, int count, int before) {
+    // 用整數比，剛好 10% 時不受浮點誤差影響
+    if (count * 10 <= before * 9) {
+      throw CatalogRejectedException('$what比現有的少 10% 以上（$before → $count）');
+    }
+  }
+
+  check('歌曲數', songs, installed.songCount);
+  check('譜面數', charts, installed.chartCount);
+}
+
+/// 解 [bytes]（UTF-8 的精簡格式 JSON，來源是 [source]）。不用換掉 [installed] 時
+/// 回傳 null，要換才完整解析。格式錯誤丟 [FormatException]
 /// （含 [UnsupportedCatalogFormatException]）。在呼叫端的 isolate 跑。
-Catalog? decodeCatalogIfChanged(Uint8List bytes, InstalledCatalog? installed) {
+Catalog? decodeCatalogIfChanged(
+  Uint8List bytes,
+  InstalledCatalog? installed,
+  String source,
+) {
   final json = jsonDecode(utf8.decode(bytes));
   if (json is Map &&
       json['formatVersion'] == catalogFormatVersion &&
       json['dataVersion'] is String &&
       (json['sourceDate'] == null || json['sourceDate'] is String) &&
       !shouldImportCatalog(
+        source: source,
         dataVersion: json['dataVersion'] as String,
         sourceDate: json['sourceDate'] as String?,
         installed: installed,
@@ -84,14 +144,16 @@ Catalog? decodeCatalogIfChanged(Uint8List bytes, InstalledCatalog? installed) {
 typedef CatalogDecoder = Future<Catalog?> Function(
   Uint8List bytes,
   InstalledCatalog? installed,
+  String source,
 );
 
 /// [decodeCatalogIfChanged] 放在新的 isolate 跑（正式 app 用這個）。
 Future<Catalog?> decodeCatalogInBackground(
   Uint8List bytes,
   InstalledCatalog? installed,
+  String source,
 ) => Isolate.run(
-  () => decodeCatalogIfChanged(bytes, installed),
+  () => decodeCatalogIfChanged(bytes, installed, source),
   debugName: 'catalog decode',
 );
 
@@ -100,13 +162,14 @@ Future<Catalog?> decodeCatalogInBackground(
 Future<Catalog?> decodeCatalogInline(
   Uint8List bytes,
   InstalledCatalog? installed,
-) async => decodeCatalogIfChanged(bytes, installed);
+  String source,
+) async => decodeCatalogIfChanged(bytes, installed, source);
 
 enum CatalogImportStatus {
   /// 匯入了新的資料
   imported,
 
-  /// 資料庫裡已經是這份（或更新的 OTA 資料），沒動
+  /// 資料庫裡已經是這份，或依 [shouldImportCatalog] 不該換，沒動
   upToDate,
 
   /// 失敗；資料庫沒動
@@ -146,15 +209,19 @@ Future<CatalogImportResult> importCatalogIfChanged(
   DateTime? now,
 }) async {
   DbCatalogMeta? meta;
+  var writing = false;
   try {
     meta = await db.catalogDao.currentMeta();
-    final catalog = await decode(await loadBytes(), installedCatalogOf(meta));
+    final installed = installedCatalogOf(meta);
+    final catalog = await decode(await loadBytes(), installed, source);
     if (catalog == null) {
       return CatalogImportResult(
         status: CatalogImportStatus.upToDate,
         dataVersion: meta?.dataVersion,
       );
     }
+    checkCatalogContent(catalog, source: source, installed: installed);
+    writing = true;
     final replaced = await db.catalogDao.replaceCatalog(
       catalog,
       source: source,
@@ -171,9 +238,14 @@ Future<CatalogImportResult> importCatalogIfChanged(
       replaced: replaced,
     );
   } catch (e) {
-    // 錯誤訊息只跟歌曲資料檔有關，沒有個資。FormatException 的 toString 會附上
-    // 一大段原始內容，只印 message。
-    final detail = e is FormatException ? e.message : '$e';
+    // 寫入時會重新對應成績，資料庫例外可能帶著使用者的曲名，不印內容。寫入前的
+    // 錯誤只跟歌曲資料檔有關；FormatException 的 toString 會附上一大段原始內容，
+    // 只印 message。
+    final detail = writing
+        ? 'database write'
+        : e is FormatException
+        ? e.message
+        : '$e';
     debugPrint(
       '[catalog] import $source failed (${e.runtimeType}): $detail; '
       'keeping ${meta?.dataVersion ?? 'no catalog'}',

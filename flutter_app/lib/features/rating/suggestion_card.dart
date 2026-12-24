@@ -70,7 +70,7 @@ class _SuggestionRow extends StatelessWidget {
       child: Row(
         spacing: AppSpacing.md,
         children: [
-          Jacket(title: chart.title, size: 40),
+          Jacket(title: chart.title, imageName: chart.imageName, size: 40),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

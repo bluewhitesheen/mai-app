@@ -1,5 +1,5 @@
 // 啟動時匯入歌曲資料：第一次匯入、版本相同不重匯、版本不同重匯、壞檔不當掉、
-// OTA 資料不被內建的舊資料蓋掉、真的在別的 isolate 解析。
+// OTA 和內建資料互換的規則、空目錄與數量大減拒絕、真的在別的 isolate 解析。
 import 'dart:convert';
 import 'dart:io';
 
@@ -43,109 +43,187 @@ void main() {
   Future<CatalogImportResult> run(
     Uint8List bytes, {
     CatalogDecoder decode = decodeCatalogInline,
+    String source = CatalogSource.bundled,
     DateTime? now,
   }) => importCatalogIfChanged(
     db,
     loadBytes: () async => bytes,
     decode: decode,
+    source: source,
     now: now,
   );
 
   group('shouldImportCatalog', () {
-    InstalledCatalog installed(
-      String dataVersion, {
-      String source = CatalogSource.bundled,
-      String? sourceDate = '2026-12-11',
-    }) => (dataVersion: dataVersion, source: source, sourceDate: sourceDate);
+    const bundled = CatalogSource.bundled, ota = CatalogSource.ota;
+    const day = '2026-12-11', earlier = '2026-12-10', later = '2026-12-12';
 
-    test('資料庫是空的：要', () {
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'a',
-          sourceDate: null,
-          installed: null,
-        ),
-        isTrue,
-      );
+    // 已安裝的是 v1；新來的預設是 v2
+    bool should(
+      String? from,
+      String to, {
+      String? installedDate = day,
+      String? date = day,
+      String dataVersion = 'v2',
+      int formatVersion = catalogFormatVersion,
+    }) => shouldImportCatalog(
+      source: to,
+      dataVersion: dataVersion,
+      sourceDate: date,
+      installed: from == null
+          ? null
+          : (
+              dataVersion: 'v1',
+              source: from,
+              sourceDate: installedDate,
+              formatVersion: formatVersion,
+              songCount: 10,
+              chartCount: 40,
+            ),
+    );
+
+    test('資料庫是空的：任何來源都換，沒有日期也換', () {
+      expect(should(null, bundled, date: null), isTrue);
+      expect(should(null, ota, date: null), isTrue);
     });
 
-    test('dataVersion 一樣：不要；不一樣：要（不比大小）', () {
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'v1',
-          sourceDate: '2026-12-11',
-          installed: installed('v1'),
-        ),
-        isFalse,
-      );
-      expect(
-        shouldImportCatalog(
-          dataVersion: '2026-01-01+aaaaaaaaaaaa',
-          sourceDate: '2026-01-01',
-          installed: installed('2026-12-11+bbbbbbbbbbbb'),
-        ),
-        isTrue,
-      );
+    test('dataVersion 一樣：四種來源組合都不換', () {
+      for (final from in [bundled, ota]) {
+        for (final to in [bundled, ota]) {
+          expect(
+            should(from, to, dataVersion: 'v1', date: later),
+            isFalse,
+            reason: '$from → $to',
+          );
+        }
+      }
     });
 
-    test('資料庫是 OTA 的：只有日期比較新才要，日期缺一個就不要', () {
-      final ota = installed('v-ota', source: CatalogSource.ota);
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'v-old',
-          sourceDate: '2026-12-01',
-          installed: ota,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'v-same-day',
-          sourceDate: '2026-12-11',
-          installed: ota,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'v-new',
-          sourceDate: '2027-01-08',
-          installed: ota,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'v-new',
-          sourceDate: null,
-          installed: ota,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldImportCatalog(
-          dataVersion: 'v-new',
-          sourceDate: '2027-01-08',
-          installed: installed(
-            'v-ota',
-            source: CatalogSource.ota,
-            sourceDate: null,
+    test('OTA → OTA：不看日期（同日修正版、Roll back、沒有日期都換）', () {
+      expect(should(ota, ota, date: later), isTrue);
+      expect(should(ota, ota), isTrue);
+      expect(should(ota, ota, date: earlier), isTrue);
+      expect(should(ota, ota, date: null), isTrue);
+      expect(should(ota, ota, installedDate: null), isTrue);
+    });
+
+    test('內建 → OTA：日期不早於內建才換，日期缺一個就不換', () {
+      expect(should(bundled, ota, date: later), isTrue);
+      expect(should(bundled, ota), isTrue);
+      expect(should(bundled, ota, date: earlier), isFalse);
+      expect(should(bundled, ota, date: null), isFalse);
+      expect(should(bundled, ota, installedDate: null), isFalse);
+    });
+
+    test('OTA → 內建：日期嚴格較新才換，日期缺一個就不換', () {
+      expect(should(ota, bundled, date: later), isTrue);
+      expect(should(ota, bundled), isFalse);
+      expect(should(ota, bundled, date: earlier), isFalse);
+      expect(should(ota, bundled, date: null), isFalse);
+      expect(should(ota, bundled, installedDate: null), isFalse);
+    });
+
+    test('內建 → 內建：不看日期', () {
+      expect(should(bundled, bundled), isTrue);
+      expect(should(bundled, bundled, date: earlier), isTrue);
+      expect(should(bundled, bundled, date: null), isTrue);
+    });
+
+    test('已安裝的格式版本不同：內建直接換，OTA 照一般規則', () {
+      const other = catalogFormatVersion + 1;
+      for (final from in [bundled, ota]) {
+        expect(
+          should(
+            from,
+            bundled,
+            formatVersion: other,
+            dataVersion: 'v1',
+            date: earlier,
           ),
-        ),
+          isTrue,
+          reason: from,
+        );
+      }
+      expect(
+        should(bundled, ota, formatVersion: other, date: earlier),
         isFalse,
       );
+      expect(should(ota, ota, formatVersion: other), isTrue);
+    });
+  });
+
+  group('checkCatalogContent', () {
+    // 只看數量，內容重複沒關係
+    Catalog sized(int songs, int charts) => Catalog(
+      dataVersion: 'v2',
+      versions: const [],
+      songs: List.filled(songs, sample.songs.first),
+      charts: List.filled(charts, sample.charts.first),
+      currentVersionJp: null,
+      currentVersionIntl: null,
+    );
+    const InstalledCatalog installed = (
+      dataVersion: 'v1',
+      source: CatalogSource.ota,
+      sourceDate: null,
+      formatVersion: catalogFormatVersion,
+      songCount: 100,
+      chartCount: 1000,
+    );
+    void check(
+      int songs,
+      int charts, {
+      String source = CatalogSource.ota,
+      InstalledCatalog? before = installed,
+    }) => checkCatalogContent(
+      sized(songs, charts),
+      source: source,
+      installed: before,
+    );
+    final rejected = throwsA(isA<CatalogRejectedException>());
+
+    test('沒有歌曲或沒有譜面：不管來源、資料庫是不是空的都拒絕', () {
+      for (final source in [CatalogSource.bundled, CatalogSource.ota]) {
+        for (final before in [installed, null]) {
+          for (final (songs, charts) in [(0, 0), (0, 1000), (100, 0)]) {
+            expect(
+              () => check(songs, charts, source: source, before: before),
+              rejected,
+              reason: '$source $before $songs/$charts',
+            );
+          }
+        }
+      }
+    });
+
+    test('OTA：少 9% 可以，剛好 10% 拒絕（歌曲數、譜面數分開看）', () {
+      check(91, 910);
+      check(120, 1200);
+      check(100, 901);
+      expect(() => check(90, 1000), rejected);
+      expect(() => check(100, 900), rejected);
+      expect(() => check(50, 500), rejected);
+    });
+
+    test('內建的、資料庫是空的：不比數量', () {
+      check(1, 1, source: CatalogSource.bundled);
+      check(1, 1, before: null);
     });
   });
 
   group('decodeCatalogIfChanged', () {
+    const bundled = CatalogSource.bundled;
+    final InstalledCatalog same = (
+      dataVersion: sample.dataVersion,
+      source: bundled,
+      sourceDate: sample.sourceDate,
+      formatVersion: sample.formatVersion,
+      songCount: sample.songs.length,
+      chartCount: sample.charts.length,
+    );
+
     test('版本一樣回傳 null，不一樣才完整解析', () {
-      final same = (
-        dataVersion: sample.dataVersion,
-        source: CatalogSource.bundled,
-        sourceDate: sample.sourceDate,
-      );
-      expect(decodeCatalogIfChanged(sampleBytes, same), isNull);
-      final parsed = decodeCatalogIfChanged(sampleBytes, null)!;
+      expect(decodeCatalogIfChanged(sampleBytes, same, bundled), isNull);
+      final parsed = decodeCatalogIfChanged(sampleBytes, null, bundled)!;
       expect(parsed.dataVersion, sample.dataVersion);
       expect(parsed.songs, hasLength(sample.songs.length));
       expect(parsed.charts, hasLength(sample.charts.length));
@@ -156,6 +234,7 @@ void main() {
         () => decodeCatalogIfChanged(
           Uint8List.fromList(utf8.encode('{"formatVersion":1,')),
           null,
+          bundled,
         ),
         throwsFormatException,
       );
@@ -163,6 +242,7 @@ void main() {
         () => decodeCatalogIfChanged(
           _sampleWith('v2', edit: (j) => j['formatVersion'] = 2),
           null,
+          bundled,
         ),
         throwsA(isA<UnsupportedCatalogFormatException>()),
       );
@@ -170,12 +250,17 @@ void main() {
         () => decodeCatalogIfChanged(
           _sampleWith('v2', edit: (j) => j['songs'] = 'oops'),
           null,
+          bundled,
         ),
         throwsFormatException,
       );
       // 不是 UTF-8
       expect(
-        () => decodeCatalogIfChanged(Uint8List.fromList([0xff, 0xfe]), null),
+        () => decodeCatalogIfChanged(
+          Uint8List.fromList([0xff, 0xfe]),
+          null,
+          bundled,
+        ),
         throwsFormatException,
       );
     });
@@ -185,34 +270,33 @@ void main() {
         sample.dataVersion,
         edit: (j) => j['formatVersion'] = 2,
       );
-      final same = (
-        dataVersion: sample.dataVersion,
-        source: CatalogSource.bundled,
-        sourceDate: sample.sourceDate,
-      );
       expect(
-        () => decodeCatalogIfChanged(bytes, same),
+        () => decodeCatalogIfChanged(bytes, same, bundled),
         throwsA(isA<UnsupportedCatalogFormatException>()),
       );
     });
 
     test('decodeCatalogInBackground 在別的 isolate 解析，結果一樣', () async {
-      final parsed = (await decodeCatalogInBackground(sampleBytes, null))!;
+      final parsed = (await decodeCatalogInBackground(
+        sampleBytes,
+        null,
+        bundled,
+      ))!;
       expect(parsed.dataVersion, sample.dataVersion);
       expect(parsed.charts, hasLength(sample.charts.length));
       expect(
-        await decodeCatalogInBackground(sampleBytes, (
-          dataVersion: sample.dataVersion,
-          source: CatalogSource.bundled,
-          sourceDate: sample.sourceDate,
-        )),
+        await decodeCatalogInBackground(sampleBytes, same, bundled),
         isNull,
       );
     });
 
     test('別的 isolate 裡的錯誤會傳回來（呼叫端接得到）', () async {
       await expectLater(
-        decodeCatalogInBackground(Uint8List.fromList([0x7b]), null),
+        decodeCatalogInBackground(
+          Uint8List.fromList([0x7b]),
+          null,
+          bundled,
+        ),
         throwsFormatException,
       );
     });
@@ -245,9 +329,9 @@ void main() {
       final r = await run(
         sampleBytes,
         now: DateTime(2026, 12, 24),
-        decode: (bytes, installed) {
+        decode: (bytes, installed, source) {
           decoded++;
-          return decodeCatalogInline(bytes, installed);
+          return decodeCatalogInline(bytes, installed, source);
         },
       );
       expect(decoded, 1);
@@ -356,7 +440,7 @@ void main() {
       final r2 = await importCatalogIfChanged(
         db,
         loadBytes: () async => sampleBytes,
-        decode: (_, _) async => throw StateError('boom'),
+        decode: (_, _, _) async => throw StateError('boom'),
       );
       expect(r2.status, CatalogImportStatus.failed);
       expect(r2.error, isA<StateError>());
@@ -375,6 +459,92 @@ void main() {
       final meta = (await db.catalogDao.currentMeta())!;
       expect(meta.source, CatalogSource.ota);
       expect(meta.dataVersion, '2027-02-01+ffffffffffff');
+    });
+
+    test('OTA：同日修正版、Roll back 到較舊日期都會換，source 記 ota', () async {
+      await run(sampleBytes);
+      final day = sample.sourceDate!;
+      for (final (version, date) in [
+        ('ota-same-day', day),
+        ('ota-new', '2099-01-01'),
+        ('ota-rollback', '2000-01-01'),
+      ]) {
+        final r = await run(
+          _sampleWith(version, edit: (j) => j['sourceDate'] = date),
+          source: CatalogSource.ota,
+        );
+        expect(r.status, CatalogImportStatus.imported, reason: version);
+        final meta = (await db.catalogDao.currentMeta())!;
+        expect(meta.dataVersion, version);
+        expect(meta.sourceDate, date);
+        expect(meta.source, CatalogSource.ota);
+      }
+      // 已知例外：Roll back 的日期比內建舊，下次啟動改用內建，之後不再來回換
+      expect((await run(sampleBytes)).status, CatalogImportStatus.imported);
+      final again = await run(
+        _sampleWith('ota-rollback', edit: (j) => j['sourceDate'] = '2000-01-01'),
+        source: CatalogSource.ota,
+      );
+      expect(again.status, CatalogImportStatus.upToDate);
+      expect(again.dataVersion, sample.dataVersion);
+    });
+
+    test('已安裝的格式版本不同：dataVersion 一樣也用內建的換掉', () async {
+      await run(sampleBytes);
+      await db
+          .update(db.catalogMeta)
+          .write(
+            const CatalogMetaCompanion(
+              formatVersion: Value(catalogFormatVersion + 1),
+            ),
+          );
+      final r = await run(sampleBytes);
+      expect(r.status, CatalogImportStatus.imported);
+      expect(
+        (await db.catalogDao.currentMeta())!.formatVersion,
+        catalogFormatVersion,
+      );
+    });
+
+    test('空目錄、OTA 數量大減：failed，資料庫完全不變', () async {
+      await run(sampleBytes, now: DateTime(2026, 12, 23, 10));
+      Future<List<Object>> dump() async => [
+        (await db.catalogDao.currentMeta())!,
+        ...await db.select(db.versions).get(),
+        ...await db.select(db.songs).get(),
+        ...await db.select(db.charts).get(),
+      ];
+      final before = await dump();
+
+      void empty(Map<String, Object?> j) => j['songs'] = <Object?>[];
+      // 16 首拿掉 2 首（12.5%）
+      void fewer(Map<String, Object?> j) =>
+          (j['songs']! as List).removeRange(0, 2);
+      for (final (name, source, edit) in [
+        ('內建空目錄', CatalogSource.bundled, empty),
+        ('OTA 空目錄', CatalogSource.ota, empty),
+        ('OTA 少太多', CatalogSource.ota, fewer),
+      ]) {
+        final r = await run(_sampleWith('v2', edit: edit), source: source);
+        expect(r.status, CatalogImportStatus.failed, reason: name);
+        expect(r.error, isA<CatalogRejectedException>(), reason: name);
+        expect(r.dataVersion, sample.dataVersion, reason: name);
+        expect(await dump(), before, reason: name);
+      }
+
+      // 內建的少一樣多可以
+      final r = await run(_sampleWith('v2', edit: fewer));
+      expect(r.status, CatalogImportStatus.imported);
+    });
+
+    test('第一次就是空目錄：failed，資料庫還是空的', () async {
+      final r = await run(
+        _sampleWith('v2', edit: (j) => j['songs'] = <Object?>[]),
+      );
+      expect(r.status, CatalogImportStatus.failed);
+      expect(r.hasCatalog, isFalse);
+      expect(await db.catalogDao.currentMeta(), isNull);
+      expect(await db.select(db.versions).get(), isEmpty);
     });
 
     test('內建資料（真的 asset、真的 isolate）：第一次匯入，第二次不重匯', () async {

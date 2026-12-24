@@ -57,6 +57,7 @@ Chart? chartOfRegion(RegionChart rc) {
     constant: rc.constant,
     level: rc.level,
     isNew: rc.isNew,
+    imageName: rc.song.imageName,
   );
 }
 

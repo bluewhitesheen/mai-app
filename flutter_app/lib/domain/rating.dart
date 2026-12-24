@@ -44,10 +44,14 @@ class Chart {
     required this.constant,
     required this.isNew,
     this._level,
+    this.imageName,
   });
 
   final String id;
   final String title;
+
+  /// 封面檔名；null 是不知道（對不到歌曲資料的紀錄），畫面顯示色塊。
+  final String? imageName;
   final ChartType type;
   final Difficulty difficulty;
 
