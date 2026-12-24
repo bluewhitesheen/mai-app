@@ -339,7 +339,10 @@ class _SearchField extends StatelessWidget {
                   controller: controller,
                   textInputAction: TextInputAction.search,
                   // 手機上點輸入框外面預設不會收鍵盤；這裡收掉（包括點底部分頁）。
-                  onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                  // 對搜尋框本身 unfocus。對 FocusScope 做的話，它還會記得搜尋框，
+                  // 關掉選單時鍵盤會再彈出來。
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                   style: AppText.body.copyWith(color: colors.text),
                   cursorColor: colors.accent,
                   decoration: InputDecoration(

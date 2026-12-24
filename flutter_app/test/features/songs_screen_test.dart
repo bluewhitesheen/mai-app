@@ -216,6 +216,18 @@ void main() {
     expect(find.byType(ChartRow), findsNWidgets(mock.charts.length));
   });
 
+  testWidgets('搜尋後開選單再關掉：鍵盤不會又彈出來', (tester) async {
+    await _setSize(tester, const Size(400, 900));
+    await tester.pumpWidget(_wrap(mockSongsScreen()));
+    await tester.showKeyboard(find.byType(TextField));
+    await _search(tester, 'a');
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await openLevelSheet(tester);
+    await tapSheetOption(tester, '全部');
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
   testWidgets('點選單外面關掉：條件不變', (tester) async {
     await _setSize(tester, const Size(400, 900));
     await tester.pumpWidget(_wrap(mockSongsScreen()));
