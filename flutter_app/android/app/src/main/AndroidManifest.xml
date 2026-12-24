@@ -67,6 +67,17 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- 分享 B50 圖片時，讓對方的 app 讀那一張圖。exported 一定是 false，靠每次分享時
+             給的暫時權限讀取。開放的資料夾見 res/xml/image_provider_paths.xml。 -->
+        <provider
+            android:name=".ImageProvider"
+            android:authorities="${applicationId}.images"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/image_provider_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

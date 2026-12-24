@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/net/net_regions.dart';
 import '../domain/rating.dart';
+import '../features/b50_image/b50_image_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/import/chrome_guide_screen.dart';
@@ -40,6 +41,10 @@ abstract final class AppRoutes {
 
   /// 用 Chrome 書籤匯出的教學頁（[ChromeGuideScreen]）。
   static const syncChrome = '/sync/chrome';
+
+  /// 預覽並分享 B50 圖片（[B50ImageScreen]），在分頁 shell 外面。用打開那一刻正在看
+  /// 的那一區的成績。
+  static const b50Image = '/b50-image';
 
   /// 確認並匯入分享進來的成績檔（[ImportScreen]），在分頁 shell 外面。收到檔案時由
   /// `MaiApp` 自動打開，其他地方不要開。
@@ -146,6 +151,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
                 .asNameMap()[query[AppRoutes.difficultyParam]],
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.b50Image,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const B50ImageScreen(),
       ),
       GoRoute(
         path: AppRoutes.importFile,

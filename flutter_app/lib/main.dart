@@ -16,13 +16,6 @@ Future<void> main() async {
   runApp(const ProviderScope(child: MaiApp()));
 }
 
-/// App 唯一支援的語系：繁體中文（台灣）。
-const Locale maiLocale = Locale.fromSubtags(
-  languageCode: 'zh',
-  scriptCode: 'Hant',
-  countryCode: 'TW',
-);
-
 class MaiApp extends ConsumerWidget {
   const MaiApp({super.key});
 

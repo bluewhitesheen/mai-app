@@ -311,6 +311,13 @@ class MaiColors extends ThemeExtension<MaiColors> {
   }
 }
 
+/// App 唯一支援的語系：繁體中文（台灣）。
+const Locale maiLocale = Locale.fromSubtags(
+  languageCode: 'zh',
+  scriptCode: 'Hant',
+  countryCode: 'TW',
+);
+
 /// 間距（原型的 `spacing`）。
 abstract final class AppSpacing {
   static const double xs = 4;

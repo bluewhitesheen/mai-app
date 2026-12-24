@@ -5,15 +5,20 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var shareChannel: ShareChannel? = null
+    private var imageExportChannel: ImageExportChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        shareChannel = ShareChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        shareChannel = ShareChannel(this, messenger)
+        imageExportChannel = ImageExportChannel(this, messenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         shareChannel?.close()
         shareChannel = null
+        imageExportChannel?.close()
+        imageExportChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

@@ -118,6 +118,14 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
     return AppScreen(
       title: 'Rating',
       tag: region == null ? null : Pill(label: region.label),
+      // 圖片用 userDataProvider 的成績，沒有能算 rating 的就不顯示
+      trailing: region == null || records.isEmpty
+          ? null
+          : IconButton(
+              onPressed: () => context.push(AppRoutes.b50Image),
+              tooltip: '產生 B50 圖片',
+              icon: const Icon(Icons.image_outlined),
+            ),
       itemCount: rows.length,
       itemBuilder: (context, i) {
         final r = rows[i];

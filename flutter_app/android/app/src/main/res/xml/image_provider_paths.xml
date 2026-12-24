@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ImageProvider 開放給別的 app 讀的資料夾：只有要分享的圖片，不可以加別的。
+     名稱要跟 lib/data/share/image_export.dart 的 directoryName 一致。 -->
+<paths>
+    <cache-path name="images" path="shared_images/" />
+</paths>

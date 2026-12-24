@@ -161,9 +161,10 @@ lib/
 │   ├─ net/     WebView 登入、cookie、官方網頁 HTML 解析
 │   ├─ import/  接收、讀取 Chrome 書籤匯出的成績檔，寫進資料庫
 │   ├─ db/      drift 本地資料庫
+│   ├─ share/   把圖片分享出去、存到相簿
 │   └─ songs/   歌曲與定數資料
 ├─ providers/   riverpod provider
-└─ features/    home / songs / song_detail（單曲頁）/ rating / history / sync / import / settings 各畫面
+└─ features/    home / songs / song_detail（單曲頁）/ rating / b50_image / history / sync / import / settings 各畫面
 ```
 
 ## 環境上的坑
