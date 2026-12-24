@@ -36,15 +36,15 @@ const Duration playStatsPageInterval = Duration(milliseconds: 500);
 const Duration playStatsSyncLimit = Duration(minutes: 3);
 
 /// 一次抓完時，一份成績清單最多用多久，超過就重抓一份。跟 [playStatsSyncLimit] 一樣長，
-/// 這樣兩種抓法對 `idx` 能放多久的假設相同。每首約 0.7 秒，所以一份約用 250 首。
+/// 這樣兩種抓法對 `idx` 能放多久的假設相同。每首約 0.95 秒，所以一份約用 190 首。
 const Duration playStatsListMaxAge = playStatsSyncLimit;
 
 /// 連續幾首讀不懂就停。
 const int playStatsMaxUnreadable = 3;
 
-/// 預估抓 [songs] 首要多久：一頁約 0.7 秒，加上每 250 首左右重抓一次清單。
+/// 預估抓 [songs] 首要多久：一頁約 0.95 秒（實測，含每 190 首左右重抓一次清單）。
 Duration estimatePlayStatsTime(int songs) =>
-    Duration(milliseconds: songs * 750);
+    Duration(milliseconds: songs * 950);
 
 /// 全部類別的 MASTER 清單。每首歌的每種譜面都有 MASTER，沒玩過的也列出來、也有 `idx`，
 /// 所以抓這一頁就夠開全部的單曲頁。

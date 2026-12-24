@@ -580,7 +580,7 @@ void main() {
   });
 
   test('預估時間：一首約 0.75 秒', () {
-    expect(estimatePlayStatsTime(1600), const Duration(minutes: 20));
+    expect(estimatePlayStatsTime(1600), const Duration(minutes: 25, seconds: 20));
   });
 
   test('idx 不進資料庫', () async {

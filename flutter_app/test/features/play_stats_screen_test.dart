@@ -267,9 +267,9 @@ void main() {
 
   test('預估時間的寫法', () {
     expect(playStatsTimeLabel(0), '不到 1 分鐘');
-    expect(playStatsTimeLabel(79), '不到 1 分鐘');
-    expect(playStatsTimeLabel(80), '約 1 分鐘');
-    expect(playStatsTimeLabel(82), '約 2 分鐘');
-    expect(playStatsTimeLabel(1500), '約 19 分鐘');
+    expect(playStatsTimeLabel(63), '不到 1 分鐘');
+    expect(playStatsTimeLabel(64), '約 1 分鐘');
+    expect(playStatsTimeLabel(65), '約 2 分鐘');
+    expect(playStatsTimeLabel(1500), '約 24 分鐘');
   });
 }
