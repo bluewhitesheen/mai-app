@@ -174,7 +174,7 @@ void main() {
       expect(find.text('未遊玩'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
       expect(find.text('單曲 Rating'), findsNothing);
-      expect(find.text('還沒有同步到這個譜面的遊玩紀錄。'), findsOneWidget);
+      expect(find.textContaining('還沒有同步到這個譜面的遊玩紀錄。'), findsOneWidget);
       expect(find.byType(Segmented<ChartType>), findsNothing);
       expect(find.byType(SyncPrompt), findsNothing);
       expect(tester.takeException(), isNull);

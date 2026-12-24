@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../data/net/net_playlog_fetcher.dart';
 import '../../data/net/net_regions.dart';
 import '../../domain/dates.dart';
 import '../../domain/rating.dart';
@@ -14,6 +13,7 @@ import '../../providers/song_detail_provider.dart';
 import '../../widgets/widgets.dart';
 import 'best_record_card.dart';
 import 'difficulty_tabs.dart';
+import 'play_history_card.dart';
 
 /// 單曲頁（`/song`，在分頁 shell 外面）：歌曲資料、DX／STD 與難度切換、最佳成績、
 /// 存下來的遊玩紀錄。資料從 [songDetailProvider] 讀，同步完會自己更新。
@@ -110,7 +110,11 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
             onSync: () => context.push(AppRoutes.sync),
           ),
         BestRecordCard(detail: selected, regionLabel: region),
-        _PlaysCard(plays: plays),
+        PlayHistoryCard(
+          region: widget.region,
+          songId: widget.songId,
+          detail: selected,
+        ),
       ],
     ];
     const side = AppSpacing.xl;
@@ -211,48 +215,6 @@ class _SongCard extends StatelessWidget {
             if (info.bpm case final bpm?) Pill(label: 'BPM $bpm'),
             if (versionName case final name?) Pill(label: '版本 $name'),
           ],
-        ),
-      ],
-    );
-  }
-}
-
-/// 遊玩紀錄的標題卡：最後遊玩時間，並說明只有 app 同步到的部分。
-/// 一筆一筆的紀錄接在卡片下面（[_PlayRow]）。
-class _PlaysCard extends StatelessWidget {
-  const _PlaysCard({required this.plays});
-
-  /// 新的在前
-  final List<Play> plays;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    return AppCard(
-      spacing: AppSpacing.sm,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            '遊玩紀錄',
-            style: AppText.heading.copyWith(color: colors.accent),
-          ),
-        ),
-        if (plays.isEmpty)
-          Text(
-            '還沒有同步到這個譜面的遊玩紀錄。',
-            style: AppText.small.copyWith(color: colors.textSecondary),
-          )
-        else ...[
-          ValueRow(
-            label: '最後遊玩（同步到的）',
-            value: dateTimeLabel(plays.first.playedAt),
-          ),
-          ValueRow(label: '同步到的紀錄', value: '${plays.length} 筆'),
-        ],
-        Text(
-          '官方只提供最近 $netPlaylogLimit 筆，這裡只有 app 同步到的，不是全部。',
-          style: AppText.small.copyWith(color: colors.textMuted),
         ),
       ],
     );
