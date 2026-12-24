@@ -259,6 +259,21 @@ void main() {
     expect(valueOf(tester, '遊玩次數'), '12 次');
   });
 
+  testWidgets('登入失效：說明，並帶去重新登入', (tester) async {
+    await best();
+    site.detail = (_) async =>
+        throw const NetFetchException(NetFetchErrorKind.sessionExpired);
+    await open(tester);
+    await login(tester);
+    await tester.tap(button('更新遊玩次數'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('登入已失效'), findsOneWidget);
+    expect(button('更新遊玩次數'), findsNothing);
+    await tester.tap(button('重新登入'));
+    await tester.pumpAndSettle();
+    expect(find.text('login:intl'), findsOneWidget);
+  });
+
   testWidgets('別的工作在跑：不能更新並說明', (tester) async {
     await best();
     await open(tester);

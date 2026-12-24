@@ -164,6 +164,11 @@ class PlayStatsRunResult {
   };
 }
 
+/// [error] 是登入失效：要重新登入才能再抓。
+bool isPlayStatsSessionExpired(Object? error) =>
+    error is NetFetchException &&
+    error.kind == NetFetchErrorKind.sessionExpired;
+
 /// 抓遊玩次數的錯誤在畫面上顯示的訊息。
 String playStatsErrorMessage(Object? error) => switch (error) {
   NetFetchException(:final message) => message,

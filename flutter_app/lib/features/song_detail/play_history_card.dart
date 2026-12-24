@@ -112,18 +112,30 @@ class _RefreshSection extends ConsumerWidget {
   final String songId;
   final String type;
 
+  Widget _login(BuildContext context, String label) => OutlinedButton.icon(
+    onPressed: () => context.push(AppRoutes.syncLoginFor(region)),
+    icon: const Icon(Icons.open_in_browser),
+    label: Text(label),
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(netSessionProvider(region)) == null) {
-      return OutlinedButton.icon(
-        onPressed: () => context.push(AppRoutes.syncLoginFor(region)),
-        icon: const Icon(Icons.open_in_browser),
-        label: const Text('登入後更新遊玩次數'),
-      );
+      return _login(context, '登入後更新遊玩次數');
     }
     final state = ref.watch(playStatsRefreshProvider(region));
     final mine = state != null && state.isFor(songId, type) ? state : null;
     final running = mine?.running ?? false;
+    if (mine != null && mine.sessionExpired) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          StatusLine.error(message: mine.error!),
+          _login(context, '重新登入'),
+        ],
+      );
+    }
     final busy =
         ref.watch(netJobProvider) != null || ref.watch(importWritingProvider);
     return Column(

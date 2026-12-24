@@ -169,7 +169,26 @@ void main() {
     expect(find.textContaining('跳過 1 首（讀不懂'), findsOneWidget);
     expect(find.textContaining('另外有 1 首'), findsOneWidget);
     expect(find.text('成績已經存好了，不受影響。'), findsNothing);
+
+    // 登入失效：換成重新登入，登入後可以接著抓
+    expect(find.text('開始'), findsNothing);
+    login(tester);
+    await tester.pumpAndSettle();
     expect(canStart(tester), isTrue);
+    expect(find.text('重新登入'), findsNothing);
+  });
+
+  testWidgets('登入失效：「重新登入」帶去登入這一區', (tester) async {
+    site.detail = (_) =>
+        throw const NetFetchException(NetFetchErrorKind.sessionExpired);
+    await tester.pumpWidget(wrap());
+    login(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('開始'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重新登入'));
+    await tester.pumpAndSettle();
+    expect(find.text('login:intl'), findsOneWidget);
   });
 
   testWidgets('別的工作在跑：不能開始，寫出原因', (tester) async {

@@ -188,6 +188,7 @@ class PlayStatsRefreshState {
     required this.type,
     this.step,
     this.error,
+    this.sessionExpired = false,
   });
 
   final String songId;
@@ -200,6 +201,9 @@ class PlayStatsRefreshState {
 
   /// 沒更新成功的原因，畫面上顯示用；成功是 null。
   final String? error;
+
+  /// [error] 是登入失效，要重新登入。
+  final bool sessionExpired;
 
   bool get running => step != null;
 
@@ -241,13 +245,14 @@ class PlayStatsRefreshNotifier extends Notifier<PlayStatsRefreshState?> {
     bool stale() =>
         !ref.mounted ||
         !identical(ref.read(netSessionProvider(region)), session);
-    void show({PlayStatsRefreshStep? step, String? error}) {
+    void show({PlayStatsRefreshStep? step, Object? error}) {
       if (stale()) return;
       state = PlayStatsRefreshState(
         songId: songId,
         type: type,
         step: step,
-        error: error,
+        error: error == null ? null : playStatsErrorMessage(error),
+        sessionExpired: isPlayStatsSessionExpired(error),
       );
     }
 
@@ -273,7 +278,7 @@ class PlayStatsRefreshNotifier extends Notifier<PlayStatsRefreshState?> {
     } catch (e) {
       // 例外都不含曲名和 idx，但沒料到的只印型別。
       debugPrint('[stats] refresh failed: ${e.runtimeType}');
-      show(error: playStatsErrorMessage(e));
+      show(error: e);
     } finally {
       jobs.end(job);
     }

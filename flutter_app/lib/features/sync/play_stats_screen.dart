@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../data/sync/play_stats_sync.dart';
 import '../../domain/play_stats.dart';
 import '../../providers/net_job_provider.dart';
 import '../../providers/net_play_stats_provider.dart';
@@ -26,6 +27,7 @@ class PlayStatsScreen extends ConsumerWidget {
     final loggedIn = ref.watch(netSessionProvider(region)) != null;
     final state = ref.watch(netPlayStatsProvider(region));
     final running = state?.running ?? false;
+    final expired = isPlayStatsSessionExpired(state?.result?.error);
     final busy = ref.watch(netJobProvider) != null;
     final plan = ref.watch(playStatsPlanProvider(region));
     final note = AppText.small.copyWith(color: colors.textMuted);
@@ -51,18 +53,20 @@ class PlayStatsScreen extends ConsumerWidget {
                 if (running)
                   PlayStatsProgressView(region: region, state: state!)
                 else ...[
-                  if (!loggedIn) ...[
-                    Text(
-                      '要先登入 maimai DX NET（${region.label}）才能抓。',
-                      style: AppText.small.copyWith(
-                        color: colors.textSecondary,
+                  if (!loggedIn || expired) ...[
+                    // 登入失效時，下面的結果會說明。
+                    if (!expired)
+                      Text(
+                        '要先登入 maimai DX NET（${region.label}）才能抓。',
+                        style: AppText.small.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
-                    ),
                     FilledButton.icon(
                       onPressed: () =>
                           context.push(AppRoutes.syncLoginFor(region)),
                       icon: const Icon(Icons.open_in_browser),
-                      label: const Text('登入 maimai DX NET'),
+                      label: Text(expired ? '重新登入' : '登入 maimai DX NET'),
                     ),
                   ] else
                     FilledButton.icon(
