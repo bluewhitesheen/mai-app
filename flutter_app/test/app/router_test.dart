@@ -1,10 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/features/sync/net_login_screen.dart';
+
+import '../support/app_overrides.dart';
 
 void main() {
   group('登入頁的區域參數', () {
@@ -50,7 +51,7 @@ void main() {
       );
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        ProviderScope(child: MaterialApp.router(routerConfig: router)),
+        withTestProviders(MaterialApp.router(routerConfig: router)),
       );
       // widget 測試沒有 WebView 的平台實作，InAppWebView 會丟例外；這裡只看
       // 路由交給登入頁的區域。

@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/mock.dart' as mock;
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/domain/song_list.dart';
+
+import '../support/mock_data.dart' as mock;
 
 Chart _chart(
   String id,

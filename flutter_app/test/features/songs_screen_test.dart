@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/db/records_dao.dart';
 import 'package:mai_app/data/songs/catalog.dart';
-import 'package:mai_app/data/mock.dart' as mock;
+import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/songs/rank_distribution_card.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
@@ -13,6 +13,7 @@ import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/app_overrides.dart';
 import '../support/catalog_fixture.dart';
+import '../support/mock_data.dart' as mock;
 import '../support/mock_screens.dart';
 import '../support/song_filters.dart';
 
@@ -429,7 +430,7 @@ void main() {
             achievement: 1005000,
             rawTitle: c.songId,
           ),
-    ]);
+    ], region: NetRegion.intl);
     await tester.pumpWidget(withTestProviders(const MaiApp(), db: db));
     await tester.pumpAndSettle();
     Finder tab(String label) => find.descendant(

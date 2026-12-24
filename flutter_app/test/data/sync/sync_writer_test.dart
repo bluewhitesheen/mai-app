@@ -1,0 +1,241 @@
+// 同步寫入（不綁來源的部分）：完整才寫、一個交易、兩區分開。
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mai_app/data/db/app_database.dart';
+import 'package:mai_app/data/net/net_player_parser.dart';
+import 'package:mai_app/data/net/net_regions.dart';
+import 'package:mai_app/data/sync/sync_writer.dart';
+import 'package:mai_app/domain/rating.dart';
+
+import '../../support/app_overrides.dart';
+import '../../support/catalog_fixture.dart';
+import '../../support/net_pages.dart';
+
+void main() {
+  late AppDatabase db;
+  final t0 = DateTime(2026, 12, 24, 21);
+  final sample = loadCatalogSample();
+
+  setUp(() async {
+    db = openTestDatabase();
+    await db.catalogDao.replaceCatalog(sample, source: 'bundled');
+  });
+  tearDown(() => db.close());
+
+  Matcher throwsKind(SyncWriteErrorKind kind) =>
+      throwsA(isA<SyncWriteException>().having((e) => e.kind, 'kind', kind));
+
+  test('寫入成績和 snapshot（含官方 Rating、資料版本）；沒玩過的不寫', () async {
+    final result = await writeSyncedRecords(
+      db,
+      region: NetRegion.intl,
+      pages: netPages([
+        netRecord('Saika', achievement: 1005000, fc: 'ap'),
+        netRecord('Fraq'),
+        netRecord('どこにもない曲', achievement: 990000),
+        netRecord('これもない曲'),
+      ]),
+      syncedAt: t0,
+      officialRating: 300,
+    );
+    final rating = chartRating(12.7, 100.5);
+    expect(result.savedCount, 2);
+    expect(result.unmatched, hasLength(2));
+    expect(result.unmatchedSavedCount, 1);
+    expect(result.b50.total, rating);
+
+    final rows = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
+    expect(rows.map((r) => r.record.rawTitle), ['Saika', 'どこにもない曲']);
+    expect(rows.first.record.songId, 'Saika');
+    expect(rows.first.record.fc, 'ap');
+    expect(rows.first.record.updatedAt, t0);
+    expect(rows.last.record.songId, isNull);
+
+    final s = (await db.recordsDao.allSnapshots(NetRegion.intl)).single;
+    expect((s.total, s.officialRating, s.takenAt), (rating, 300, t0));
+    expect(s.newTotal + s.oldTotal, s.total);
+    expect(s.catalogDataVersion, sample.dataVersion);
+  });
+
+  test('重複同步：成績更新、不重複；沒列出來的舊成績留著', () async {
+    Future<void> sync(List<int?> achievements, int hours) => writeSyncedRecords(
+      db,
+      region: NetRegion.intl,
+      pages: netPages([
+        netRecord('Saika', achievement: achievements[0]),
+        netRecord('Fraq', achievement: achievements[1]),
+        netRecord('どこにもない曲', achievement: achievements[2]),
+      ]),
+      syncedAt: t0.add(Duration(hours: hours)),
+    );
+    await sync([1000000, 990000, 980000], 0);
+    await sync([1000000, 990000, 980000], 1);
+    await sync([1005000, null, 985000], 2);
+    final rows = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
+    expect(
+      {for (final r in rows) r.record.rawTitle: r.record.achievement},
+      {'Saika': 1005000, 'Fraq': 990000, 'どこにもない曲': 985000},
+    );
+    expect(rows, hasLength(3));
+    // 每次同步各一筆 snapshot
+    expect(await db.recordsDao.allSnapshots(NetRegion.intl), hasLength(3));
+  });
+
+  test('兩區分開：同一首歌各自一筆，Rating 用各自的定數', () async {
+    // 從資料裡找一首兩區定數不同的歌
+    final chart = sample.charts.firstWhere(
+      (c) =>
+          c.difficulty == 'master' &&
+          c.inJp &&
+          c.inIntl &&
+          c.constantJp != null &&
+          c.constantIntl != null &&
+          c.constantJp != c.constantIntl,
+    );
+    final song = sample.songs.firstWhere((s) => s.id == chart.songId);
+    Future<SyncWriteResult> sync(NetRegion region, int achievement) =>
+        writeSyncedRecords(
+          db,
+          region: region,
+          pages: netPages([
+            netRecord(
+              song.title,
+              type: chart.type,
+              category: song.category,
+              achievement: achievement,
+            ),
+          ]),
+          syncedAt: t0,
+        );
+    final intl = await sync(NetRegion.intl, 1000000);
+    final jp = await sync(NetRegion.jp, 970000);
+    expect(intl.b50.total, chartRating(chart.constantIntl!, 100));
+    expect(jp.b50.total, chartRating(chart.constantJp!, 97));
+    for (final (region, achievement) in [
+      (NetRegion.intl, 1000000),
+      (NetRegion.jp, 970000),
+    ]) {
+      final row = (await db.recordsDao.bestRecordsWithCharts(region)).single;
+      expect(row.record.achievement, achievement);
+      expect(await db.recordsDao.allSnapshots(region), hasLength(1));
+    }
+  });
+
+  group('不寫入，舊資料留著', () {
+    setUp(
+      () => writeSyncedRecords(
+        db,
+        region: NetRegion.intl,
+        pages: netPages([netRecord('Saika', achievement: 1000000)]),
+        syncedAt: t0,
+      ),
+    );
+
+    Future<void> expectUnchanged() async {
+      final row = (await db.recordsDao.bestRecordsWithCharts(NetRegion.intl))
+          .single;
+      expect(row.record.achievement, 1000000);
+      expect(await db.recordsDao.allSnapshots(NetRegion.intl), hasLength(1));
+    }
+
+    final better = netPages([
+      netRecord('Saika', achievement: 1005000),
+      netRecord('Fraq', achievement: 1005000),
+    ]);
+
+    test('少一個難度', () async {
+      await expectLater(
+        writeSyncedRecords(
+          db,
+          region: NetRegion.intl,
+          pages: better.take(4).toList(),
+          syncedAt: t0,
+        ),
+        throwsKind(SyncWriteErrorKind.incomplete),
+      );
+      await expectUnchanged();
+    });
+
+    test('寫到一半取消：整個復原', () async {
+      var checks = 0;
+      await expectLater(
+        writeSyncedRecords(
+          db,
+          region: NetRegion.intl,
+          pages: better,
+          syncedAt: t0,
+          // 開始時沒取消，提交前才取消
+          isCancelled: () => checks++ > 0,
+        ),
+        throwsKind(SyncWriteErrorKind.cancelled),
+      );
+      expect(checks, 2);
+      await expectUnchanged();
+    });
+
+    test('成績寫了、snapshot 寫不進去：整個復原', () async {
+      await db.customStatement(
+        'CREATE TRIGGER fail BEFORE INSERT ON rating_snapshots '
+        "BEGIN SELECT RAISE(ABORT, 'boom'); END",
+      );
+      await expectLater(
+        writeSyncedRecords(
+          db,
+          region: NetRegion.intl,
+          pages: better,
+          syncedAt: t0,
+        ),
+        throwsKind(SyncWriteErrorKind.database),
+      );
+      await expectUnchanged();
+    });
+  });
+
+  test('資料庫沒有歌曲資料：不寫', () async {
+    final empty = openTestDatabase();
+    addTearDown(empty.close);
+    await expectLater(
+      writeSyncedRecords(
+        empty,
+        region: NetRegion.intl,
+        pages: netPages([netRecord('Saika', achievement: 1)]),
+        syncedAt: t0,
+      ),
+      throwsKind(SyncWriteErrorKind.noCatalog),
+    );
+    expect(await empty.recordsDao.hasBestRecords(NetRegion.intl), isFalse);
+  });
+
+  test('玩家資料：一區一列，再抓一次會換掉（稱號變成沒有也會清掉）', () async {
+    Future<void> save(NetRegion region, NetPlayer player) =>
+        writeSyncedPlayer(db, region: region, player: player, fetchedAt: t0);
+    await save(
+      NetRegion.intl,
+      const NetPlayer(name: 'A', rating: 1, title: '稱號'),
+    );
+    await save(NetRegion.jp, const NetPlayer(name: 'B', rating: 2));
+    await save(NetRegion.intl, const NetPlayer(name: 'A', rating: 3));
+    expect(
+      await db.userDao.playerProfile(NetRegion.intl),
+      DbPlayerProfile(
+        region: 'intl',
+        name: 'A',
+        officialRating: 3,
+        fetchedAt: t0,
+      ),
+    );
+    expect((await db.userDao.playerProfile(NetRegion.jp))!.name, 'B');
+  });
+
+  test('認不得的地區設定當作沒存過', () async {
+    await db
+        .into(db.appSettings)
+        .insert(
+          const AppSettingsCompanion(
+            key: Value('net_region'),
+            value: Value('kr'),
+          ),
+        );
+    expect(await db.userDao.savedNetRegion(), isNull);
+  });
+}

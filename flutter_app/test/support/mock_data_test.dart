@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/mock.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/domain/rating_trend.dart';
 import 'package:mai_app/domain/sessions.dart';
+
+import 'mock_data.dart';
 
 void main() {
   test('譜面與最佳成績的數量、對應', () {
@@ -54,7 +55,8 @@ void main() {
 
   test('player', () {
     expect(player.name, 'NIGHTOWL');
-    expect(player.lastSync.isBefore(DateTime.now()), isTrue);
+    expect(player.officialRating, computeB50(bestRecords).total);
+    expect(ratingSnapshots.last.takenAt.isBefore(DateTime.now()), isTrue);
   });
 
   test('假 rating snapshot：固定 seed、最新一筆等於 B50、只漲不跌', () {

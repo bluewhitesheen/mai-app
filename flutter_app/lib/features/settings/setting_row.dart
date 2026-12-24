@@ -6,6 +6,7 @@ import '../../widgets/widgets.dart';
 /// 設定卡裡的一列（原型 `ui.tsx` 的 `Row`）：左邊名稱、右邊目前的值。
 ///
 /// - 有作用的列：值用強調色、右邊有「›」，點了呼叫 [onTap]。
+/// - 沒有 [onTap] 的列：只顯示值，不能點。
 /// - [comingSoon] 的列：值用淡色、右邊標「之後」，點了只跳提示，不會做任何事。
 class SettingRow extends StatelessWidget {
   const SettingRow({super.key, required this.label, this.value, this.onTap})
@@ -61,6 +62,8 @@ class SettingRow extends StatelessWidget {
                           .copyWith(
                             color: comingSoon
                                 ? colors.textMuted
+                                : onTap == null
+                                ? colors.textSecondary
                                 : colors.accent,
                           ),
                     ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/app/theme.dart';
+import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
@@ -14,13 +16,16 @@ import 'package:mai_app/data/net/net_record_parser.dart';
 import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
-import 'package:mai_app/data/songs/song_matcher.dart';
+import 'package:mai_app/data/songs/catalog.dart';
+import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/providers/net_player_provider.dart';
 import 'package:mai_app/providers/net_records_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
 import 'package:mai_app/providers/net_session_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
+
+import '../support/app_overrides.dart';
 
 /// 測試用路由：`/sync` 是真的 [SyncScreen]；`/sync/login` 換成假的頁面
 /// （真的 WebView 在 widget 測試裡跑不起來），用跟 app 一樣的
@@ -108,29 +113,65 @@ NetRecordPageResult _recordPage(
   ],
 );
 
+/// 匯入只有 Song 0～2（DX MASTER，定數 13.0）的歌曲資料。
+Future<CatalogImportResult> _threeSongs(AppDatabase db) =>
+    importCatalogIfChanged(
+      db,
+      loadBytes: () async => utf8.encode(
+        jsonEncode({
+          'formatVersion': catalogFormatVersion,
+          'dataVersion': '2026-12-24+000000000000',
+          'currentVersion': {'jp': 0, 'intl': 0},
+          'versions': [
+            {'name': 'maimai'},
+          ],
+          'songs': [
+            for (var i = 0; i < 3; i++)
+              {
+                'id': 'Song $i',
+                'title': 'Song $i',
+                'artist': 'a',
+                'category': 'maimai',
+                'imageName': '$i.png',
+                'charts': [
+                  {
+                    'type': 'dx',
+                    'difficulty': 'master',
+                    'jp': ['13', 13.0, 0, true],
+                    'intl': ['13', 13.0, 0, true],
+                  },
+                ],
+              },
+          ],
+        }),
+      ),
+      decode: decodeCatalogInline,
+    );
+
+/// 五個難度都抓完的假結果：MASTER 有 [masterPlayed] 首有成績。
+NetRecordsResult _fullResult({int masterPlayed = 1}) => NetRecordsResult(
+  pages: [
+    for (final spec in netRecordPages)
+      _recordPage(
+        spec,
+        played: spec.difficulty == 'master' ? masterPlayed : 0,
+        unplayed: 1,
+      ),
+  ],
+);
+
 Widget _wrap({
   double textScale = 1.0,
   NetPlayerFetcher? fetcher,
   NetRecordsFetcher? recordsFetcher,
+  AppDatabase? db,
 }) => ProviderScope(
   overrides: [
+    // 歌曲資料只有 Song 0～2（DX MASTER）：其他的算對不到。
+    ...testAppOverrides(db: db, importer: _threeSongs),
     netPlayerFetcherProvider.overrideWithValue(fetcher ?? _FakeFetcher()),
     netRecordsFetcherProvider.overrideWithValue(
       recordsFetcher ?? _FakeRecordsFetcher(),
-    ),
-    // 歌曲資料只有 Song 0～2（DX MASTER）：其他的算對不到。
-    netSongMatcherProvider.overrideWith(
-      (ref) async => SongMatcher([
-        for (var i = 0; i < 3; i++)
-          MatchableSong(
-            id: 'Song $i',
-            title: 'Song $i',
-            category: 'maimai',
-            imageName: '',
-            removed: false,
-            charts: const {('dx', 'master')},
-          ),
-      ]),
     ),
   ],
   child: MaterialApp.router(
@@ -456,7 +497,7 @@ void main() {
         _recordPage(specs[4], unplayed: 1),
       ];
       call.completer.complete(NetRecordsResult(pages: pages));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('sync-records-result')), findsOneWidget);
       expect(find.text('BASIC：5 首，有成績 3 筆'), findsOneWidget);
@@ -471,6 +512,8 @@ void main() {
       for (final t in ['Song 0', 'Song 1', 'Song 2', 'Song 3', 'Song 4']) {
         expect(find.text('・$t'), findsOneWidget);
       }
+      expect(find.text('其中 9 筆有成績，會先存著，但不算進 Rating。'), findsOneWidget);
+      expect(find.text('已存進 app：10 筆成績'), findsOneWidget);
       expect(find.byKey(const Key('sync-records-progress')), findsNothing);
       expect(find.byKey(const Key('sync-records-error')), findsNothing);
       expect(enabled(tester, recordsButton()), isTrue);
@@ -500,6 +543,7 @@ void main() {
       expect(find.byKey(const Key('sync-records-error')), findsOneWidget);
       expect(find.textContaining('登入已失效'), findsOneWidget);
       expect(find.textContaining('已抓到 2／5 頁'), findsOneWidget);
+      expect(find.text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
       expect(find.text('BASIC：2 首，有成績 2 筆'), findsOneWidget);
       expect(find.text('共 3 首，有成績 3 筆'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -609,6 +653,109 @@ void main() {
       expect(find.text('抓取成績中…'), findsNothing);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Rating 核對', () {
+    final card = find.byKey(const Key('sync-rating-compare'));
+
+    testWidgets('抓完玩家資料和成績：並列兩個 Rating 和差值；清除登入後還在', (tester) async {
+      tester.view.physicalSize = const Size(400, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final player = _FakeFetcher();
+      final records = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(fetcher: player, recordsFetcher: records));
+      _login(tester, _jpSession);
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, '抓取成績'));
+      await tester.pump();
+      records.calls.single.completer.complete(_fullResult());
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      expect(find.text('Rating 核對（日版）'), findsOneWidget);
+      // 13.0 × 100% × 21.6 = 280
+      expect(find.text('280'), findsOneWidget);
+      expect(find.text('還沒抓'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, '抓取玩家資料'));
+      await tester.pump();
+      player.pending.single.complete(const NetPlayer(name: 'P', rating: 283));
+      await tester.pumpAndSettle();
+      expect(find.text('283'), findsOneWidget);
+      expect(find.text('-3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 清除後選的是國際版：國際版沒有成績，不能顯示日版的
+      await tester.tap(find.text('清除'));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      await _pickRegion(tester, NetRegion.jp);
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+    });
+  });
+
+  testWidgets('同步完在 360x640、字級 1.3 倍不溢出', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final player = _FakeFetcher();
+    final records = _FakeRecordsFetcher();
+    await tester.pumpWidget(
+      _wrap(textScale: 1.3, fetcher: player, recordsFetcher: records),
+    );
+    _login(tester);
+    await tester.pumpAndSettle();
+    final c = _container(tester);
+    unawaited(c.read(netPlayerProvider.notifier).fetch());
+    player.pending.single.complete(
+      const NetPlayer(name: 'ＡＢＣＤＥＦＧＨ', rating: 15234),
+    );
+    await tester.pumpAndSettle();
+    unawaited(c.read(netRecordsProvider.notifier).fetch());
+    records.calls.single.completer.complete(_fullResult());
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.byKey(const Key('sync-rating-compare')), findsOneWidget);
+  });
+
+  testWidgets('抓完但沒有歌曲資料：顯示沒存進去的原因', (tester) async {
+    final fetcher = _FakeRecordsFetcher();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...testAppOverrides(
+            importer: (_) async => const CatalogImportResult(
+              status: CatalogImportStatus.failed,
+              dataVersion: null,
+            ),
+          ),
+          netRecordsFetcherProvider.overrideWithValue(fetcher),
+        ],
+        child: MaterialApp.router(
+          theme: buildMaiTheme(),
+          routerConfig: _router(),
+        ),
+      ),
+    );
+    _login(tester, _jpSession);
+    await tester.pump();
+    final button = find.widgetWithText(FilledButton, '抓取成績');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+    fetcher.calls.single.completer.complete(_fullResult());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sync-records-save-error')), findsOneWidget);
+    expect(find.textContaining('沒有歌曲資料'), findsOneWidget);
+    expect(find.text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
+    expect(find.byKey(const Key('sync-records-saved')), findsNothing);
   });
 
   for (final scale in [1.0, 1.3]) {

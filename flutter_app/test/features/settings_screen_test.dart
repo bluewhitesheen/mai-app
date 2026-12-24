@@ -13,8 +13,8 @@ import 'package:mai_app/providers/net_region_provider.dart';
 
 import '../support/app_overrides.dart';
 
-Widget _wrap(Widget child, {double textScale = 1.0}) => ProviderScope(
-  child: MaterialApp(
+Widget _wrap(Widget child, {double textScale = 1.0}) => withTestProviders(
+  MaterialApp(
     theme: buildMaiTheme(),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -31,6 +31,7 @@ const _rows = {
   '補抓遊玩次數': '逐首抓取',
   '一天的起始時間': '00:00',
   '分場間隔': '30 分鐘',
+  '歌曲資料日期': '2026-12-11',
   '備份與還原': null,
   '清除本機資料': null,
 };
@@ -41,6 +42,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_wrap(const SettingsScreen()));
+    await tester.pumpAndSettle();
 
     expect(find.text('設定'), findsOneWidget);
     for (final group in ['同步', '紀錄', '資料']) {
@@ -51,9 +53,13 @@ void main() {
       expect(row, findsOneWidget, reason: label);
       final widget = tester.widget<SettingRow>(row);
       expect(widget.value, value, reason: label);
-      expect(widget.comingSoon, label != '登入並同步', reason: label);
+      expect(
+        widget.comingSoon,
+        !const {'登入並同步', '歌曲資料日期'}.contains(label),
+        reason: label,
+      );
     }
-    // 「之後」標籤：除了登入並同步以外 6 列都有
+    // 「之後」標籤：除了登入並同步、歌曲資料日期以外 6 列都有
     expect(find.text('之後'), findsNWidgets(6));
     expect(find.textContaining('mai-app'), findsOneWidget);
     expect(tester.takeException(), isNull);

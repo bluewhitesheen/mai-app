@@ -4,7 +4,9 @@
 /// - **目錄資料**（`songs`、`charts`、`versions`、`catalog_meta`）：從我們的精簡格式
 ///   （`assets/catalog.json`，格式見 `flutter_app/README.md`「歌曲資料格式」）
 ///   匯入，可以整批換掉。
-/// - **使用者資料**（`best_records`、`plays`、`rating_snapshots`）：換目錄時不動。
+/// - **使用者資料**（`best_records`、`plays`、`rating_snapshots`、
+///   `player_profiles`、`app_settings`）：換目錄時不動。前四張表都有 `region`
+///   （`NetRegion.name`：`intl`／`jp`），兩區是不同的帳號，資料不能混。
 ///
 /// 兩邊之間不設外鍵（更不設連帶刪除），用文字的自然鍵
 /// `(song_id, type, difficulty)` 關聯。`type`／`difficulty` 存精簡格式的代碼
@@ -137,16 +139,19 @@ class CatalogMeta extends Table {
 /// 各譜面的最佳成績（官方成績清單頁）。
 ///
 /// `song_id` 是 null 表示「未對應」：曲名對不到目錄，換資料後會再對一次。
-/// 已對應的成績 `(song_id, type, difficulty)` 不重複（SQLite 的 unique 允許多個 NULL）。
+/// 已對應的成績 `(region, song_id, type, difficulty)` 不重複（SQLite 的 unique 允許多個 NULL）。
 @DataClassName('DbBestRecord')
 @TableIndex(
   name: 'best_records_chart',
-  columns: {#songId, #type, #difficulty},
+  columns: {#region, #songId, #type, #difficulty},
   unique: true,
 )
-@TableIndex(name: 'best_records_raw_title', columns: {#rawTitle})
+@TableIndex(name: 'best_records_raw_title', columns: {#region, #rawTitle})
 class BestRecords extends Table {
   IntColumn get id => integer().autoIncrement()();
+
+  /// 哪一區的帳號（`NetRegion.name`）
+  TextColumn get region => text()();
   TextColumn get songId => text().nullable()();
   TextColumn get type => text()();
   TextColumn get difficulty => text()();
@@ -175,18 +180,24 @@ class BestRecords extends Table {
 
 /// 每一次遊玩（官方最近遊玩頁，T18）。
 ///
-/// 去重複的鍵：`(played_at, track, raw_title, type, difficulty)`。
+/// 去重複的鍵：`(region, played_at, track, raw_title, type, difficulty)`。
 /// 用原始曲名而不是 song_id，重新對應後鍵也不會變。
 @DataClassName('DbPlay')
 @TableIndex(
   name: 'plays_dedup',
-  columns: {#playedAt, #track, #rawTitle, #type, #difficulty},
+  columns: {#region, #playedAt, #track, #rawTitle, #type, #difficulty},
   unique: true,
 )
-@TableIndex(name: 'plays_chart', columns: {#songId, #type, #difficulty})
-@TableIndex(name: 'plays_played_at', columns: {#playedAt})
+@TableIndex(
+  name: 'plays_chart',
+  columns: {#region, #songId, #type, #difficulty},
+)
+@TableIndex(name: 'plays_played_at', columns: {#region, #playedAt})
 class Plays extends Table {
   IntColumn get id => integer().autoIncrement()();
+
+  /// 哪一區的帳號（`NetRegion.name`）
+  TextColumn get region => text()();
 
   /// 官方頁面上的遊玩時間（精確到分）
   DateTimeColumn get playedAt => dateTime()();
@@ -215,9 +226,12 @@ class Plays extends Table {
 
 /// 每次同步後的 Rating 快照。換目錄時不回頭重算
 @DataClassName('DbRatingSnapshot')
-@TableIndex(name: 'rating_snapshots_taken_at', columns: {#takenAt})
+@TableIndex(name: 'rating_snapshots_taken_at', columns: {#region, #takenAt})
 class RatingSnapshots extends Table {
   IntColumn get id => integer().autoIncrement()();
+
+  /// 哪一區的帳號（`NetRegion.name`）
+  TextColumn get region => text()();
   DateTimeColumn get takenAt => dateTime()();
   IntColumn get total => integer()();
   IntColumn get newTotal => integer()();
@@ -228,4 +242,34 @@ class RatingSnapshots extends Table {
 
   /// 計算時用的目錄版本（`catalog_meta.data_version`）
   TextColumn get catalogDataVersion => text().nullable()();
+}
+
+/// 玩家卡用的玩家資料，每一區最多一列。
+///
+/// 只存畫面需要的欄位；好友代碼、cookie 之類的不存。
+@DataClassName('DbPlayerProfile')
+class PlayerProfiles extends Table {
+  /// 哪一區的帳號（`NetRegion.name`）
+  TextColumn get region => text()();
+  TextColumn get name => text()();
+
+  /// 稱號，頁面上讀不到是 null
+  TextColumn get title => text().nullable()();
+
+  /// 官方頁面顯示的 Rating
+  IntColumn get officialRating => integer()();
+  DateTimeColumn get fetchedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {region};
+}
+
+/// app 設定，一個設定一列（鍵見 `user_dao.dart`）
+@DataClassName('DbAppSetting')
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
 }

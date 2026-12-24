@@ -1,4 +1,4 @@
-// 資料庫 provider：啟動匯入、目前地區的譜面、玩家資料（沒成績時用假資料）。
+// 資料庫 provider：啟動匯入、目前地區的譜面、玩家資料（沒成績時是空的）。
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/db/domain_mapping.dart';
 import 'package:mai_app/data/db/records_dao.dart';
-import 'package:mai_app/data/mock.dart' as mock;
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/domain/rating.dart';
@@ -109,15 +108,33 @@ void main() {
   });
 
   group('userDataProvider', () {
-    test('資料庫沒有成績：整份是假資料', () async {
+    test('沒同步過：是空的，沒有假資料；譜面還是這一區的目錄', () async {
       final c = container();
       final d = await c.read(userDataProvider.future);
-      expect(d.isSample, isTrue);
-      expect(d.bestRecords, mock.bestRecords);
-      expect(d.plays, mock.plays);
-      expect(d.ratingSnapshots, mock.ratingSnapshots);
-      expect(d.charts, mock.charts);
-      expect(d.recordByChartId, hasLength(mock.bestRecords.length));
+      expect(d.region, NetRegion.intl);
+      expect(d.hasRecords, isFalse);
+      expect(d.player, isNull);
+      expect(d.lastSync, isNull);
+      expect(d.bestRecords, isEmpty);
+      expect(d.recordByChartId, isEmpty);
+      expect(d.plays, isEmpty);
+      expect(d.ratingSnapshots, isEmpty);
+      expect(d.charts, await c.read(regionChartsProvider.future));
+    });
+
+    test('只有對不到歌曲資料的成績：也算同步過', () async {
+      await db.recordsDao.upsertBestRecords([
+        const BestRecordInput(
+          songId: null,
+          type: 'dx',
+          difficulty: 'master',
+          achievement: 990000,
+          rawTitle: 'どこにもない曲',
+        ),
+      ], region: NetRegion.intl);
+      final d = await container().read(userDataProvider.future);
+      expect(d.hasRecords, isTrue);
+      expect(d.bestRecords, isEmpty);
     });
 
     test('資料庫有成績：全部讀資料庫，未對應的成績不算、遊玩紀錄對不到也顯示', () async {
@@ -146,7 +163,7 @@ void main() {
           achievement: 990000,
           rawTitle: 'どこにもない曲',
         ),
-      ]);
+      ], region: NetRegion.intl);
       final t = DateTime(2026, 12, 20, 21);
       await db.recordsDao.insertPlays([
         PlayInput(
@@ -168,7 +185,7 @@ void main() {
           rawTitle: 'どこにもない曲',
           rawLevel: '11+',
         ),
-      ]);
+      ], region: NetRegion.intl);
       await db.recordsDao.addRatingSnapshot(
         takenAt: t,
         total: 500,
@@ -176,11 +193,12 @@ void main() {
         oldTotal: 500,
         officialRating: 501,
         catalogDataVersion: sample.dataVersion,
+        region: NetRegion.intl,
       );
 
       final c = container();
       final d = await c.read(userDataProvider.future);
-      expect(d.isSample, isFalse);
+      expect(d.hasRecords, isTrue);
       expect(d.charts, await c.read(regionChartsProvider.future));
 
       expect(d.bestRecords, hasLength(2));
@@ -204,6 +222,7 @@ void main() {
       expect(raw.chart.isConstantEstimated, isTrue);
 
       expect(d.ratingSnapshots, hasLength(1));
+      expect(d.lastSync, t);
       final s = d.ratingSnapshots.single;
       expect(
         (s.takenAt, s.total, s.oldTotal, s.officialRating),
@@ -221,9 +240,9 @@ void main() {
           achievement: 1000000,
           rawTitle: 'Saika',
         ),
-      ]);
+      ], region: NetRegion.intl);
       final d = await container().read(userDataProvider.future);
-      expect(d.isSample, isFalse);
+      expect(d.hasRecords, isTrue);
       expect(d.bestRecords, hasLength(1));
       expect(d.plays, isEmpty);
       expect(d.ratingSnapshots, isEmpty);

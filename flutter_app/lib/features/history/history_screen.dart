@@ -9,8 +9,8 @@ import '../../widgets/widgets.dart';
 import 'session_card.dart';
 
 /// 紀錄分頁（原型 `app/src/app/(tabs)/history.tsx`）：近 7 天統計卡，
-/// 下面是場次清單（新的在前）。資料從 [userDataProvider] 讀（還沒同步過是
-/// 假資料；遊玩紀錄由 T18 寫進資料庫）。
+/// 下面是場次清單（新的在前）。資料從 [userDataProvider] 讀。
+/// 遊玩紀錄由 T18 寫進資料庫，在那之前是空狀態。
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key, this.now, this.data});
 
@@ -121,7 +121,7 @@ class _EmptyHint extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
       child: Text(
-        '還沒有遊玩紀錄。同步後會依時間分成一場一場。',
+        '還沒有遊玩紀錄。目前同步只抓最佳成績，之後的版本才會抓遊玩紀錄。',
         textAlign: TextAlign.center,
         style: AppText.small.copyWith(color: colors.textMuted),
       ),

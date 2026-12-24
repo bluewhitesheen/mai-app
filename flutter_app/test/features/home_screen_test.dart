@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
-import 'package:mai_app/data/mock.dart' as mock;
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/home/heatmap_card.dart';
 import 'package:mai_app/features/home/home_screen.dart';
@@ -11,6 +10,7 @@ import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
 
 import '../support/app_overrides.dart';
+import '../support/mock_data.dart' as mock;
 import '../support/mock_screens.dart';
 
 Widget _wrap(Widget child) => MaterialApp(theme: buildMaiTheme(), home: child);
@@ -33,13 +33,12 @@ Future<void> _scrollToEnd(WidgetTester tester) async {
 void main() {
   final b50 = computeB50(mock.bestRecords);
 
-  testWidgets('首頁顯示玩家名稱、稱號、段位、Rating 與新曲／舊曲', (tester) async {
+  testWidgets('首頁顯示玩家名稱、稱號、Rating 與新曲／舊曲', (tester) async {
     await tester.pumpWidget(_wrap(mockHomeScreen()));
 
     expect(find.text('mai-app'), findsOneWidget);
     expect(find.text(mock.player.name), findsOneWidget);
-    expect(find.text(mock.player.title), findsOneWidget);
-    expect(find.text(mock.player.dan), findsOneWidget);
+    expect(find.text(mock.player.title!), findsOneWidget);
     expect(find.text('${b50.total}'), findsOneWidget);
     expect(find.text('新曲 ${b50.newTotal}\n舊曲 ${b50.oldTotal}'), findsOneWidget);
     expect(find.text('AP 以上'), findsOneWidget);

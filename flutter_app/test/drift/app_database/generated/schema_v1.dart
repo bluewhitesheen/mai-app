@@ -4,7 +4,7 @@
 //
 import 'package:drift/drift.dart';
 
-class Songs extends Table with TableInfo {
+class Songs extends Table with TableInfo<Songs, SongsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -131,8 +131,58 @@ class Songs extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  SongsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SongsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      artist: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      bpm: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bpm'],
+      ),
+      imageName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_name'],
+      )!,
+      versionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version_id'],
+      ),
+      releaseDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}release_date'],
+      ),
+      isLocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}is_locked'],
+      )!,
+      isUtage: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}is_utage'],
+      )!,
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
+      removed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}removed'],
+      )!,
+    );
   }
 
   @override
@@ -146,7 +196,398 @@ class Songs extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class Charts extends Table with TableInfo {
+class SongsData extends DataClass implements Insertable<SongsData> {
+  final String id;
+  final String title;
+  final String artist;
+  final String category;
+  final int? bpm;
+  final String imageName;
+  final int? versionId;
+  final String? releaseDate;
+  final int isLocked;
+  final int isUtage;
+  final String? comment;
+  final int removed;
+  const SongsData({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.category,
+    this.bpm,
+    required this.imageName,
+    this.versionId,
+    this.releaseDate,
+    required this.isLocked,
+    required this.isUtage,
+    this.comment,
+    required this.removed,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['artist'] = Variable<String>(artist);
+    map['category'] = Variable<String>(category);
+    if (!nullToAbsent || bpm != null) {
+      map['bpm'] = Variable<int>(bpm);
+    }
+    map['image_name'] = Variable<String>(imageName);
+    if (!nullToAbsent || versionId != null) {
+      map['version_id'] = Variable<int>(versionId);
+    }
+    if (!nullToAbsent || releaseDate != null) {
+      map['release_date'] = Variable<String>(releaseDate);
+    }
+    map['is_locked'] = Variable<int>(isLocked);
+    map['is_utage'] = Variable<int>(isUtage);
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
+    map['removed'] = Variable<int>(removed);
+    return map;
+  }
+
+  SongsCompanion toCompanion(bool nullToAbsent) {
+    return SongsCompanion(
+      id: Value(id),
+      title: Value(title),
+      artist: Value(artist),
+      category: Value(category),
+      bpm: bpm == null && nullToAbsent ? const Value.absent() : Value(bpm),
+      imageName: Value(imageName),
+      versionId: versionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(versionId),
+      releaseDate: releaseDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(releaseDate),
+      isLocked: Value(isLocked),
+      isUtage: Value(isUtage),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
+      removed: Value(removed),
+    );
+  }
+
+  factory SongsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SongsData(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      artist: serializer.fromJson<String>(json['artist']),
+      category: serializer.fromJson<String>(json['category']),
+      bpm: serializer.fromJson<int?>(json['bpm']),
+      imageName: serializer.fromJson<String>(json['imageName']),
+      versionId: serializer.fromJson<int?>(json['versionId']),
+      releaseDate: serializer.fromJson<String?>(json['releaseDate']),
+      isLocked: serializer.fromJson<int>(json['isLocked']),
+      isUtage: serializer.fromJson<int>(json['isUtage']),
+      comment: serializer.fromJson<String?>(json['comment']),
+      removed: serializer.fromJson<int>(json['removed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'artist': serializer.toJson<String>(artist),
+      'category': serializer.toJson<String>(category),
+      'bpm': serializer.toJson<int?>(bpm),
+      'imageName': serializer.toJson<String>(imageName),
+      'versionId': serializer.toJson<int?>(versionId),
+      'releaseDate': serializer.toJson<String?>(releaseDate),
+      'isLocked': serializer.toJson<int>(isLocked),
+      'isUtage': serializer.toJson<int>(isUtage),
+      'comment': serializer.toJson<String?>(comment),
+      'removed': serializer.toJson<int>(removed),
+    };
+  }
+
+  SongsData copyWith({
+    String? id,
+    String? title,
+    String? artist,
+    String? category,
+    Value<int?> bpm = const Value.absent(),
+    String? imageName,
+    Value<int?> versionId = const Value.absent(),
+    Value<String?> releaseDate = const Value.absent(),
+    int? isLocked,
+    int? isUtage,
+    Value<String?> comment = const Value.absent(),
+    int? removed,
+  }) => SongsData(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    artist: artist ?? this.artist,
+    category: category ?? this.category,
+    bpm: bpm.present ? bpm.value : this.bpm,
+    imageName: imageName ?? this.imageName,
+    versionId: versionId.present ? versionId.value : this.versionId,
+    releaseDate: releaseDate.present ? releaseDate.value : this.releaseDate,
+    isLocked: isLocked ?? this.isLocked,
+    isUtage: isUtage ?? this.isUtage,
+    comment: comment.present ? comment.value : this.comment,
+    removed: removed ?? this.removed,
+  );
+  SongsData copyWithCompanion(SongsCompanion data) {
+    return SongsData(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      artist: data.artist.present ? data.artist.value : this.artist,
+      category: data.category.present ? data.category.value : this.category,
+      bpm: data.bpm.present ? data.bpm.value : this.bpm,
+      imageName: data.imageName.present ? data.imageName.value : this.imageName,
+      versionId: data.versionId.present ? data.versionId.value : this.versionId,
+      releaseDate: data.releaseDate.present
+          ? data.releaseDate.value
+          : this.releaseDate,
+      isLocked: data.isLocked.present ? data.isLocked.value : this.isLocked,
+      isUtage: data.isUtage.present ? data.isUtage.value : this.isUtage,
+      comment: data.comment.present ? data.comment.value : this.comment,
+      removed: data.removed.present ? data.removed.value : this.removed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SongsData(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('artist: $artist, ')
+          ..write('category: $category, ')
+          ..write('bpm: $bpm, ')
+          ..write('imageName: $imageName, ')
+          ..write('versionId: $versionId, ')
+          ..write('releaseDate: $releaseDate, ')
+          ..write('isLocked: $isLocked, ')
+          ..write('isUtage: $isUtage, ')
+          ..write('comment: $comment, ')
+          ..write('removed: $removed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    artist,
+    category,
+    bpm,
+    imageName,
+    versionId,
+    releaseDate,
+    isLocked,
+    isUtage,
+    comment,
+    removed,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SongsData &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.artist == this.artist &&
+          other.category == this.category &&
+          other.bpm == this.bpm &&
+          other.imageName == this.imageName &&
+          other.versionId == this.versionId &&
+          other.releaseDate == this.releaseDate &&
+          other.isLocked == this.isLocked &&
+          other.isUtage == this.isUtage &&
+          other.comment == this.comment &&
+          other.removed == this.removed);
+}
+
+class SongsCompanion extends UpdateCompanion<SongsData> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> artist;
+  final Value<String> category;
+  final Value<int?> bpm;
+  final Value<String> imageName;
+  final Value<int?> versionId;
+  final Value<String?> releaseDate;
+  final Value<int> isLocked;
+  final Value<int> isUtage;
+  final Value<String?> comment;
+  final Value<int> removed;
+  final Value<int> rowid;
+  const SongsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.artist = const Value.absent(),
+    this.category = const Value.absent(),
+    this.bpm = const Value.absent(),
+    this.imageName = const Value.absent(),
+    this.versionId = const Value.absent(),
+    this.releaseDate = const Value.absent(),
+    this.isLocked = const Value.absent(),
+    this.isUtage = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.removed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SongsCompanion.insert({
+    required String id,
+    required String title,
+    required String artist,
+    required String category,
+    this.bpm = const Value.absent(),
+    required String imageName,
+    this.versionId = const Value.absent(),
+    this.releaseDate = const Value.absent(),
+    this.isLocked = const Value.absent(),
+    this.isUtage = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.removed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       artist = Value(artist),
+       category = Value(category),
+       imageName = Value(imageName);
+  static Insertable<SongsData> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? artist,
+    Expression<String>? category,
+    Expression<int>? bpm,
+    Expression<String>? imageName,
+    Expression<int>? versionId,
+    Expression<String>? releaseDate,
+    Expression<int>? isLocked,
+    Expression<int>? isUtage,
+    Expression<String>? comment,
+    Expression<int>? removed,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (artist != null) 'artist': artist,
+      if (category != null) 'category': category,
+      if (bpm != null) 'bpm': bpm,
+      if (imageName != null) 'image_name': imageName,
+      if (versionId != null) 'version_id': versionId,
+      if (releaseDate != null) 'release_date': releaseDate,
+      if (isLocked != null) 'is_locked': isLocked,
+      if (isUtage != null) 'is_utage': isUtage,
+      if (comment != null) 'comment': comment,
+      if (removed != null) 'removed': removed,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SongsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? artist,
+    Value<String>? category,
+    Value<int?>? bpm,
+    Value<String>? imageName,
+    Value<int?>? versionId,
+    Value<String?>? releaseDate,
+    Value<int>? isLocked,
+    Value<int>? isUtage,
+    Value<String?>? comment,
+    Value<int>? removed,
+    Value<int>? rowid,
+  }) {
+    return SongsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      category: category ?? this.category,
+      bpm: bpm ?? this.bpm,
+      imageName: imageName ?? this.imageName,
+      versionId: versionId ?? this.versionId,
+      releaseDate: releaseDate ?? this.releaseDate,
+      isLocked: isLocked ?? this.isLocked,
+      isUtage: isUtage ?? this.isUtage,
+      comment: comment ?? this.comment,
+      removed: removed ?? this.removed,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (artist.present) {
+      map['artist'] = Variable<String>(artist.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (bpm.present) {
+      map['bpm'] = Variable<int>(bpm.value);
+    }
+    if (imageName.present) {
+      map['image_name'] = Variable<String>(imageName.value);
+    }
+    if (versionId.present) {
+      map['version_id'] = Variable<int>(versionId.value);
+    }
+    if (releaseDate.present) {
+      map['release_date'] = Variable<String>(releaseDate.value);
+    }
+    if (isLocked.present) {
+      map['is_locked'] = Variable<int>(isLocked.value);
+    }
+    if (isUtage.present) {
+      map['is_utage'] = Variable<int>(isUtage.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
+    if (removed.present) {
+      map['removed'] = Variable<int>(removed.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SongsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('artist: $artist, ')
+          ..write('category: $category, ')
+          ..write('bpm: $bpm, ')
+          ..write('imageName: $imageName, ')
+          ..write('versionId: $versionId, ')
+          ..write('releaseDate: $releaseDate, ')
+          ..write('isLocked: $isLocked, ')
+          ..write('isUtage: $isUtage, ')
+          ..write('comment: $comment, ')
+          ..write('removed: $removed, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Charts extends Table with TableInfo<Charts, ChartsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -291,8 +732,66 @@ class Charts extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {songId, type, difficulty};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  ChartsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChartsData(
+      songId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      difficulty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}difficulty'],
+      )!,
+      levelJp: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level_jp'],
+      )!,
+      constantJp: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}constant_jp'],
+      ),
+      versionJpId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version_jp_id'],
+      ),
+      inJp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}in_jp'],
+      )!,
+      levelIntl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level_intl'],
+      )!,
+      constantIntl: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}constant_intl'],
+      ),
+      versionIntlId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version_intl_id'],
+      ),
+      inIntl: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}in_intl'],
+      )!,
+      isNewJp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}is_new_jp'],
+      )!,
+      isNewIntl: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}is_new_intl'],
+      )!,
+      removed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}removed'],
+      )!,
+    );
   }
 
   @override
@@ -308,7 +807,458 @@ class Charts extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class Versions extends Table with TableInfo {
+class ChartsData extends DataClass implements Insertable<ChartsData> {
+  final String songId;
+  final String type;
+  final String difficulty;
+  final String levelJp;
+  final double? constantJp;
+  final int? versionJpId;
+  final int inJp;
+  final String levelIntl;
+  final double? constantIntl;
+  final int? versionIntlId;
+  final int inIntl;
+  final int isNewJp;
+  final int isNewIntl;
+  final int removed;
+  const ChartsData({
+    required this.songId,
+    required this.type,
+    required this.difficulty,
+    required this.levelJp,
+    this.constantJp,
+    this.versionJpId,
+    required this.inJp,
+    required this.levelIntl,
+    this.constantIntl,
+    this.versionIntlId,
+    required this.inIntl,
+    required this.isNewJp,
+    required this.isNewIntl,
+    required this.removed,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['song_id'] = Variable<String>(songId);
+    map['type'] = Variable<String>(type);
+    map['difficulty'] = Variable<String>(difficulty);
+    map['level_jp'] = Variable<String>(levelJp);
+    if (!nullToAbsent || constantJp != null) {
+      map['constant_jp'] = Variable<double>(constantJp);
+    }
+    if (!nullToAbsent || versionJpId != null) {
+      map['version_jp_id'] = Variable<int>(versionJpId);
+    }
+    map['in_jp'] = Variable<int>(inJp);
+    map['level_intl'] = Variable<String>(levelIntl);
+    if (!nullToAbsent || constantIntl != null) {
+      map['constant_intl'] = Variable<double>(constantIntl);
+    }
+    if (!nullToAbsent || versionIntlId != null) {
+      map['version_intl_id'] = Variable<int>(versionIntlId);
+    }
+    map['in_intl'] = Variable<int>(inIntl);
+    map['is_new_jp'] = Variable<int>(isNewJp);
+    map['is_new_intl'] = Variable<int>(isNewIntl);
+    map['removed'] = Variable<int>(removed);
+    return map;
+  }
+
+  ChartsCompanion toCompanion(bool nullToAbsent) {
+    return ChartsCompanion(
+      songId: Value(songId),
+      type: Value(type),
+      difficulty: Value(difficulty),
+      levelJp: Value(levelJp),
+      constantJp: constantJp == null && nullToAbsent
+          ? const Value.absent()
+          : Value(constantJp),
+      versionJpId: versionJpId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(versionJpId),
+      inJp: Value(inJp),
+      levelIntl: Value(levelIntl),
+      constantIntl: constantIntl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(constantIntl),
+      versionIntlId: versionIntlId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(versionIntlId),
+      inIntl: Value(inIntl),
+      isNewJp: Value(isNewJp),
+      isNewIntl: Value(isNewIntl),
+      removed: Value(removed),
+    );
+  }
+
+  factory ChartsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChartsData(
+      songId: serializer.fromJson<String>(json['songId']),
+      type: serializer.fromJson<String>(json['type']),
+      difficulty: serializer.fromJson<String>(json['difficulty']),
+      levelJp: serializer.fromJson<String>(json['levelJp']),
+      constantJp: serializer.fromJson<double?>(json['constantJp']),
+      versionJpId: serializer.fromJson<int?>(json['versionJpId']),
+      inJp: serializer.fromJson<int>(json['inJp']),
+      levelIntl: serializer.fromJson<String>(json['levelIntl']),
+      constantIntl: serializer.fromJson<double?>(json['constantIntl']),
+      versionIntlId: serializer.fromJson<int?>(json['versionIntlId']),
+      inIntl: serializer.fromJson<int>(json['inIntl']),
+      isNewJp: serializer.fromJson<int>(json['isNewJp']),
+      isNewIntl: serializer.fromJson<int>(json['isNewIntl']),
+      removed: serializer.fromJson<int>(json['removed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'songId': serializer.toJson<String>(songId),
+      'type': serializer.toJson<String>(type),
+      'difficulty': serializer.toJson<String>(difficulty),
+      'levelJp': serializer.toJson<String>(levelJp),
+      'constantJp': serializer.toJson<double?>(constantJp),
+      'versionJpId': serializer.toJson<int?>(versionJpId),
+      'inJp': serializer.toJson<int>(inJp),
+      'levelIntl': serializer.toJson<String>(levelIntl),
+      'constantIntl': serializer.toJson<double?>(constantIntl),
+      'versionIntlId': serializer.toJson<int?>(versionIntlId),
+      'inIntl': serializer.toJson<int>(inIntl),
+      'isNewJp': serializer.toJson<int>(isNewJp),
+      'isNewIntl': serializer.toJson<int>(isNewIntl),
+      'removed': serializer.toJson<int>(removed),
+    };
+  }
+
+  ChartsData copyWith({
+    String? songId,
+    String? type,
+    String? difficulty,
+    String? levelJp,
+    Value<double?> constantJp = const Value.absent(),
+    Value<int?> versionJpId = const Value.absent(),
+    int? inJp,
+    String? levelIntl,
+    Value<double?> constantIntl = const Value.absent(),
+    Value<int?> versionIntlId = const Value.absent(),
+    int? inIntl,
+    int? isNewJp,
+    int? isNewIntl,
+    int? removed,
+  }) => ChartsData(
+    songId: songId ?? this.songId,
+    type: type ?? this.type,
+    difficulty: difficulty ?? this.difficulty,
+    levelJp: levelJp ?? this.levelJp,
+    constantJp: constantJp.present ? constantJp.value : this.constantJp,
+    versionJpId: versionJpId.present ? versionJpId.value : this.versionJpId,
+    inJp: inJp ?? this.inJp,
+    levelIntl: levelIntl ?? this.levelIntl,
+    constantIntl: constantIntl.present ? constantIntl.value : this.constantIntl,
+    versionIntlId: versionIntlId.present
+        ? versionIntlId.value
+        : this.versionIntlId,
+    inIntl: inIntl ?? this.inIntl,
+    isNewJp: isNewJp ?? this.isNewJp,
+    isNewIntl: isNewIntl ?? this.isNewIntl,
+    removed: removed ?? this.removed,
+  );
+  ChartsData copyWithCompanion(ChartsCompanion data) {
+    return ChartsData(
+      songId: data.songId.present ? data.songId.value : this.songId,
+      type: data.type.present ? data.type.value : this.type,
+      difficulty: data.difficulty.present
+          ? data.difficulty.value
+          : this.difficulty,
+      levelJp: data.levelJp.present ? data.levelJp.value : this.levelJp,
+      constantJp: data.constantJp.present
+          ? data.constantJp.value
+          : this.constantJp,
+      versionJpId: data.versionJpId.present
+          ? data.versionJpId.value
+          : this.versionJpId,
+      inJp: data.inJp.present ? data.inJp.value : this.inJp,
+      levelIntl: data.levelIntl.present ? data.levelIntl.value : this.levelIntl,
+      constantIntl: data.constantIntl.present
+          ? data.constantIntl.value
+          : this.constantIntl,
+      versionIntlId: data.versionIntlId.present
+          ? data.versionIntlId.value
+          : this.versionIntlId,
+      inIntl: data.inIntl.present ? data.inIntl.value : this.inIntl,
+      isNewJp: data.isNewJp.present ? data.isNewJp.value : this.isNewJp,
+      isNewIntl: data.isNewIntl.present ? data.isNewIntl.value : this.isNewIntl,
+      removed: data.removed.present ? data.removed.value : this.removed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChartsData(')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('levelJp: $levelJp, ')
+          ..write('constantJp: $constantJp, ')
+          ..write('versionJpId: $versionJpId, ')
+          ..write('inJp: $inJp, ')
+          ..write('levelIntl: $levelIntl, ')
+          ..write('constantIntl: $constantIntl, ')
+          ..write('versionIntlId: $versionIntlId, ')
+          ..write('inIntl: $inIntl, ')
+          ..write('isNewJp: $isNewJp, ')
+          ..write('isNewIntl: $isNewIntl, ')
+          ..write('removed: $removed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    songId,
+    type,
+    difficulty,
+    levelJp,
+    constantJp,
+    versionJpId,
+    inJp,
+    levelIntl,
+    constantIntl,
+    versionIntlId,
+    inIntl,
+    isNewJp,
+    isNewIntl,
+    removed,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChartsData &&
+          other.songId == this.songId &&
+          other.type == this.type &&
+          other.difficulty == this.difficulty &&
+          other.levelJp == this.levelJp &&
+          other.constantJp == this.constantJp &&
+          other.versionJpId == this.versionJpId &&
+          other.inJp == this.inJp &&
+          other.levelIntl == this.levelIntl &&
+          other.constantIntl == this.constantIntl &&
+          other.versionIntlId == this.versionIntlId &&
+          other.inIntl == this.inIntl &&
+          other.isNewJp == this.isNewJp &&
+          other.isNewIntl == this.isNewIntl &&
+          other.removed == this.removed);
+}
+
+class ChartsCompanion extends UpdateCompanion<ChartsData> {
+  final Value<String> songId;
+  final Value<String> type;
+  final Value<String> difficulty;
+  final Value<String> levelJp;
+  final Value<double?> constantJp;
+  final Value<int?> versionJpId;
+  final Value<int> inJp;
+  final Value<String> levelIntl;
+  final Value<double?> constantIntl;
+  final Value<int?> versionIntlId;
+  final Value<int> inIntl;
+  final Value<int> isNewJp;
+  final Value<int> isNewIntl;
+  final Value<int> removed;
+  final Value<int> rowid;
+  const ChartsCompanion({
+    this.songId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.levelJp = const Value.absent(),
+    this.constantJp = const Value.absent(),
+    this.versionJpId = const Value.absent(),
+    this.inJp = const Value.absent(),
+    this.levelIntl = const Value.absent(),
+    this.constantIntl = const Value.absent(),
+    this.versionIntlId = const Value.absent(),
+    this.inIntl = const Value.absent(),
+    this.isNewJp = const Value.absent(),
+    this.isNewIntl = const Value.absent(),
+    this.removed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChartsCompanion.insert({
+    required String songId,
+    required String type,
+    required String difficulty,
+    required String levelJp,
+    this.constantJp = const Value.absent(),
+    this.versionJpId = const Value.absent(),
+    required int inJp,
+    required String levelIntl,
+    this.constantIntl = const Value.absent(),
+    this.versionIntlId = const Value.absent(),
+    required int inIntl,
+    this.isNewJp = const Value.absent(),
+    this.isNewIntl = const Value.absent(),
+    this.removed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : songId = Value(songId),
+       type = Value(type),
+       difficulty = Value(difficulty),
+       levelJp = Value(levelJp),
+       inJp = Value(inJp),
+       levelIntl = Value(levelIntl),
+       inIntl = Value(inIntl);
+  static Insertable<ChartsData> custom({
+    Expression<String>? songId,
+    Expression<String>? type,
+    Expression<String>? difficulty,
+    Expression<String>? levelJp,
+    Expression<double>? constantJp,
+    Expression<int>? versionJpId,
+    Expression<int>? inJp,
+    Expression<String>? levelIntl,
+    Expression<double>? constantIntl,
+    Expression<int>? versionIntlId,
+    Expression<int>? inIntl,
+    Expression<int>? isNewJp,
+    Expression<int>? isNewIntl,
+    Expression<int>? removed,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (songId != null) 'song_id': songId,
+      if (type != null) 'type': type,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (levelJp != null) 'level_jp': levelJp,
+      if (constantJp != null) 'constant_jp': constantJp,
+      if (versionJpId != null) 'version_jp_id': versionJpId,
+      if (inJp != null) 'in_jp': inJp,
+      if (levelIntl != null) 'level_intl': levelIntl,
+      if (constantIntl != null) 'constant_intl': constantIntl,
+      if (versionIntlId != null) 'version_intl_id': versionIntlId,
+      if (inIntl != null) 'in_intl': inIntl,
+      if (isNewJp != null) 'is_new_jp': isNewJp,
+      if (isNewIntl != null) 'is_new_intl': isNewIntl,
+      if (removed != null) 'removed': removed,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChartsCompanion copyWith({
+    Value<String>? songId,
+    Value<String>? type,
+    Value<String>? difficulty,
+    Value<String>? levelJp,
+    Value<double?>? constantJp,
+    Value<int?>? versionJpId,
+    Value<int>? inJp,
+    Value<String>? levelIntl,
+    Value<double?>? constantIntl,
+    Value<int?>? versionIntlId,
+    Value<int>? inIntl,
+    Value<int>? isNewJp,
+    Value<int>? isNewIntl,
+    Value<int>? removed,
+    Value<int>? rowid,
+  }) {
+    return ChartsCompanion(
+      songId: songId ?? this.songId,
+      type: type ?? this.type,
+      difficulty: difficulty ?? this.difficulty,
+      levelJp: levelJp ?? this.levelJp,
+      constantJp: constantJp ?? this.constantJp,
+      versionJpId: versionJpId ?? this.versionJpId,
+      inJp: inJp ?? this.inJp,
+      levelIntl: levelIntl ?? this.levelIntl,
+      constantIntl: constantIntl ?? this.constantIntl,
+      versionIntlId: versionIntlId ?? this.versionIntlId,
+      inIntl: inIntl ?? this.inIntl,
+      isNewJp: isNewJp ?? this.isNewJp,
+      isNewIntl: isNewIntl ?? this.isNewIntl,
+      removed: removed ?? this.removed,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (songId.present) {
+      map['song_id'] = Variable<String>(songId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<String>(difficulty.value);
+    }
+    if (levelJp.present) {
+      map['level_jp'] = Variable<String>(levelJp.value);
+    }
+    if (constantJp.present) {
+      map['constant_jp'] = Variable<double>(constantJp.value);
+    }
+    if (versionJpId.present) {
+      map['version_jp_id'] = Variable<int>(versionJpId.value);
+    }
+    if (inJp.present) {
+      map['in_jp'] = Variable<int>(inJp.value);
+    }
+    if (levelIntl.present) {
+      map['level_intl'] = Variable<String>(levelIntl.value);
+    }
+    if (constantIntl.present) {
+      map['constant_intl'] = Variable<double>(constantIntl.value);
+    }
+    if (versionIntlId.present) {
+      map['version_intl_id'] = Variable<int>(versionIntlId.value);
+    }
+    if (inIntl.present) {
+      map['in_intl'] = Variable<int>(inIntl.value);
+    }
+    if (isNewJp.present) {
+      map['is_new_jp'] = Variable<int>(isNewJp.value);
+    }
+    if (isNewIntl.present) {
+      map['is_new_intl'] = Variable<int>(isNewIntl.value);
+    }
+    if (removed.present) {
+      map['removed'] = Variable<int>(removed.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChartsCompanion(')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('levelJp: $levelJp, ')
+          ..write('constantJp: $constantJp, ')
+          ..write('versionJpId: $versionJpId, ')
+          ..write('inJp: $inJp, ')
+          ..write('levelIntl: $levelIntl, ')
+          ..write('constantIntl: $constantIntl, ')
+          ..write('versionIntlId: $versionIntlId, ')
+          ..write('inIntl: $inIntl, ')
+          ..write('isNewJp: $isNewJp, ')
+          ..write('isNewIntl: $isNewIntl, ')
+          ..write('removed: $removed, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Versions extends Table with TableInfo<Versions, VersionsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -355,8 +1305,26 @@ class Versions extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  VersionsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VersionsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      abbr: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}abbr'],
+      ),
+      releaseDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}release_date'],
+      ),
+    );
   }
 
   @override
@@ -370,7 +1338,186 @@ class Versions extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class CatalogMeta extends Table with TableInfo {
+class VersionsData extends DataClass implements Insertable<VersionsData> {
+  final int id;
+  final String name;
+  final String? abbr;
+  final String? releaseDate;
+  const VersionsData({
+    required this.id,
+    required this.name,
+    this.abbr,
+    this.releaseDate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || abbr != null) {
+      map['abbr'] = Variable<String>(abbr);
+    }
+    if (!nullToAbsent || releaseDate != null) {
+      map['release_date'] = Variable<String>(releaseDate);
+    }
+    return map;
+  }
+
+  VersionsCompanion toCompanion(bool nullToAbsent) {
+    return VersionsCompanion(
+      id: Value(id),
+      name: Value(name),
+      abbr: abbr == null && nullToAbsent ? const Value.absent() : Value(abbr),
+      releaseDate: releaseDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(releaseDate),
+    );
+  }
+
+  factory VersionsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VersionsData(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      abbr: serializer.fromJson<String?>(json['abbr']),
+      releaseDate: serializer.fromJson<String?>(json['releaseDate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'abbr': serializer.toJson<String?>(abbr),
+      'releaseDate': serializer.toJson<String?>(releaseDate),
+    };
+  }
+
+  VersionsData copyWith({
+    int? id,
+    String? name,
+    Value<String?> abbr = const Value.absent(),
+    Value<String?> releaseDate = const Value.absent(),
+  }) => VersionsData(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    abbr: abbr.present ? abbr.value : this.abbr,
+    releaseDate: releaseDate.present ? releaseDate.value : this.releaseDate,
+  );
+  VersionsData copyWithCompanion(VersionsCompanion data) {
+    return VersionsData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      abbr: data.abbr.present ? data.abbr.value : this.abbr,
+      releaseDate: data.releaseDate.present
+          ? data.releaseDate.value
+          : this.releaseDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VersionsData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('abbr: $abbr, ')
+          ..write('releaseDate: $releaseDate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, abbr, releaseDate);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VersionsData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.abbr == this.abbr &&
+          other.releaseDate == this.releaseDate);
+}
+
+class VersionsCompanion extends UpdateCompanion<VersionsData> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String?> abbr;
+  final Value<String?> releaseDate;
+  const VersionsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.abbr = const Value.absent(),
+    this.releaseDate = const Value.absent(),
+  });
+  VersionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.abbr = const Value.absent(),
+    this.releaseDate = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<VersionsData> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? abbr,
+    Expression<String>? releaseDate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (abbr != null) 'abbr': abbr,
+      if (releaseDate != null) 'release_date': releaseDate,
+    });
+  }
+
+  VersionsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String?>? abbr,
+    Value<String?>? releaseDate,
+  }) {
+    return VersionsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      abbr: abbr ?? this.abbr,
+      releaseDate: releaseDate ?? this.releaseDate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (abbr.present) {
+      map['abbr'] = Variable<String>(abbr.value);
+    }
+    if (releaseDate.present) {
+      map['release_date'] = Variable<String>(releaseDate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VersionsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('abbr: $abbr, ')
+          ..write('releaseDate: $releaseDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class CatalogMeta extends Table with TableInfo<CatalogMeta, CatalogMetaData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -476,8 +1623,50 @@ class CatalogMeta extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  CatalogMetaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CatalogMetaData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      dataVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data_version'],
+      )!,
+      formatVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}format_version'],
+      )!,
+      sourceDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_date'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      importedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}imported_at'],
+      )!,
+      songCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}song_count'],
+      )!,
+      chartCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chart_count'],
+      )!,
+      currentVersionJpId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}current_version_jp_id'],
+      ),
+      currentVersionIntlId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}current_version_intl_id'],
+      ),
+    );
   }
 
   @override
@@ -491,7 +1680,362 @@ class CatalogMeta extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class BestRecords extends Table with TableInfo {
+class CatalogMetaData extends DataClass implements Insertable<CatalogMetaData> {
+  final int id;
+  final String dataVersion;
+  final int formatVersion;
+  final String? sourceDate;
+  final String source;
+  final int importedAt;
+  final int songCount;
+  final int chartCount;
+  final int? currentVersionJpId;
+  final int? currentVersionIntlId;
+  const CatalogMetaData({
+    required this.id,
+    required this.dataVersion,
+    required this.formatVersion,
+    this.sourceDate,
+    required this.source,
+    required this.importedAt,
+    required this.songCount,
+    required this.chartCount,
+    this.currentVersionJpId,
+    this.currentVersionIntlId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['data_version'] = Variable<String>(dataVersion);
+    map['format_version'] = Variable<int>(formatVersion);
+    if (!nullToAbsent || sourceDate != null) {
+      map['source_date'] = Variable<String>(sourceDate);
+    }
+    map['source'] = Variable<String>(source);
+    map['imported_at'] = Variable<int>(importedAt);
+    map['song_count'] = Variable<int>(songCount);
+    map['chart_count'] = Variable<int>(chartCount);
+    if (!nullToAbsent || currentVersionJpId != null) {
+      map['current_version_jp_id'] = Variable<int>(currentVersionJpId);
+    }
+    if (!nullToAbsent || currentVersionIntlId != null) {
+      map['current_version_intl_id'] = Variable<int>(currentVersionIntlId);
+    }
+    return map;
+  }
+
+  CatalogMetaCompanion toCompanion(bool nullToAbsent) {
+    return CatalogMetaCompanion(
+      id: Value(id),
+      dataVersion: Value(dataVersion),
+      formatVersion: Value(formatVersion),
+      sourceDate: sourceDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceDate),
+      source: Value(source),
+      importedAt: Value(importedAt),
+      songCount: Value(songCount),
+      chartCount: Value(chartCount),
+      currentVersionJpId: currentVersionJpId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currentVersionJpId),
+      currentVersionIntlId: currentVersionIntlId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currentVersionIntlId),
+    );
+  }
+
+  factory CatalogMetaData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CatalogMetaData(
+      id: serializer.fromJson<int>(json['id']),
+      dataVersion: serializer.fromJson<String>(json['dataVersion']),
+      formatVersion: serializer.fromJson<int>(json['formatVersion']),
+      sourceDate: serializer.fromJson<String?>(json['sourceDate']),
+      source: serializer.fromJson<String>(json['source']),
+      importedAt: serializer.fromJson<int>(json['importedAt']),
+      songCount: serializer.fromJson<int>(json['songCount']),
+      chartCount: serializer.fromJson<int>(json['chartCount']),
+      currentVersionJpId: serializer.fromJson<int?>(json['currentVersionJpId']),
+      currentVersionIntlId: serializer.fromJson<int?>(
+        json['currentVersionIntlId'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'dataVersion': serializer.toJson<String>(dataVersion),
+      'formatVersion': serializer.toJson<int>(formatVersion),
+      'sourceDate': serializer.toJson<String?>(sourceDate),
+      'source': serializer.toJson<String>(source),
+      'importedAt': serializer.toJson<int>(importedAt),
+      'songCount': serializer.toJson<int>(songCount),
+      'chartCount': serializer.toJson<int>(chartCount),
+      'currentVersionJpId': serializer.toJson<int?>(currentVersionJpId),
+      'currentVersionIntlId': serializer.toJson<int?>(currentVersionIntlId),
+    };
+  }
+
+  CatalogMetaData copyWith({
+    int? id,
+    String? dataVersion,
+    int? formatVersion,
+    Value<String?> sourceDate = const Value.absent(),
+    String? source,
+    int? importedAt,
+    int? songCount,
+    int? chartCount,
+    Value<int?> currentVersionJpId = const Value.absent(),
+    Value<int?> currentVersionIntlId = const Value.absent(),
+  }) => CatalogMetaData(
+    id: id ?? this.id,
+    dataVersion: dataVersion ?? this.dataVersion,
+    formatVersion: formatVersion ?? this.formatVersion,
+    sourceDate: sourceDate.present ? sourceDate.value : this.sourceDate,
+    source: source ?? this.source,
+    importedAt: importedAt ?? this.importedAt,
+    songCount: songCount ?? this.songCount,
+    chartCount: chartCount ?? this.chartCount,
+    currentVersionJpId: currentVersionJpId.present
+        ? currentVersionJpId.value
+        : this.currentVersionJpId,
+    currentVersionIntlId: currentVersionIntlId.present
+        ? currentVersionIntlId.value
+        : this.currentVersionIntlId,
+  );
+  CatalogMetaData copyWithCompanion(CatalogMetaCompanion data) {
+    return CatalogMetaData(
+      id: data.id.present ? data.id.value : this.id,
+      dataVersion: data.dataVersion.present
+          ? data.dataVersion.value
+          : this.dataVersion,
+      formatVersion: data.formatVersion.present
+          ? data.formatVersion.value
+          : this.formatVersion,
+      sourceDate: data.sourceDate.present
+          ? data.sourceDate.value
+          : this.sourceDate,
+      source: data.source.present ? data.source.value : this.source,
+      importedAt: data.importedAt.present
+          ? data.importedAt.value
+          : this.importedAt,
+      songCount: data.songCount.present ? data.songCount.value : this.songCount,
+      chartCount: data.chartCount.present
+          ? data.chartCount.value
+          : this.chartCount,
+      currentVersionJpId: data.currentVersionJpId.present
+          ? data.currentVersionJpId.value
+          : this.currentVersionJpId,
+      currentVersionIntlId: data.currentVersionIntlId.present
+          ? data.currentVersionIntlId.value
+          : this.currentVersionIntlId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatalogMetaData(')
+          ..write('id: $id, ')
+          ..write('dataVersion: $dataVersion, ')
+          ..write('formatVersion: $formatVersion, ')
+          ..write('sourceDate: $sourceDate, ')
+          ..write('source: $source, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('songCount: $songCount, ')
+          ..write('chartCount: $chartCount, ')
+          ..write('currentVersionJpId: $currentVersionJpId, ')
+          ..write('currentVersionIntlId: $currentVersionIntlId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    dataVersion,
+    formatVersion,
+    sourceDate,
+    source,
+    importedAt,
+    songCount,
+    chartCount,
+    currentVersionJpId,
+    currentVersionIntlId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CatalogMetaData &&
+          other.id == this.id &&
+          other.dataVersion == this.dataVersion &&
+          other.formatVersion == this.formatVersion &&
+          other.sourceDate == this.sourceDate &&
+          other.source == this.source &&
+          other.importedAt == this.importedAt &&
+          other.songCount == this.songCount &&
+          other.chartCount == this.chartCount &&
+          other.currentVersionJpId == this.currentVersionJpId &&
+          other.currentVersionIntlId == this.currentVersionIntlId);
+}
+
+class CatalogMetaCompanion extends UpdateCompanion<CatalogMetaData> {
+  final Value<int> id;
+  final Value<String> dataVersion;
+  final Value<int> formatVersion;
+  final Value<String?> sourceDate;
+  final Value<String> source;
+  final Value<int> importedAt;
+  final Value<int> songCount;
+  final Value<int> chartCount;
+  final Value<int?> currentVersionJpId;
+  final Value<int?> currentVersionIntlId;
+  const CatalogMetaCompanion({
+    this.id = const Value.absent(),
+    this.dataVersion = const Value.absent(),
+    this.formatVersion = const Value.absent(),
+    this.sourceDate = const Value.absent(),
+    this.source = const Value.absent(),
+    this.importedAt = const Value.absent(),
+    this.songCount = const Value.absent(),
+    this.chartCount = const Value.absent(),
+    this.currentVersionJpId = const Value.absent(),
+    this.currentVersionIntlId = const Value.absent(),
+  });
+  CatalogMetaCompanion.insert({
+    this.id = const Value.absent(),
+    required String dataVersion,
+    required int formatVersion,
+    this.sourceDate = const Value.absent(),
+    required String source,
+    required int importedAt,
+    required int songCount,
+    required int chartCount,
+    this.currentVersionJpId = const Value.absent(),
+    this.currentVersionIntlId = const Value.absent(),
+  }) : dataVersion = Value(dataVersion),
+       formatVersion = Value(formatVersion),
+       source = Value(source),
+       importedAt = Value(importedAt),
+       songCount = Value(songCount),
+       chartCount = Value(chartCount);
+  static Insertable<CatalogMetaData> custom({
+    Expression<int>? id,
+    Expression<String>? dataVersion,
+    Expression<int>? formatVersion,
+    Expression<String>? sourceDate,
+    Expression<String>? source,
+    Expression<int>? importedAt,
+    Expression<int>? songCount,
+    Expression<int>? chartCount,
+    Expression<int>? currentVersionJpId,
+    Expression<int>? currentVersionIntlId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (dataVersion != null) 'data_version': dataVersion,
+      if (formatVersion != null) 'format_version': formatVersion,
+      if (sourceDate != null) 'source_date': sourceDate,
+      if (source != null) 'source': source,
+      if (importedAt != null) 'imported_at': importedAt,
+      if (songCount != null) 'song_count': songCount,
+      if (chartCount != null) 'chart_count': chartCount,
+      if (currentVersionJpId != null)
+        'current_version_jp_id': currentVersionJpId,
+      if (currentVersionIntlId != null)
+        'current_version_intl_id': currentVersionIntlId,
+    });
+  }
+
+  CatalogMetaCompanion copyWith({
+    Value<int>? id,
+    Value<String>? dataVersion,
+    Value<int>? formatVersion,
+    Value<String?>? sourceDate,
+    Value<String>? source,
+    Value<int>? importedAt,
+    Value<int>? songCount,
+    Value<int>? chartCount,
+    Value<int?>? currentVersionJpId,
+    Value<int?>? currentVersionIntlId,
+  }) {
+    return CatalogMetaCompanion(
+      id: id ?? this.id,
+      dataVersion: dataVersion ?? this.dataVersion,
+      formatVersion: formatVersion ?? this.formatVersion,
+      sourceDate: sourceDate ?? this.sourceDate,
+      source: source ?? this.source,
+      importedAt: importedAt ?? this.importedAt,
+      songCount: songCount ?? this.songCount,
+      chartCount: chartCount ?? this.chartCount,
+      currentVersionJpId: currentVersionJpId ?? this.currentVersionJpId,
+      currentVersionIntlId: currentVersionIntlId ?? this.currentVersionIntlId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (dataVersion.present) {
+      map['data_version'] = Variable<String>(dataVersion.value);
+    }
+    if (formatVersion.present) {
+      map['format_version'] = Variable<int>(formatVersion.value);
+    }
+    if (sourceDate.present) {
+      map['source_date'] = Variable<String>(sourceDate.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<int>(importedAt.value);
+    }
+    if (songCount.present) {
+      map['song_count'] = Variable<int>(songCount.value);
+    }
+    if (chartCount.present) {
+      map['chart_count'] = Variable<int>(chartCount.value);
+    }
+    if (currentVersionJpId.present) {
+      map['current_version_jp_id'] = Variable<int>(currentVersionJpId.value);
+    }
+    if (currentVersionIntlId.present) {
+      map['current_version_intl_id'] = Variable<int>(
+        currentVersionIntlId.value,
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatalogMetaCompanion(')
+          ..write('id: $id, ')
+          ..write('dataVersion: $dataVersion, ')
+          ..write('formatVersion: $formatVersion, ')
+          ..write('sourceDate: $sourceDate, ')
+          ..write('source: $source, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('songCount: $songCount, ')
+          ..write('chartCount: $chartCount, ')
+          ..write('currentVersionJpId: $currentVersionJpId, ')
+          ..write('currentVersionIntlId: $currentVersionIntlId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class BestRecords extends Table with TableInfo<BestRecords, BestRecordsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -634,8 +2178,66 @@ class BestRecords extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  BestRecordsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BestRecordsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      songId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_id'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      difficulty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}difficulty'],
+      )!,
+      achievement: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}achievement'],
+      )!,
+      dxScore: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dx_score'],
+      ),
+      dxScoreMax: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dx_score_max'],
+      ),
+      fc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fc'],
+      ),
+      fs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fs'],
+      ),
+      rawTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_title'],
+      )!,
+      rawCategory: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_category'],
+      ),
+      rawLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_level'],
+      ),
+      rawImageName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_image_name'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
   }
 
   @override
@@ -647,7 +2249,455 @@ class BestRecords extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class Plays extends Table with TableInfo {
+class BestRecordsData extends DataClass implements Insertable<BestRecordsData> {
+  final int id;
+  final String? songId;
+  final String type;
+  final String difficulty;
+  final int achievement;
+  final int? dxScore;
+  final int? dxScoreMax;
+  final String? fc;
+  final String? fs;
+  final String rawTitle;
+  final String? rawCategory;
+  final String? rawLevel;
+  final String? rawImageName;
+  final int updatedAt;
+  const BestRecordsData({
+    required this.id,
+    this.songId,
+    required this.type,
+    required this.difficulty,
+    required this.achievement,
+    this.dxScore,
+    this.dxScoreMax,
+    this.fc,
+    this.fs,
+    required this.rawTitle,
+    this.rawCategory,
+    this.rawLevel,
+    this.rawImageName,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || songId != null) {
+      map['song_id'] = Variable<String>(songId);
+    }
+    map['type'] = Variable<String>(type);
+    map['difficulty'] = Variable<String>(difficulty);
+    map['achievement'] = Variable<int>(achievement);
+    if (!nullToAbsent || dxScore != null) {
+      map['dx_score'] = Variable<int>(dxScore);
+    }
+    if (!nullToAbsent || dxScoreMax != null) {
+      map['dx_score_max'] = Variable<int>(dxScoreMax);
+    }
+    if (!nullToAbsent || fc != null) {
+      map['fc'] = Variable<String>(fc);
+    }
+    if (!nullToAbsent || fs != null) {
+      map['fs'] = Variable<String>(fs);
+    }
+    map['raw_title'] = Variable<String>(rawTitle);
+    if (!nullToAbsent || rawCategory != null) {
+      map['raw_category'] = Variable<String>(rawCategory);
+    }
+    if (!nullToAbsent || rawLevel != null) {
+      map['raw_level'] = Variable<String>(rawLevel);
+    }
+    if (!nullToAbsent || rawImageName != null) {
+      map['raw_image_name'] = Variable<String>(rawImageName);
+    }
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  BestRecordsCompanion toCompanion(bool nullToAbsent) {
+    return BestRecordsCompanion(
+      id: Value(id),
+      songId: songId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(songId),
+      type: Value(type),
+      difficulty: Value(difficulty),
+      achievement: Value(achievement),
+      dxScore: dxScore == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dxScore),
+      dxScoreMax: dxScoreMax == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dxScoreMax),
+      fc: fc == null && nullToAbsent ? const Value.absent() : Value(fc),
+      fs: fs == null && nullToAbsent ? const Value.absent() : Value(fs),
+      rawTitle: Value(rawTitle),
+      rawCategory: rawCategory == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawCategory),
+      rawLevel: rawLevel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawLevel),
+      rawImageName: rawImageName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawImageName),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory BestRecordsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BestRecordsData(
+      id: serializer.fromJson<int>(json['id']),
+      songId: serializer.fromJson<String?>(json['songId']),
+      type: serializer.fromJson<String>(json['type']),
+      difficulty: serializer.fromJson<String>(json['difficulty']),
+      achievement: serializer.fromJson<int>(json['achievement']),
+      dxScore: serializer.fromJson<int?>(json['dxScore']),
+      dxScoreMax: serializer.fromJson<int?>(json['dxScoreMax']),
+      fc: serializer.fromJson<String?>(json['fc']),
+      fs: serializer.fromJson<String?>(json['fs']),
+      rawTitle: serializer.fromJson<String>(json['rawTitle']),
+      rawCategory: serializer.fromJson<String?>(json['rawCategory']),
+      rawLevel: serializer.fromJson<String?>(json['rawLevel']),
+      rawImageName: serializer.fromJson<String?>(json['rawImageName']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'songId': serializer.toJson<String?>(songId),
+      'type': serializer.toJson<String>(type),
+      'difficulty': serializer.toJson<String>(difficulty),
+      'achievement': serializer.toJson<int>(achievement),
+      'dxScore': serializer.toJson<int?>(dxScore),
+      'dxScoreMax': serializer.toJson<int?>(dxScoreMax),
+      'fc': serializer.toJson<String?>(fc),
+      'fs': serializer.toJson<String?>(fs),
+      'rawTitle': serializer.toJson<String>(rawTitle),
+      'rawCategory': serializer.toJson<String?>(rawCategory),
+      'rawLevel': serializer.toJson<String?>(rawLevel),
+      'rawImageName': serializer.toJson<String?>(rawImageName),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  BestRecordsData copyWith({
+    int? id,
+    Value<String?> songId = const Value.absent(),
+    String? type,
+    String? difficulty,
+    int? achievement,
+    Value<int?> dxScore = const Value.absent(),
+    Value<int?> dxScoreMax = const Value.absent(),
+    Value<String?> fc = const Value.absent(),
+    Value<String?> fs = const Value.absent(),
+    String? rawTitle,
+    Value<String?> rawCategory = const Value.absent(),
+    Value<String?> rawLevel = const Value.absent(),
+    Value<String?> rawImageName = const Value.absent(),
+    int? updatedAt,
+  }) => BestRecordsData(
+    id: id ?? this.id,
+    songId: songId.present ? songId.value : this.songId,
+    type: type ?? this.type,
+    difficulty: difficulty ?? this.difficulty,
+    achievement: achievement ?? this.achievement,
+    dxScore: dxScore.present ? dxScore.value : this.dxScore,
+    dxScoreMax: dxScoreMax.present ? dxScoreMax.value : this.dxScoreMax,
+    fc: fc.present ? fc.value : this.fc,
+    fs: fs.present ? fs.value : this.fs,
+    rawTitle: rawTitle ?? this.rawTitle,
+    rawCategory: rawCategory.present ? rawCategory.value : this.rawCategory,
+    rawLevel: rawLevel.present ? rawLevel.value : this.rawLevel,
+    rawImageName: rawImageName.present ? rawImageName.value : this.rawImageName,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  BestRecordsData copyWithCompanion(BestRecordsCompanion data) {
+    return BestRecordsData(
+      id: data.id.present ? data.id.value : this.id,
+      songId: data.songId.present ? data.songId.value : this.songId,
+      type: data.type.present ? data.type.value : this.type,
+      difficulty: data.difficulty.present
+          ? data.difficulty.value
+          : this.difficulty,
+      achievement: data.achievement.present
+          ? data.achievement.value
+          : this.achievement,
+      dxScore: data.dxScore.present ? data.dxScore.value : this.dxScore,
+      dxScoreMax: data.dxScoreMax.present
+          ? data.dxScoreMax.value
+          : this.dxScoreMax,
+      fc: data.fc.present ? data.fc.value : this.fc,
+      fs: data.fs.present ? data.fs.value : this.fs,
+      rawTitle: data.rawTitle.present ? data.rawTitle.value : this.rawTitle,
+      rawCategory: data.rawCategory.present
+          ? data.rawCategory.value
+          : this.rawCategory,
+      rawLevel: data.rawLevel.present ? data.rawLevel.value : this.rawLevel,
+      rawImageName: data.rawImageName.present
+          ? data.rawImageName.value
+          : this.rawImageName,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BestRecordsData(')
+          ..write('id: $id, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('achievement: $achievement, ')
+          ..write('dxScore: $dxScore, ')
+          ..write('dxScoreMax: $dxScoreMax, ')
+          ..write('fc: $fc, ')
+          ..write('fs: $fs, ')
+          ..write('rawTitle: $rawTitle, ')
+          ..write('rawCategory: $rawCategory, ')
+          ..write('rawLevel: $rawLevel, ')
+          ..write('rawImageName: $rawImageName, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    songId,
+    type,
+    difficulty,
+    achievement,
+    dxScore,
+    dxScoreMax,
+    fc,
+    fs,
+    rawTitle,
+    rawCategory,
+    rawLevel,
+    rawImageName,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BestRecordsData &&
+          other.id == this.id &&
+          other.songId == this.songId &&
+          other.type == this.type &&
+          other.difficulty == this.difficulty &&
+          other.achievement == this.achievement &&
+          other.dxScore == this.dxScore &&
+          other.dxScoreMax == this.dxScoreMax &&
+          other.fc == this.fc &&
+          other.fs == this.fs &&
+          other.rawTitle == this.rawTitle &&
+          other.rawCategory == this.rawCategory &&
+          other.rawLevel == this.rawLevel &&
+          other.rawImageName == this.rawImageName &&
+          other.updatedAt == this.updatedAt);
+}
+
+class BestRecordsCompanion extends UpdateCompanion<BestRecordsData> {
+  final Value<int> id;
+  final Value<String?> songId;
+  final Value<String> type;
+  final Value<String> difficulty;
+  final Value<int> achievement;
+  final Value<int?> dxScore;
+  final Value<int?> dxScoreMax;
+  final Value<String?> fc;
+  final Value<String?> fs;
+  final Value<String> rawTitle;
+  final Value<String?> rawCategory;
+  final Value<String?> rawLevel;
+  final Value<String?> rawImageName;
+  final Value<int> updatedAt;
+  const BestRecordsCompanion({
+    this.id = const Value.absent(),
+    this.songId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.achievement = const Value.absent(),
+    this.dxScore = const Value.absent(),
+    this.dxScoreMax = const Value.absent(),
+    this.fc = const Value.absent(),
+    this.fs = const Value.absent(),
+    this.rawTitle = const Value.absent(),
+    this.rawCategory = const Value.absent(),
+    this.rawLevel = const Value.absent(),
+    this.rawImageName = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  BestRecordsCompanion.insert({
+    this.id = const Value.absent(),
+    this.songId = const Value.absent(),
+    required String type,
+    required String difficulty,
+    required int achievement,
+    this.dxScore = const Value.absent(),
+    this.dxScoreMax = const Value.absent(),
+    this.fc = const Value.absent(),
+    this.fs = const Value.absent(),
+    required String rawTitle,
+    this.rawCategory = const Value.absent(),
+    this.rawLevel = const Value.absent(),
+    this.rawImageName = const Value.absent(),
+    required int updatedAt,
+  }) : type = Value(type),
+       difficulty = Value(difficulty),
+       achievement = Value(achievement),
+       rawTitle = Value(rawTitle),
+       updatedAt = Value(updatedAt);
+  static Insertable<BestRecordsData> custom({
+    Expression<int>? id,
+    Expression<String>? songId,
+    Expression<String>? type,
+    Expression<String>? difficulty,
+    Expression<int>? achievement,
+    Expression<int>? dxScore,
+    Expression<int>? dxScoreMax,
+    Expression<String>? fc,
+    Expression<String>? fs,
+    Expression<String>? rawTitle,
+    Expression<String>? rawCategory,
+    Expression<String>? rawLevel,
+    Expression<String>? rawImageName,
+    Expression<int>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (songId != null) 'song_id': songId,
+      if (type != null) 'type': type,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (achievement != null) 'achievement': achievement,
+      if (dxScore != null) 'dx_score': dxScore,
+      if (dxScoreMax != null) 'dx_score_max': dxScoreMax,
+      if (fc != null) 'fc': fc,
+      if (fs != null) 'fs': fs,
+      if (rawTitle != null) 'raw_title': rawTitle,
+      if (rawCategory != null) 'raw_category': rawCategory,
+      if (rawLevel != null) 'raw_level': rawLevel,
+      if (rawImageName != null) 'raw_image_name': rawImageName,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  BestRecordsCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? songId,
+    Value<String>? type,
+    Value<String>? difficulty,
+    Value<int>? achievement,
+    Value<int?>? dxScore,
+    Value<int?>? dxScoreMax,
+    Value<String?>? fc,
+    Value<String?>? fs,
+    Value<String>? rawTitle,
+    Value<String?>? rawCategory,
+    Value<String?>? rawLevel,
+    Value<String?>? rawImageName,
+    Value<int>? updatedAt,
+  }) {
+    return BestRecordsCompanion(
+      id: id ?? this.id,
+      songId: songId ?? this.songId,
+      type: type ?? this.type,
+      difficulty: difficulty ?? this.difficulty,
+      achievement: achievement ?? this.achievement,
+      dxScore: dxScore ?? this.dxScore,
+      dxScoreMax: dxScoreMax ?? this.dxScoreMax,
+      fc: fc ?? this.fc,
+      fs: fs ?? this.fs,
+      rawTitle: rawTitle ?? this.rawTitle,
+      rawCategory: rawCategory ?? this.rawCategory,
+      rawLevel: rawLevel ?? this.rawLevel,
+      rawImageName: rawImageName ?? this.rawImageName,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (songId.present) {
+      map['song_id'] = Variable<String>(songId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<String>(difficulty.value);
+    }
+    if (achievement.present) {
+      map['achievement'] = Variable<int>(achievement.value);
+    }
+    if (dxScore.present) {
+      map['dx_score'] = Variable<int>(dxScore.value);
+    }
+    if (dxScoreMax.present) {
+      map['dx_score_max'] = Variable<int>(dxScoreMax.value);
+    }
+    if (fc.present) {
+      map['fc'] = Variable<String>(fc.value);
+    }
+    if (fs.present) {
+      map['fs'] = Variable<String>(fs.value);
+    }
+    if (rawTitle.present) {
+      map['raw_title'] = Variable<String>(rawTitle.value);
+    }
+    if (rawCategory.present) {
+      map['raw_category'] = Variable<String>(rawCategory.value);
+    }
+    if (rawLevel.present) {
+      map['raw_level'] = Variable<String>(rawLevel.value);
+    }
+    if (rawImageName.present) {
+      map['raw_image_name'] = Variable<String>(rawImageName.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BestRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('achievement: $achievement, ')
+          ..write('dxScore: $dxScore, ')
+          ..write('dxScoreMax: $dxScoreMax, ')
+          ..write('fc: $fc, ')
+          ..write('fs: $fs, ')
+          ..write('rawTitle: $rawTitle, ')
+          ..write('rawCategory: $rawCategory, ')
+          ..write('rawLevel: $rawLevel, ')
+          ..write('rawImageName: $rawImageName, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Plays extends Table with TableInfo<Plays, PlaysData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -818,8 +2868,78 @@ class Plays extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  PlaysData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlaysData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      playedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}played_at'],
+      )!,
+      track: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}track'],
+      )!,
+      songId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_id'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      difficulty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}difficulty'],
+      )!,
+      achievement: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}achievement'],
+      )!,
+      dxScore: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dx_score'],
+      ),
+      dxScoreMax: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dx_score_max'],
+      ),
+      fc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fc'],
+      ),
+      fs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fs'],
+      ),
+      constantAtPlay: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}constant_at_play'],
+      ),
+      rawTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_title'],
+      )!,
+      rawCategory: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_category'],
+      ),
+      rawLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_level'],
+      ),
+      rawImageName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_image_name'],
+      ),
+      importedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}imported_at'],
+      )!,
+    );
   }
 
   @override
@@ -831,7 +2951,536 @@ class Plays extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class RatingSnapshots extends Table with TableInfo {
+class PlaysData extends DataClass implements Insertable<PlaysData> {
+  final int id;
+  final int playedAt;
+  final int track;
+  final String? songId;
+  final String type;
+  final String difficulty;
+  final int achievement;
+  final int? dxScore;
+  final int? dxScoreMax;
+  final String? fc;
+  final String? fs;
+  final double? constantAtPlay;
+  final String rawTitle;
+  final String? rawCategory;
+  final String? rawLevel;
+  final String? rawImageName;
+  final int importedAt;
+  const PlaysData({
+    required this.id,
+    required this.playedAt,
+    required this.track,
+    this.songId,
+    required this.type,
+    required this.difficulty,
+    required this.achievement,
+    this.dxScore,
+    this.dxScoreMax,
+    this.fc,
+    this.fs,
+    this.constantAtPlay,
+    required this.rawTitle,
+    this.rawCategory,
+    this.rawLevel,
+    this.rawImageName,
+    required this.importedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['played_at'] = Variable<int>(playedAt);
+    map['track'] = Variable<int>(track);
+    if (!nullToAbsent || songId != null) {
+      map['song_id'] = Variable<String>(songId);
+    }
+    map['type'] = Variable<String>(type);
+    map['difficulty'] = Variable<String>(difficulty);
+    map['achievement'] = Variable<int>(achievement);
+    if (!nullToAbsent || dxScore != null) {
+      map['dx_score'] = Variable<int>(dxScore);
+    }
+    if (!nullToAbsent || dxScoreMax != null) {
+      map['dx_score_max'] = Variable<int>(dxScoreMax);
+    }
+    if (!nullToAbsent || fc != null) {
+      map['fc'] = Variable<String>(fc);
+    }
+    if (!nullToAbsent || fs != null) {
+      map['fs'] = Variable<String>(fs);
+    }
+    if (!nullToAbsent || constantAtPlay != null) {
+      map['constant_at_play'] = Variable<double>(constantAtPlay);
+    }
+    map['raw_title'] = Variable<String>(rawTitle);
+    if (!nullToAbsent || rawCategory != null) {
+      map['raw_category'] = Variable<String>(rawCategory);
+    }
+    if (!nullToAbsent || rawLevel != null) {
+      map['raw_level'] = Variable<String>(rawLevel);
+    }
+    if (!nullToAbsent || rawImageName != null) {
+      map['raw_image_name'] = Variable<String>(rawImageName);
+    }
+    map['imported_at'] = Variable<int>(importedAt);
+    return map;
+  }
+
+  PlaysCompanion toCompanion(bool nullToAbsent) {
+    return PlaysCompanion(
+      id: Value(id),
+      playedAt: Value(playedAt),
+      track: Value(track),
+      songId: songId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(songId),
+      type: Value(type),
+      difficulty: Value(difficulty),
+      achievement: Value(achievement),
+      dxScore: dxScore == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dxScore),
+      dxScoreMax: dxScoreMax == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dxScoreMax),
+      fc: fc == null && nullToAbsent ? const Value.absent() : Value(fc),
+      fs: fs == null && nullToAbsent ? const Value.absent() : Value(fs),
+      constantAtPlay: constantAtPlay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(constantAtPlay),
+      rawTitle: Value(rawTitle),
+      rawCategory: rawCategory == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawCategory),
+      rawLevel: rawLevel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawLevel),
+      rawImageName: rawImageName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawImageName),
+      importedAt: Value(importedAt),
+    );
+  }
+
+  factory PlaysData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlaysData(
+      id: serializer.fromJson<int>(json['id']),
+      playedAt: serializer.fromJson<int>(json['playedAt']),
+      track: serializer.fromJson<int>(json['track']),
+      songId: serializer.fromJson<String?>(json['songId']),
+      type: serializer.fromJson<String>(json['type']),
+      difficulty: serializer.fromJson<String>(json['difficulty']),
+      achievement: serializer.fromJson<int>(json['achievement']),
+      dxScore: serializer.fromJson<int?>(json['dxScore']),
+      dxScoreMax: serializer.fromJson<int?>(json['dxScoreMax']),
+      fc: serializer.fromJson<String?>(json['fc']),
+      fs: serializer.fromJson<String?>(json['fs']),
+      constantAtPlay: serializer.fromJson<double?>(json['constantAtPlay']),
+      rawTitle: serializer.fromJson<String>(json['rawTitle']),
+      rawCategory: serializer.fromJson<String?>(json['rawCategory']),
+      rawLevel: serializer.fromJson<String?>(json['rawLevel']),
+      rawImageName: serializer.fromJson<String?>(json['rawImageName']),
+      importedAt: serializer.fromJson<int>(json['importedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'playedAt': serializer.toJson<int>(playedAt),
+      'track': serializer.toJson<int>(track),
+      'songId': serializer.toJson<String?>(songId),
+      'type': serializer.toJson<String>(type),
+      'difficulty': serializer.toJson<String>(difficulty),
+      'achievement': serializer.toJson<int>(achievement),
+      'dxScore': serializer.toJson<int?>(dxScore),
+      'dxScoreMax': serializer.toJson<int?>(dxScoreMax),
+      'fc': serializer.toJson<String?>(fc),
+      'fs': serializer.toJson<String?>(fs),
+      'constantAtPlay': serializer.toJson<double?>(constantAtPlay),
+      'rawTitle': serializer.toJson<String>(rawTitle),
+      'rawCategory': serializer.toJson<String?>(rawCategory),
+      'rawLevel': serializer.toJson<String?>(rawLevel),
+      'rawImageName': serializer.toJson<String?>(rawImageName),
+      'importedAt': serializer.toJson<int>(importedAt),
+    };
+  }
+
+  PlaysData copyWith({
+    int? id,
+    int? playedAt,
+    int? track,
+    Value<String?> songId = const Value.absent(),
+    String? type,
+    String? difficulty,
+    int? achievement,
+    Value<int?> dxScore = const Value.absent(),
+    Value<int?> dxScoreMax = const Value.absent(),
+    Value<String?> fc = const Value.absent(),
+    Value<String?> fs = const Value.absent(),
+    Value<double?> constantAtPlay = const Value.absent(),
+    String? rawTitle,
+    Value<String?> rawCategory = const Value.absent(),
+    Value<String?> rawLevel = const Value.absent(),
+    Value<String?> rawImageName = const Value.absent(),
+    int? importedAt,
+  }) => PlaysData(
+    id: id ?? this.id,
+    playedAt: playedAt ?? this.playedAt,
+    track: track ?? this.track,
+    songId: songId.present ? songId.value : this.songId,
+    type: type ?? this.type,
+    difficulty: difficulty ?? this.difficulty,
+    achievement: achievement ?? this.achievement,
+    dxScore: dxScore.present ? dxScore.value : this.dxScore,
+    dxScoreMax: dxScoreMax.present ? dxScoreMax.value : this.dxScoreMax,
+    fc: fc.present ? fc.value : this.fc,
+    fs: fs.present ? fs.value : this.fs,
+    constantAtPlay: constantAtPlay.present
+        ? constantAtPlay.value
+        : this.constantAtPlay,
+    rawTitle: rawTitle ?? this.rawTitle,
+    rawCategory: rawCategory.present ? rawCategory.value : this.rawCategory,
+    rawLevel: rawLevel.present ? rawLevel.value : this.rawLevel,
+    rawImageName: rawImageName.present ? rawImageName.value : this.rawImageName,
+    importedAt: importedAt ?? this.importedAt,
+  );
+  PlaysData copyWithCompanion(PlaysCompanion data) {
+    return PlaysData(
+      id: data.id.present ? data.id.value : this.id,
+      playedAt: data.playedAt.present ? data.playedAt.value : this.playedAt,
+      track: data.track.present ? data.track.value : this.track,
+      songId: data.songId.present ? data.songId.value : this.songId,
+      type: data.type.present ? data.type.value : this.type,
+      difficulty: data.difficulty.present
+          ? data.difficulty.value
+          : this.difficulty,
+      achievement: data.achievement.present
+          ? data.achievement.value
+          : this.achievement,
+      dxScore: data.dxScore.present ? data.dxScore.value : this.dxScore,
+      dxScoreMax: data.dxScoreMax.present
+          ? data.dxScoreMax.value
+          : this.dxScoreMax,
+      fc: data.fc.present ? data.fc.value : this.fc,
+      fs: data.fs.present ? data.fs.value : this.fs,
+      constantAtPlay: data.constantAtPlay.present
+          ? data.constantAtPlay.value
+          : this.constantAtPlay,
+      rawTitle: data.rawTitle.present ? data.rawTitle.value : this.rawTitle,
+      rawCategory: data.rawCategory.present
+          ? data.rawCategory.value
+          : this.rawCategory,
+      rawLevel: data.rawLevel.present ? data.rawLevel.value : this.rawLevel,
+      rawImageName: data.rawImageName.present
+          ? data.rawImageName.value
+          : this.rawImageName,
+      importedAt: data.importedAt.present
+          ? data.importedAt.value
+          : this.importedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaysData(')
+          ..write('id: $id, ')
+          ..write('playedAt: $playedAt, ')
+          ..write('track: $track, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('achievement: $achievement, ')
+          ..write('dxScore: $dxScore, ')
+          ..write('dxScoreMax: $dxScoreMax, ')
+          ..write('fc: $fc, ')
+          ..write('fs: $fs, ')
+          ..write('constantAtPlay: $constantAtPlay, ')
+          ..write('rawTitle: $rawTitle, ')
+          ..write('rawCategory: $rawCategory, ')
+          ..write('rawLevel: $rawLevel, ')
+          ..write('rawImageName: $rawImageName, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    playedAt,
+    track,
+    songId,
+    type,
+    difficulty,
+    achievement,
+    dxScore,
+    dxScoreMax,
+    fc,
+    fs,
+    constantAtPlay,
+    rawTitle,
+    rawCategory,
+    rawLevel,
+    rawImageName,
+    importedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlaysData &&
+          other.id == this.id &&
+          other.playedAt == this.playedAt &&
+          other.track == this.track &&
+          other.songId == this.songId &&
+          other.type == this.type &&
+          other.difficulty == this.difficulty &&
+          other.achievement == this.achievement &&
+          other.dxScore == this.dxScore &&
+          other.dxScoreMax == this.dxScoreMax &&
+          other.fc == this.fc &&
+          other.fs == this.fs &&
+          other.constantAtPlay == this.constantAtPlay &&
+          other.rawTitle == this.rawTitle &&
+          other.rawCategory == this.rawCategory &&
+          other.rawLevel == this.rawLevel &&
+          other.rawImageName == this.rawImageName &&
+          other.importedAt == this.importedAt);
+}
+
+class PlaysCompanion extends UpdateCompanion<PlaysData> {
+  final Value<int> id;
+  final Value<int> playedAt;
+  final Value<int> track;
+  final Value<String?> songId;
+  final Value<String> type;
+  final Value<String> difficulty;
+  final Value<int> achievement;
+  final Value<int?> dxScore;
+  final Value<int?> dxScoreMax;
+  final Value<String?> fc;
+  final Value<String?> fs;
+  final Value<double?> constantAtPlay;
+  final Value<String> rawTitle;
+  final Value<String?> rawCategory;
+  final Value<String?> rawLevel;
+  final Value<String?> rawImageName;
+  final Value<int> importedAt;
+  const PlaysCompanion({
+    this.id = const Value.absent(),
+    this.playedAt = const Value.absent(),
+    this.track = const Value.absent(),
+    this.songId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.achievement = const Value.absent(),
+    this.dxScore = const Value.absent(),
+    this.dxScoreMax = const Value.absent(),
+    this.fc = const Value.absent(),
+    this.fs = const Value.absent(),
+    this.constantAtPlay = const Value.absent(),
+    this.rawTitle = const Value.absent(),
+    this.rawCategory = const Value.absent(),
+    this.rawLevel = const Value.absent(),
+    this.rawImageName = const Value.absent(),
+    this.importedAt = const Value.absent(),
+  });
+  PlaysCompanion.insert({
+    this.id = const Value.absent(),
+    required int playedAt,
+    this.track = const Value.absent(),
+    this.songId = const Value.absent(),
+    required String type,
+    required String difficulty,
+    required int achievement,
+    this.dxScore = const Value.absent(),
+    this.dxScoreMax = const Value.absent(),
+    this.fc = const Value.absent(),
+    this.fs = const Value.absent(),
+    this.constantAtPlay = const Value.absent(),
+    required String rawTitle,
+    this.rawCategory = const Value.absent(),
+    this.rawLevel = const Value.absent(),
+    this.rawImageName = const Value.absent(),
+    required int importedAt,
+  }) : playedAt = Value(playedAt),
+       type = Value(type),
+       difficulty = Value(difficulty),
+       achievement = Value(achievement),
+       rawTitle = Value(rawTitle),
+       importedAt = Value(importedAt);
+  static Insertable<PlaysData> custom({
+    Expression<int>? id,
+    Expression<int>? playedAt,
+    Expression<int>? track,
+    Expression<String>? songId,
+    Expression<String>? type,
+    Expression<String>? difficulty,
+    Expression<int>? achievement,
+    Expression<int>? dxScore,
+    Expression<int>? dxScoreMax,
+    Expression<String>? fc,
+    Expression<String>? fs,
+    Expression<double>? constantAtPlay,
+    Expression<String>? rawTitle,
+    Expression<String>? rawCategory,
+    Expression<String>? rawLevel,
+    Expression<String>? rawImageName,
+    Expression<int>? importedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (playedAt != null) 'played_at': playedAt,
+      if (track != null) 'track': track,
+      if (songId != null) 'song_id': songId,
+      if (type != null) 'type': type,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (achievement != null) 'achievement': achievement,
+      if (dxScore != null) 'dx_score': dxScore,
+      if (dxScoreMax != null) 'dx_score_max': dxScoreMax,
+      if (fc != null) 'fc': fc,
+      if (fs != null) 'fs': fs,
+      if (constantAtPlay != null) 'constant_at_play': constantAtPlay,
+      if (rawTitle != null) 'raw_title': rawTitle,
+      if (rawCategory != null) 'raw_category': rawCategory,
+      if (rawLevel != null) 'raw_level': rawLevel,
+      if (rawImageName != null) 'raw_image_name': rawImageName,
+      if (importedAt != null) 'imported_at': importedAt,
+    });
+  }
+
+  PlaysCompanion copyWith({
+    Value<int>? id,
+    Value<int>? playedAt,
+    Value<int>? track,
+    Value<String?>? songId,
+    Value<String>? type,
+    Value<String>? difficulty,
+    Value<int>? achievement,
+    Value<int?>? dxScore,
+    Value<int?>? dxScoreMax,
+    Value<String?>? fc,
+    Value<String?>? fs,
+    Value<double?>? constantAtPlay,
+    Value<String>? rawTitle,
+    Value<String?>? rawCategory,
+    Value<String?>? rawLevel,
+    Value<String?>? rawImageName,
+    Value<int>? importedAt,
+  }) {
+    return PlaysCompanion(
+      id: id ?? this.id,
+      playedAt: playedAt ?? this.playedAt,
+      track: track ?? this.track,
+      songId: songId ?? this.songId,
+      type: type ?? this.type,
+      difficulty: difficulty ?? this.difficulty,
+      achievement: achievement ?? this.achievement,
+      dxScore: dxScore ?? this.dxScore,
+      dxScoreMax: dxScoreMax ?? this.dxScoreMax,
+      fc: fc ?? this.fc,
+      fs: fs ?? this.fs,
+      constantAtPlay: constantAtPlay ?? this.constantAtPlay,
+      rawTitle: rawTitle ?? this.rawTitle,
+      rawCategory: rawCategory ?? this.rawCategory,
+      rawLevel: rawLevel ?? this.rawLevel,
+      rawImageName: rawImageName ?? this.rawImageName,
+      importedAt: importedAt ?? this.importedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (playedAt.present) {
+      map['played_at'] = Variable<int>(playedAt.value);
+    }
+    if (track.present) {
+      map['track'] = Variable<int>(track.value);
+    }
+    if (songId.present) {
+      map['song_id'] = Variable<String>(songId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<String>(difficulty.value);
+    }
+    if (achievement.present) {
+      map['achievement'] = Variable<int>(achievement.value);
+    }
+    if (dxScore.present) {
+      map['dx_score'] = Variable<int>(dxScore.value);
+    }
+    if (dxScoreMax.present) {
+      map['dx_score_max'] = Variable<int>(dxScoreMax.value);
+    }
+    if (fc.present) {
+      map['fc'] = Variable<String>(fc.value);
+    }
+    if (fs.present) {
+      map['fs'] = Variable<String>(fs.value);
+    }
+    if (constantAtPlay.present) {
+      map['constant_at_play'] = Variable<double>(constantAtPlay.value);
+    }
+    if (rawTitle.present) {
+      map['raw_title'] = Variable<String>(rawTitle.value);
+    }
+    if (rawCategory.present) {
+      map['raw_category'] = Variable<String>(rawCategory.value);
+    }
+    if (rawLevel.present) {
+      map['raw_level'] = Variable<String>(rawLevel.value);
+    }
+    if (rawImageName.present) {
+      map['raw_image_name'] = Variable<String>(rawImageName.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<int>(importedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaysCompanion(')
+          ..write('id: $id, ')
+          ..write('playedAt: $playedAt, ')
+          ..write('track: $track, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('achievement: $achievement, ')
+          ..write('dxScore: $dxScore, ')
+          ..write('dxScoreMax: $dxScoreMax, ')
+          ..write('fc: $fc, ')
+          ..write('fs: $fs, ')
+          ..write('constantAtPlay: $constantAtPlay, ')
+          ..write('rawTitle: $rawTitle, ')
+          ..write('rawCategory: $rawCategory, ')
+          ..write('rawLevel: $rawLevel, ')
+          ..write('rawImageName: $rawImageName, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class RatingSnapshots extends Table
+    with TableInfo<RatingSnapshots, RatingSnapshotsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -912,8 +3561,38 @@ class RatingSnapshots extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  RatingSnapshotsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RatingSnapshotsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      takenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}taken_at'],
+      )!,
+      total: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total'],
+      )!,
+      newTotal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}new_total'],
+      )!,
+      oldTotal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}old_total'],
+      )!,
+      officialRating: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}official_rating'],
+      ),
+      catalogDataVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}catalog_data_version'],
+      ),
+    );
   }
 
   @override
@@ -923,6 +3602,274 @@ class RatingSnapshots extends Table with TableInfo {
 
   @override
   bool get dontWriteConstraints => true;
+}
+
+class RatingSnapshotsData extends DataClass
+    implements Insertable<RatingSnapshotsData> {
+  final int id;
+  final int takenAt;
+  final int total;
+  final int newTotal;
+  final int oldTotal;
+  final int? officialRating;
+  final String? catalogDataVersion;
+  const RatingSnapshotsData({
+    required this.id,
+    required this.takenAt,
+    required this.total,
+    required this.newTotal,
+    required this.oldTotal,
+    this.officialRating,
+    this.catalogDataVersion,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['taken_at'] = Variable<int>(takenAt);
+    map['total'] = Variable<int>(total);
+    map['new_total'] = Variable<int>(newTotal);
+    map['old_total'] = Variable<int>(oldTotal);
+    if (!nullToAbsent || officialRating != null) {
+      map['official_rating'] = Variable<int>(officialRating);
+    }
+    if (!nullToAbsent || catalogDataVersion != null) {
+      map['catalog_data_version'] = Variable<String>(catalogDataVersion);
+    }
+    return map;
+  }
+
+  RatingSnapshotsCompanion toCompanion(bool nullToAbsent) {
+    return RatingSnapshotsCompanion(
+      id: Value(id),
+      takenAt: Value(takenAt),
+      total: Value(total),
+      newTotal: Value(newTotal),
+      oldTotal: Value(oldTotal),
+      officialRating: officialRating == null && nullToAbsent
+          ? const Value.absent()
+          : Value(officialRating),
+      catalogDataVersion: catalogDataVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(catalogDataVersion),
+    );
+  }
+
+  factory RatingSnapshotsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RatingSnapshotsData(
+      id: serializer.fromJson<int>(json['id']),
+      takenAt: serializer.fromJson<int>(json['takenAt']),
+      total: serializer.fromJson<int>(json['total']),
+      newTotal: serializer.fromJson<int>(json['newTotal']),
+      oldTotal: serializer.fromJson<int>(json['oldTotal']),
+      officialRating: serializer.fromJson<int?>(json['officialRating']),
+      catalogDataVersion: serializer.fromJson<String?>(
+        json['catalogDataVersion'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'takenAt': serializer.toJson<int>(takenAt),
+      'total': serializer.toJson<int>(total),
+      'newTotal': serializer.toJson<int>(newTotal),
+      'oldTotal': serializer.toJson<int>(oldTotal),
+      'officialRating': serializer.toJson<int?>(officialRating),
+      'catalogDataVersion': serializer.toJson<String?>(catalogDataVersion),
+    };
+  }
+
+  RatingSnapshotsData copyWith({
+    int? id,
+    int? takenAt,
+    int? total,
+    int? newTotal,
+    int? oldTotal,
+    Value<int?> officialRating = const Value.absent(),
+    Value<String?> catalogDataVersion = const Value.absent(),
+  }) => RatingSnapshotsData(
+    id: id ?? this.id,
+    takenAt: takenAt ?? this.takenAt,
+    total: total ?? this.total,
+    newTotal: newTotal ?? this.newTotal,
+    oldTotal: oldTotal ?? this.oldTotal,
+    officialRating: officialRating.present
+        ? officialRating.value
+        : this.officialRating,
+    catalogDataVersion: catalogDataVersion.present
+        ? catalogDataVersion.value
+        : this.catalogDataVersion,
+  );
+  RatingSnapshotsData copyWithCompanion(RatingSnapshotsCompanion data) {
+    return RatingSnapshotsData(
+      id: data.id.present ? data.id.value : this.id,
+      takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
+      total: data.total.present ? data.total.value : this.total,
+      newTotal: data.newTotal.present ? data.newTotal.value : this.newTotal,
+      oldTotal: data.oldTotal.present ? data.oldTotal.value : this.oldTotal,
+      officialRating: data.officialRating.present
+          ? data.officialRating.value
+          : this.officialRating,
+      catalogDataVersion: data.catalogDataVersion.present
+          ? data.catalogDataVersion.value
+          : this.catalogDataVersion,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RatingSnapshotsData(')
+          ..write('id: $id, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('total: $total, ')
+          ..write('newTotal: $newTotal, ')
+          ..write('oldTotal: $oldTotal, ')
+          ..write('officialRating: $officialRating, ')
+          ..write('catalogDataVersion: $catalogDataVersion')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    takenAt,
+    total,
+    newTotal,
+    oldTotal,
+    officialRating,
+    catalogDataVersion,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RatingSnapshotsData &&
+          other.id == this.id &&
+          other.takenAt == this.takenAt &&
+          other.total == this.total &&
+          other.newTotal == this.newTotal &&
+          other.oldTotal == this.oldTotal &&
+          other.officialRating == this.officialRating &&
+          other.catalogDataVersion == this.catalogDataVersion);
+}
+
+class RatingSnapshotsCompanion extends UpdateCompanion<RatingSnapshotsData> {
+  final Value<int> id;
+  final Value<int> takenAt;
+  final Value<int> total;
+  final Value<int> newTotal;
+  final Value<int> oldTotal;
+  final Value<int?> officialRating;
+  final Value<String?> catalogDataVersion;
+  const RatingSnapshotsCompanion({
+    this.id = const Value.absent(),
+    this.takenAt = const Value.absent(),
+    this.total = const Value.absent(),
+    this.newTotal = const Value.absent(),
+    this.oldTotal = const Value.absent(),
+    this.officialRating = const Value.absent(),
+    this.catalogDataVersion = const Value.absent(),
+  });
+  RatingSnapshotsCompanion.insert({
+    this.id = const Value.absent(),
+    required int takenAt,
+    required int total,
+    required int newTotal,
+    required int oldTotal,
+    this.officialRating = const Value.absent(),
+    this.catalogDataVersion = const Value.absent(),
+  }) : takenAt = Value(takenAt),
+       total = Value(total),
+       newTotal = Value(newTotal),
+       oldTotal = Value(oldTotal);
+  static Insertable<RatingSnapshotsData> custom({
+    Expression<int>? id,
+    Expression<int>? takenAt,
+    Expression<int>? total,
+    Expression<int>? newTotal,
+    Expression<int>? oldTotal,
+    Expression<int>? officialRating,
+    Expression<String>? catalogDataVersion,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (takenAt != null) 'taken_at': takenAt,
+      if (total != null) 'total': total,
+      if (newTotal != null) 'new_total': newTotal,
+      if (oldTotal != null) 'old_total': oldTotal,
+      if (officialRating != null) 'official_rating': officialRating,
+      if (catalogDataVersion != null)
+        'catalog_data_version': catalogDataVersion,
+    });
+  }
+
+  RatingSnapshotsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? takenAt,
+    Value<int>? total,
+    Value<int>? newTotal,
+    Value<int>? oldTotal,
+    Value<int?>? officialRating,
+    Value<String?>? catalogDataVersion,
+  }) {
+    return RatingSnapshotsCompanion(
+      id: id ?? this.id,
+      takenAt: takenAt ?? this.takenAt,
+      total: total ?? this.total,
+      newTotal: newTotal ?? this.newTotal,
+      oldTotal: oldTotal ?? this.oldTotal,
+      officialRating: officialRating ?? this.officialRating,
+      catalogDataVersion: catalogDataVersion ?? this.catalogDataVersion,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (takenAt.present) {
+      map['taken_at'] = Variable<int>(takenAt.value);
+    }
+    if (total.present) {
+      map['total'] = Variable<int>(total.value);
+    }
+    if (newTotal.present) {
+      map['new_total'] = Variable<int>(newTotal.value);
+    }
+    if (oldTotal.present) {
+      map['old_total'] = Variable<int>(oldTotal.value);
+    }
+    if (officialRating.present) {
+      map['official_rating'] = Variable<int>(officialRating.value);
+    }
+    if (catalogDataVersion.present) {
+      map['catalog_data_version'] = Variable<String>(catalogDataVersion.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RatingSnapshotsCompanion(')
+          ..write('id: $id, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('total: $total, ')
+          ..write('newTotal: $newTotal, ')
+          ..write('oldTotal: $oldTotal, ')
+          ..write('officialRating: $officialRating, ')
+          ..write('catalogDataVersion: $catalogDataVersion')
+          ..write(')'))
+        .toString();
+  }
 }
 
 class DatabaseAtV1 extends GeneratedDatabase {

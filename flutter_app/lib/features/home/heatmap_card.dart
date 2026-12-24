@@ -64,6 +64,11 @@ class HeatmapCard extends StatelessWidget {
             ),
           ],
         ),
+        if (totalCount == 0)
+          Text(
+            '還沒有遊玩紀錄。目前同步只抓最佳成績，之後的版本才會抓遊玩紀錄。',
+            style: AppText.small.copyWith(color: colors.textMuted),
+          ),
         Semantics(
           container: true,
           label: '近 ${heatmap.weeks} 週遊玩熱力圖',

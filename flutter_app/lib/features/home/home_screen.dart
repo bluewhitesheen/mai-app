@@ -16,7 +16,8 @@ import 'latest_session_card.dart';
 import 'player_card.dart';
 
 /// 首頁分頁（原型 `app/src/app/(tabs)/index.tsx`）：玩家卡、每日遊玩熱力圖、
-/// 最近一次遊玩。資料從 [userDataProvider] 讀（還沒同步過是假資料）。
+/// 最近一次遊玩。資料從 [userDataProvider] 讀；沒同步過成績時顯示
+/// [SyncPrompt]，引導去同步。
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, this.now, this.data});
 
@@ -48,7 +49,6 @@ class HomeScreen extends ConsumerWidget {
     }
 
     final now = this.now ?? DateTime.now();
-    final b50 = computeB50(d.bestRecords);
     final sessions = splitSessions(d.plays);
     final heatmap = buildHeatmap(d.plays, today: now);
     final todayCount = dailyPlayCounts(d.plays)[dateOnly(now)] ?? 0;
@@ -57,14 +57,26 @@ class HomeScreen extends ConsumerWidget {
       title: 'mai-app',
       trailing: trailing,
       children: [
-        PlayerCard(
-          player: d.player,
-          b50: b50,
-          ap: apCompletion(d.bestRecords),
-          sss: sssCompletion(d.charts, d.bestRecords),
-          now: now,
-          onSync: openSync,
-        ),
+        if (d.hasRecords || d.player != null)
+          PlayerCard(
+            player: d.player,
+            stats: d.hasRecords
+                ? PlayerStats(
+                    b50: computeB50(d.bestRecords),
+                    ap: apCompletion(d.bestRecords),
+                    sss: sssCompletion(d.charts, d.bestRecords),
+                  )
+                : null,
+            lastSync: d.lastSync,
+            now: now,
+            onSync: openSync,
+          ),
+        if (!d.hasRecords)
+          SyncPrompt(
+            regionLabel: d.region.label,
+            message: '登入 maimai DX NET 抓取成績後，這裡會顯示 Rating 和完成度。',
+            onSync: openSync,
+          ),
         HeatmapCard(
           heatmap: heatmap,
           todayCount: todayCount,

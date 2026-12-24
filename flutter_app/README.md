@@ -57,7 +57,9 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 
 `drift_schemas/` 和 `test/drift/app_database/generated/` 是產生的檔案，要一起進版控，不要手改。
 
-只有 v1 一個版本時，`make-migrations` 只會匯出 `drift_schema_v1.json`，不會重新產生 `generated/schema_v1.dart`（它在只有一個版本時跳過測試檔）。app 還沒發佈、要直接改 v1 時：刪掉 `drift_schema_v1.json` → `dart run drift_dev make-migrations` → `dart run drift_dev schema generate drift_schemas/app_database/ test/drift/app_database/generated/` → `flutter test test/drift`。
+版本紀錄：
+
+- v1 → v2：`best_records`、`plays`、`rating_snapshots` 加上 `region`（國際版、日版是不同帳號，成績分開存），新增 `player_profiles`、`app_settings`。v1 的 app 沒寫過使用者資料，所以那三張表直接重建；歌曲資料不動。
 
 ## 歌曲資料格式
 

@@ -10,7 +10,7 @@
 ///   （[NetRecordsResult.error]），不丟例外。
 /// - [NetRecordsFetcher.fetchRecords] 的 `isCancelled` 回 true（例如使用者清除
 ///   登入）就不再送下一個請求。
-/// - 不寫資料庫（T17 第二部分的事）。
+/// - 只抓和解析，不寫資料庫（寫入在 `data/sync/sync_writer.dart`）。
 /// - 網址已用日版實機確認（2026-12-23）：每頁約 1.4 MB，BASIC～MASTER 各列出
 ///   1597 個譜面（曲 × 類型），Re:MASTER 152 個。
 library;

@@ -83,6 +83,12 @@ class PlayInput {
   final String? rawImageName;
 }
 
+/// `(song_id, type, difficulty)`
+typedef _ChartKey = (String, String, String);
+
+/// `(raw_title, raw_category, type, difficulty)`
+typedef _RawKey = (String, String?, String, String);
+
 /// 最佳成績 join 譜面與歌曲。未對應、或目錄裡找不到譜面時 [chart]／[song] 是 null
 class BestRecordWithChart {
   const BestRecordWithChart({required this.record, this.chart, this.song});
@@ -103,94 +109,112 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
 
   // ------------------------------------------------------------ 最佳成績
 
-  /// 寫入（或更新）最佳成績，全部在一個交易裡。
+  /// 寫入（或更新）[region] 的最佳成績，全部在一個交易裡。別區的不動；
+  /// [inputs] 裡沒有的舊成績也不動。
   ///
   /// - 已對應（songId 不是 null）：用 `(song_id, type, difficulty)` 找舊資料，
   ///   有就更新；同一首的「未對應」舊資料（原始曲名、類別、類型、難度都一樣）會刪掉。
   /// - 未對應：用 `(raw_title, raw_category, type, difficulty)` 找未對應的舊資料。
+  ///
+  /// 一次同步有幾千筆，所以先把這一區讀進來比對，再用一個 batch 寫，不逐筆查詢。
   Future<void> upsertBestRecords(
     Iterable<BestRecordInput> inputs, {
+    required NetRegion region,
     DateTime? now,
   }) {
     final at = now ?? DateTime.now();
     return transaction(() async {
-      for (final r in inputs) {
-        final row = _bestCompanion(r, at);
-        final unmatched = await _unmatchedSameRaw(r);
-        if (r.songId case final songId?) {
-          final existing =
-              await (select(bestRecords)..where(
-                    (b) =>
-                        b.songId.equals(songId) &
-                        b.type.equals(r.type) &
-                        b.difficulty.equals(r.difficulty),
-                  ))
-                  .getSingleOrNull();
-          if (existing != null) {
-            await (update(
-              bestRecords,
-            )..where((b) => b.id.equals(existing.id))).write(row);
-          } else {
-            await into(bestRecords).insert(row);
-          }
-          for (final u in unmatched) {
-            await (delete(bestRecords)..where((b) => b.id.equals(u.id))).go();
-          }
-        } else if (unmatched.isNotEmpty) {
-          await (update(
-            bestRecords,
-          )..where((b) => b.id.equals(unmatched.first.id))).write(row);
+      final matchedIds = <_ChartKey, int>{};
+      final unmatchedIds = <_RawKey, List<int>>{};
+      final rows = await (select(
+        bestRecords,
+      )..where((b) => b.region.equals(region.name))).get();
+      for (final b in rows) {
+        if (b.songId case final songId?) {
+          matchedIds[(songId, b.type, b.difficulty)] = b.id;
         } else {
-          await into(bestRecords).insert(row);
+          final key = (b.rawTitle, b.rawCategory, b.type, b.difficulty);
+          (unmatchedIds[key] ??= []).add(b.id);
         }
       }
+
+      // 用 map 收集：同一批裡同一個鍵出現兩次時，後面的蓋掉前面的。
+      final updates = <int, BestRecordsCompanion>{};
+      final newMatched = <_ChartKey, BestRecordsCompanion>{};
+      final newUnmatched = <_RawKey, BestRecordsCompanion>{};
+      final deletes = <int>{};
+      for (final r in inputs) {
+        final row = _bestCompanion(r, region, at);
+        final raw = (r.rawTitle, r.rawCategory, r.type, r.difficulty);
+        if (r.songId case final songId?) {
+          final key = (songId, r.type, r.difficulty);
+          if (matchedIds[key] case final id?) {
+            updates[id] = row;
+          } else {
+            newMatched[key] = row;
+          }
+          deletes.addAll(unmatchedIds[raw] ?? const []);
+          newUnmatched.remove(raw);
+        } else if (unmatchedIds[raw]?.first case final id?) {
+          updates[id] = row;
+        } else {
+          newUnmatched[raw] = row;
+        }
+      }
+
+      await batch((b) {
+        for (final MapEntry(key: id, value: row) in updates.entries) {
+          if (deletes.contains(id)) continue;
+          b.update(bestRecords, row, where: (t) => t.id.equals(id));
+        }
+        for (final id in deletes) {
+          b.deleteWhere(bestRecords, (t) => t.id.equals(id));
+        }
+        b.insertAll(bestRecords, [
+          ...newMatched.values,
+          ...newUnmatched.values,
+        ]);
+      });
     });
   }
 
-  Future<List<DbBestRecord>> _unmatchedSameRaw(BestRecordInput r) async {
-    final rows =
-        await (select(bestRecords)..where(
-              (b) =>
-                  b.songId.isNull() &
-                  b.rawTitle.equals(r.rawTitle) &
-                  b.type.equals(r.type) &
-                  b.difficulty.equals(r.difficulty),
-            ))
-            .get();
-    return [
-      for (final b in rows)
-        if (b.rawCategory == r.rawCategory) b,
-    ];
-  }
+  BestRecordsCompanion _bestCompanion(
+    BestRecordInput r,
+    NetRegion region,
+    DateTime at,
+  ) => BestRecordsCompanion(
+    region: Value(region.name),
+    songId: Value(r.songId),
+    type: Value(r.type),
+    difficulty: Value(r.difficulty),
+    achievement: Value(r.achievement),
+    dxScore: Value(r.dxScore),
+    dxScoreMax: Value(r.dxScoreMax),
+    fc: Value(r.fc),
+    fs: Value(r.fs),
+    rawTitle: Value(r.rawTitle),
+    rawCategory: Value(r.rawCategory),
+    rawLevel: Value(r.rawLevel),
+    rawImageName: Value(r.rawImageName),
+    updatedAt: Value(at),
+  );
 
-  BestRecordsCompanion _bestCompanion(BestRecordInput r, DateTime at) =>
-      BestRecordsCompanion(
-        songId: Value(r.songId),
-        type: Value(r.type),
-        difficulty: Value(r.difficulty),
-        achievement: Value(r.achievement),
-        dxScore: Value(r.dxScore),
-        dxScoreMax: Value(r.dxScoreMax),
-        fc: Value(r.fc),
-        fs: Value(r.fs),
-        rawTitle: Value(r.rawTitle),
-        rawCategory: Value(r.rawCategory),
-        rawLevel: Value(r.rawLevel),
-        rawImageName: Value(r.rawImageName),
-        updatedAt: Value(at),
-      );
-
-  /// 全部最佳成績 join 譜面與歌曲（left join，未對應的也會出現）
-  Future<List<BestRecordWithChart>> bestRecordsWithCharts() async {
-    final q = select(bestRecords).join([
-      leftOuterJoin(
-        charts,
-        charts.songId.equalsExp(bestRecords.songId) &
-            charts.type.equalsExp(bestRecords.type) &
-            charts.difficulty.equalsExp(bestRecords.difficulty),
-      ),
-      leftOuterJoin(songs, songs.id.equalsExp(bestRecords.songId)),
-    ])..orderBy([OrderingTerm.asc(bestRecords.id)]);
+  /// [region] 的全部最佳成績 join 譜面與歌曲（left join，未對應的也會出現）
+  Future<List<BestRecordWithChart>> bestRecordsWithCharts(
+    NetRegion region,
+  ) async {
+    final q =
+        select(bestRecords).join([
+            leftOuterJoin(
+              charts,
+              charts.songId.equalsExp(bestRecords.songId) &
+                  charts.type.equalsExp(bestRecords.type) &
+                  charts.difficulty.equalsExp(bestRecords.difficulty),
+            ),
+            leftOuterJoin(songs, songs.id.equalsExp(bestRecords.songId)),
+          ])
+          ..where(bestRecords.region.equals(region.name))
+          ..orderBy([OrderingTerm.asc(bestRecords.id)]);
     return [
       for (final r in await q.get())
         BestRecordWithChart(
@@ -201,24 +225,34 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     ];
   }
 
-  /// 有沒有任何最佳成績（含未對應的）
-  Future<bool> hasBestRecords() async =>
-      (await (select(bestRecords)..limit(1)).getSingleOrNull()) != null;
+  /// [region] 有沒有任何最佳成績（含未對應的）
+  Future<bool> hasBestRecords(NetRegion region) async =>
+      (await (select(bestRecords)
+            ..where((b) => b.region.equals(region.name))
+            ..limit(1))
+          .getSingleOrNull()) !=
+      null;
 
-  /// 未對應（song_id 是 null）的最佳成績
-  Future<List<DbBestRecord>> unmatchedBestRecords() =>
-      (select(bestRecords)..where((b) => b.songId.isNull())).get();
+  /// [region] 未對應（song_id 是 null）的最佳成績
+  Future<List<DbBestRecord>> unmatchedBestRecords(NetRegion region) => (select(
+    bestRecords,
+  )..where((b) => b.region.equals(region.name) & b.songId.isNull())).get();
 
   // ------------------------------------------------------------ 遊玩紀錄
 
   /// 寫入遊玩紀錄，已經有的（`plays_dedup` 鍵相同）略過。回傳實際新增的筆數。
-  Future<int> insertPlays(Iterable<PlayInput> inputs, {DateTime? now}) {
+  Future<int> insertPlays(
+    Iterable<PlayInput> inputs, {
+    required NetRegion region,
+    DateTime? now,
+  }) {
     final at = now ?? DateTime.now();
     return transaction(() async {
       var inserted = 0;
       for (final p in inputs) {
         final row = await into(plays).insertReturningOrNull(
           PlaysCompanion.insert(
+            region: region.name,
             playedAt: p.playedAt,
             track: Value(p.track),
             songId: Value(p.songId),
@@ -238,6 +272,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
           ),
           onConflict: DoNothing(
             target: [
+              plays.region,
               plays.playedAt,
               plays.track,
               plays.rawTitle,
@@ -252,9 +287,10 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     });
   }
 
-  /// 遊玩紀錄，新的在前
-  Future<List<DbPlay>> recentPlays({int? limit}) {
+  /// [region] 的遊玩紀錄，新的在前
+  Future<List<DbPlay>> recentPlays(NetRegion region, {int? limit}) {
     final q = select(plays)
+      ..where((p) => p.region.equals(region.name))
       ..orderBy([
         (p) => OrderingTerm.desc(p.playedAt),
         (p) => OrderingTerm.desc(p.track),
@@ -266,6 +302,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
   // ------------------------------------------------------------ Rating 快照
 
   Future<int> addRatingSnapshot({
+    required NetRegion region,
     required DateTime takenAt,
     required int total,
     required int newTotal,
@@ -274,6 +311,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     String? catalogDataVersion,
   }) => into(ratingSnapshots).insert(
     RatingSnapshotsCompanion.insert(
+      region: region.name,
       takenAt: takenAt,
       total: total,
       newTotal: newTotal,
@@ -283,17 +321,20 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     ),
   );
 
-  /// 全部快照，舊的在前
-  Future<List<DbRatingSnapshot>> allSnapshots() =>
-      (select(ratingSnapshots)..orderBy([
-            (s) => OrderingTerm.asc(s.takenAt),
-            (s) => OrderingTerm.asc(s.id),
-          ]))
+  /// [region] 的全部快照，舊的在前
+  Future<List<DbRatingSnapshot>> allSnapshots(NetRegion region) =>
+      (select(ratingSnapshots)
+            ..where((s) => s.region.equals(region.name))
+            ..orderBy([
+              (s) => OrderingTerm.asc(s.takenAt),
+              (s) => OrderingTerm.asc(s.id),
+            ]))
           .get();
 
-  /// 最近 [limit] 筆快照，新的在前
-  Future<List<DbRatingSnapshot>> latestSnapshots(int limit) =>
+  /// [region] 最近 [limit] 筆快照，新的在前
+  Future<List<DbRatingSnapshot>> latestSnapshots(NetRegion region, int limit) =>
       (select(ratingSnapshots)
+            ..where((s) => s.region.equals(region.name))
             ..orderBy([
               (s) => OrderingTerm.desc(s.takenAt),
               (s) => OrderingTerm.desc(s.id),
@@ -307,7 +348,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
   ///
   /// 對象：未對應的、指到目錄裡不存在的譜面、或指到已移除譜面的成績。
   /// 指到已移除譜面、而且找不到新對應的，維持原狀（舊成績還看得到）。
-  /// 兩筆最佳成績對到同一個譜面時，留達成率高的（一樣就留比較新的）。
+  /// 同一區的兩筆最佳成績對到同一個譜面時，留達成率高的（一樣就留比較新的）。
   Future<int> rematchRecords() {
     return transaction(() async {
       final matcher = await buildSongMatcher();
@@ -339,6 +380,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
         final clash =
             await (select(bestRecords)..where(
                   (x) =>
+                      x.region.equals(b.region) &
                       x.songId.equals(id) &
                       x.type.equals(b.type) &
                       x.difficulty.equals(b.difficulty),

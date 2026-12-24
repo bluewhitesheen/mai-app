@@ -27,10 +27,19 @@ final catalogImportProvider = FutureProvider<CatalogImportResult>((ref) {
 /// 等級、定數、新曲旗標都依地區。等啟動匯入做完才讀；資料庫沒有歌曲資料時是空的。
 final regionChartsProvider = FutureProvider<List<Chart>>((ref) async {
   final db = ref.watch(appDatabaseProvider);
+  await ref.watch(netRegionReadyProvider.future);
   final region = ref.watch(activeNetRegionProvider);
   await ref.watch(catalogImportProvider.future);
   final rows = await db.catalogDao.chartsForRegion(region);
   return List.unmodifiable([for (final r in rows) ?chartOfRegion(r)]);
+}, retry: _noRetry);
+
+/// 目前歌曲資料的版本、日期（設定頁顯示）。等啟動匯入做完才讀；資料庫沒有
+/// 歌曲資料時是 null。
+final catalogMetaProvider = FutureProvider<DbCatalogMeta?>((ref) async {
+  final db = ref.watch(appDatabaseProvider);
+  await ref.watch(catalogImportProvider.future);
+  return db.catalogDao.currentMeta();
 }, retry: _noRetry);
 
 /// 資料庫錯誤不是暫時性的，不用 Riverpod 預設的自動重試。

@@ -267,7 +267,7 @@ void main() {
           achievement: 1004000,
           rawTitle: 'Saika',
         ),
-      ]);
+      ], region: NetRegion.intl);
 
       // 新版：Saika MASTER 國際版定數改了、拿掉 TRUST
       final next = _sampleWith(
@@ -291,7 +291,7 @@ void main() {
       expect(meta.dataVersion, '2027-01-01+000000000000');
       final saika = (await db.catalogDao.chartByKey('Saika', 'dx', 'master'))!;
       expect(saika.constantIntl, 12.9);
-      final records = await db.recordsDao.bestRecordsWithCharts();
+      final records = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
       expect(records, hasLength(1));
       expect(records.single.record.achievement, 1004000);
       expect(records.single.chart!.constantIntl, 12.9);

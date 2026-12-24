@@ -10,22 +10,27 @@ import '../../data/net/net_record_parser.dart';
 import '../../data/net/net_records_fetcher.dart';
 import '../../data/net/net_regions.dart';
 import '../../data/net/net_session.dart';
+import '../../data/sync/sync_writer.dart';
 import '../../domain/dates.dart';
+import '../../domain/rating.dart';
+import '../../domain/rating_trend.dart';
 import '../../providers/net_player_provider.dart';
 import '../../providers/net_records_provider.dart';
 import '../../providers/net_region_provider.dart';
 import '../../providers/net_session_provider.dart';
+import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 
 /// 同步頁（`/sync`，在分頁 shell 外面，全螢幕推上來）。
 ///
-/// 目前（T12）只做到登入：未登入時先選伺服器（國際版／日版，T12b），
-/// 按「登入 maimai DX NET」用選到的區域開 WebView（`/sync/login?region=…`），
-/// 登入完成後回到這裡，顯示「已登入」、session 的區域和讀到的 cookie 名稱
-/// （不顯示值）。已登入時不能切換區域，要換先「清除」；不做同時登入兩區。
-/// 已登入時可以「抓取玩家資料」（T13，[netPlayerProvider]），顯示玩家名稱和
-/// Rating；也可以「抓取成績」（T14，[netRecordsProvider]），顯示進度和每個難度
-/// 抓到幾筆（還不寫資料庫，T17）。兩個按鈕不會同時送請求。
+/// 未登入時先選伺服器（國際版／日版，會存起來），按「登入 maimai DX NET」用
+/// 選到的區域開 WebView（`/sync/login?region=…`），登入完成後回到這裡，顯示
+/// 「已登入」、session 的區域和讀到的 cookie 名稱（不顯示值）。已登入時不能切換
+/// 區域，要換先「清除」；不做同時登入兩區。
+///
+/// 已登入時可以「抓取玩家資料」（[netPlayerProvider]）和「抓取成績」
+/// （[netRecordsProvider]），抓完存進資料庫。兩個按鈕不會同時送請求。
+/// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
 class SyncScreen extends ConsumerWidget {
   const SyncScreen({super.key});
 
@@ -52,6 +57,7 @@ class SyncScreen extends ConsumerWidget {
                 onRelogin: openLogin,
                 onClear: () => ref.read(netSessionProvider.notifier).clear(),
               ),
+            const _RatingCompareCard(),
           ],
         ),
       ),
@@ -96,7 +102,7 @@ class _LoggedOutCard extends StatelessWidget {
           style: AppText.small.copyWith(color: colors.textSecondary),
         ),
         Text(
-          '抓取成績還在開發中，目前 app 裡的資料都是假資料。',
+          '兩個伺服器的成績分開存，切換伺服器就會換成那一邊的資料。',
           textAlign: TextAlign.center,
           style: AppText.small.copyWith(color: colors.textMuted),
         ),
@@ -161,7 +167,8 @@ class _LoggedInCard extends StatelessWidget {
         const _PlayerSection(),
         const _RecordsSection(),
         Text(
-          '抓取成績還在開發中，登入資訊只放在記憶體，關掉 app 就會清掉。',
+          '先抓玩家資料再抓成績，官方 Rating 才會一起記進走勢。'
+          '登入資訊只放在記憶體，關掉 app 就會清掉；抓到的資料會留著。',
           style: AppText.small.copyWith(color: colors.textMuted),
         ),
         Row(
@@ -216,9 +223,13 @@ class _PlayerSection extends ConsumerWidget {
           AsyncData(:final value) => _PlayerResult(player: value),
           AsyncError(:final error) => _ErrorLine(
             key: const Key('sync-player-error'),
-            message: error is NetFetchException
-                ? error.message
-                : const NetFetchException(NetFetchErrorKind.unexpected).message,
+            message: switch (error) {
+              NetFetchException(:final message) => message,
+              SyncWriteException(:final message) => message,
+              _ => const NetFetchException(
+                NetFetchErrorKind.unexpected,
+              ).message,
+            },
           ),
         },
       ],
@@ -261,11 +272,14 @@ class _PlayerResult extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            'Rating ${player.rating}',
-            style: AppText.heading
-                .merge(AppText.number)
-                .copyWith(color: colors.accent),
+          Flexible(
+            child: Text(
+              'Rating ${player.rating}',
+              textAlign: TextAlign.end,
+              style: AppText.heading
+                  .merge(AppText.number)
+                  .copyWith(color: colors.accent),
+            ),
           ),
         ],
       ),
@@ -330,7 +344,9 @@ class _RecordsSection extends ConsumerWidget {
           ),
           Text(
             key: const Key('sync-records-progress'),
-            state.currentIndex == null
+            state.saving
+                ? '抓完了，正在存進 app…'
+                : state.currentIndex == null
                 ? '準備中…'
                 : '第 ${state.currentIndex! + 1}／${state.total} 頁'
                       '（${state.currentLabel}），每頁間隔 '
@@ -345,6 +361,13 @@ class _RecordsSection extends ConsumerWidget {
                 '${error.message}'
                 '${state!.pages.isEmpty ? '' : '（已抓到 ${state.pages.length}／${state.total} 頁）'}',
           ),
+        if (state?.saveError case final error?)
+          _ErrorLine(
+            key: const Key('sync-records-save-error'),
+            message: error.message,
+          ),
+        if (state?.error != null || state?.saveError != null)
+          Text('這次的成績沒有存進 app，原本的資料沒有變。', style: detail),
         if (state != null && state.pages.isNotEmpty)
           _RecordsResult(state: state),
       ],
@@ -386,12 +409,17 @@ class _RecordsResult extends StatelessWidget {
                 .merge(AppText.number)
                 .copyWith(color: colors.text),
           ),
-          if (state.unmatched case final unmatched?)
-            _UnmatchedList(unmatched: unmatched),
-          Text(
-            '成績還不會存進 app（之後的版本才會）。',
-            style: AppText.small.copyWith(color: colors.textMuted),
-          ),
+          if (state.saved case final saved?) ...[
+            _UnmatchedList(
+              unmatched: saved.unmatched,
+              savedCount: saved.unmatchedSavedCount,
+            ),
+            Text(
+              key: const Key('sync-records-saved'),
+              '已存進 app：${saved.savedCount} 筆成績',
+              style: row.copyWith(color: colors.positive),
+            ),
+          ],
         ],
       ),
     );
@@ -400,9 +428,12 @@ class _RecordsResult extends StatelessWidget {
 
 /// 對不到歌曲資料的譜面：筆數和曲名（最多列 [_maxShown] 首，曲名不重複）。
 class _UnmatchedList extends StatelessWidget {
-  const _UnmatchedList({required this.unmatched});
+  const _UnmatchedList({required this.unmatched, required this.savedCount});
 
   final List<NetRecord> unmatched;
+
+  /// [unmatched] 裡有成績、照樣存起來的筆數。
+  final int savedCount;
 
   static const _maxShown = 10;
 
@@ -426,6 +457,101 @@ class _UnmatchedList extends StatelessWidget {
         for (final t in titles.take(_maxShown)) Text('・$t', style: style),
         if (titles.length > _maxShown)
           Text('…還有 ${titles.length - _maxShown} 首', style: style),
+        if (savedCount > 0)
+          Text(
+            '其中 $savedCount 筆有成績，會先存著，但不算進 Rating。',
+            style: style.merge(AppText.number),
+          ),
+      ],
+    );
+  }
+}
+
+/// 「算出的 Rating」和「官方 Rating」並列，加上差值：用來檢查新曲判定、定數和
+/// 抓到的成績對不對。從資料庫讀，沒登入也看得到；這一區沒有成績就不顯示。
+class _RatingCompareCard extends ConsumerWidget {
+  const _RatingCompareCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(userDataProvider).value;
+    // 換伺服器時 value 會先留著上一區的資料，不要顯示。
+    if (data == null ||
+        !data.hasRecords ||
+        data.region != ref.watch(activeNetRegionProvider)) {
+      return const SizedBox.shrink();
+    }
+    final colors = MaiColors.of(context);
+    final note = AppText.small.copyWith(color: colors.textMuted);
+    final computed = computeB50(data.bestRecords).total;
+    final player = data.player;
+    final lastSync = data.lastSync;
+    String at(DateTime t) => '${formatMonthDay(t)} ${hhmm(t)}';
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: AppCard(
+        key: const Key('sync-rating-compare'),
+        spacing: AppSpacing.sm,
+        children: [
+          Text(
+            'Rating 核對（${data.region.label}）',
+            style: AppText.heading.copyWith(color: colors.text),
+          ),
+          _CompareRow(label: '算出的 Rating', value: '$computed'),
+          _CompareRow(
+            label: '官方 Rating',
+            value: player == null ? '還沒抓' : '${player.officialRating}',
+          ),
+          if (player != null)
+            _CompareRow(
+              label: '差值（算出 − 官方）',
+              value: formatSignedDelta(computed - player.officialRating),
+              color: computed == player.officialRating
+                  ? colors.positive
+                  : colors.negative,
+            ),
+          Text(
+            [
+              if (lastSync != null) '成績 ${at(lastSync)} 抓取',
+              if (player != null) '玩家資料 ${at(player.fetchedAt)} 抓取',
+            ].join('，'),
+            style: note.merge(AppText.number),
+          ),
+          Text(
+            player == null ? '抓取玩家資料後就能比對。' : '兩次抓取之間有遊玩的話，數字會對不上，請兩個都重抓。',
+            style: note,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompareRow extends StatelessWidget {
+  const _CompareRow({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    return Row(
+      spacing: AppSpacing.sm,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: AppText.small.copyWith(color: colors.textSecondary),
+          ),
+        ),
+        Text(
+          value,
+          style: AppText.heading
+              .merge(AppText.number)
+              .copyWith(color: color ?? colors.text),
+        ),
       ],
     );
   }

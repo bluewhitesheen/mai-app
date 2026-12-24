@@ -1,23 +1,23 @@
-/// 首頁玩家卡用的玩家資料。同步做好之後從 maimai DX NET 的玩家資料頁解析。
+/// 首頁玩家卡用的玩家資料（同步時從 maimai DX NET 的會員首頁讀出來的）。
 library;
 
 class Player {
   const Player({
     required this.name,
     required this.title,
-    required this.dan,
-    required this.lastSync,
+    required this.officialRating,
+    required this.fetchedAt,
   });
 
   /// 玩家名稱
   final String name;
 
-  /// 稱號
-  final String title;
+  /// 稱號，頁面上讀不到是 null
+  final String? title;
 
-  /// 段位，例如「真初段」
-  final String dan;
+  /// 官方頁面顯示的 Rating
+  final int officialRating;
 
-  /// 上次同步的時間
-  final DateTime lastSync;
+  /// 抓到的時間
+  final DateTime fetchedAt;
 }

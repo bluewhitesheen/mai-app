@@ -2525,6 +2525,15 @@ class $BestRecordsTable extends BestRecords
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
   static const VerificationMeta _songIdMeta = const VerificationMeta('songId');
   @override
   late final GeneratedColumn<String> songId = GeneratedColumn<String>(
@@ -2663,6 +2672,7 @@ class $BestRecordsTable extends BestRecords
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    region,
     songId,
     type,
     difficulty,
@@ -2691,6 +2701,14 @@ class $BestRecordsTable extends BestRecords
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_regionMeta);
     }
     if (data.containsKey('song_id')) {
       context.handle(
@@ -2799,6 +2817,10 @@ class $BestRecordsTable extends BestRecords
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      )!,
       songId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}song_id'],
@@ -2862,6 +2884,9 @@ class $BestRecordsTable extends BestRecords
 
 class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   final int id;
+
+  /// 哪一區的帳號（`NetRegion.name`）
+  final String region;
   final String? songId;
   final String type;
   final String difficulty;
@@ -2887,6 +2912,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   final DateTime updatedAt;
   const DbBestRecord({
     required this.id,
+    required this.region,
     this.songId,
     required this.type,
     required this.difficulty,
@@ -2905,6 +2931,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['region'] = Variable<String>(region);
     if (!nullToAbsent || songId != null) {
       map['song_id'] = Variable<String>(songId);
     }
@@ -2940,6 +2967,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   BestRecordsCompanion toCompanion(bool nullToAbsent) {
     return BestRecordsCompanion(
       id: Value(id),
+      region: Value(region),
       songId: songId == null && nullToAbsent
           ? const Value.absent()
           : Value(songId),
@@ -2975,6 +3003,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DbBestRecord(
       id: serializer.fromJson<int>(json['id']),
+      region: serializer.fromJson<String>(json['region']),
       songId: serializer.fromJson<String?>(json['songId']),
       type: serializer.fromJson<String>(json['type']),
       difficulty: serializer.fromJson<String>(json['difficulty']),
@@ -2995,6 +3024,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'region': serializer.toJson<String>(region),
       'songId': serializer.toJson<String?>(songId),
       'type': serializer.toJson<String>(type),
       'difficulty': serializer.toJson<String>(difficulty),
@@ -3013,6 +3043,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
 
   DbBestRecord copyWith({
     int? id,
+    String? region,
     Value<String?> songId = const Value.absent(),
     String? type,
     String? difficulty,
@@ -3028,6 +3059,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
     DateTime? updatedAt,
   }) => DbBestRecord(
     id: id ?? this.id,
+    region: region ?? this.region,
     songId: songId.present ? songId.value : this.songId,
     type: type ?? this.type,
     difficulty: difficulty ?? this.difficulty,
@@ -3045,6 +3077,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   DbBestRecord copyWithCompanion(BestRecordsCompanion data) {
     return DbBestRecord(
       id: data.id.present ? data.id.value : this.id,
+      region: data.region.present ? data.region.value : this.region,
       songId: data.songId.present ? data.songId.value : this.songId,
       type: data.type.present ? data.type.value : this.type,
       difficulty: data.difficulty.present
@@ -3075,6 +3108,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   String toString() {
     return (StringBuffer('DbBestRecord(')
           ..write('id: $id, ')
+          ..write('region: $region, ')
           ..write('songId: $songId, ')
           ..write('type: $type, ')
           ..write('difficulty: $difficulty, ')
@@ -3095,6 +3129,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
   @override
   int get hashCode => Object.hash(
     id,
+    region,
     songId,
     type,
     difficulty,
@@ -3114,6 +3149,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
       identical(this, other) ||
       (other is DbBestRecord &&
           other.id == this.id &&
+          other.region == this.region &&
           other.songId == this.songId &&
           other.type == this.type &&
           other.difficulty == this.difficulty &&
@@ -3131,6 +3167,7 @@ class DbBestRecord extends DataClass implements Insertable<DbBestRecord> {
 
 class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
   final Value<int> id;
+  final Value<String> region;
   final Value<String?> songId;
   final Value<String> type;
   final Value<String> difficulty;
@@ -3146,6 +3183,7 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
   final Value<DateTime> updatedAt;
   const BestRecordsCompanion({
     this.id = const Value.absent(),
+    this.region = const Value.absent(),
     this.songId = const Value.absent(),
     this.type = const Value.absent(),
     this.difficulty = const Value.absent(),
@@ -3162,6 +3200,7 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
   });
   BestRecordsCompanion.insert({
     this.id = const Value.absent(),
+    required String region,
     this.songId = const Value.absent(),
     required String type,
     required String difficulty,
@@ -3175,13 +3214,15 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
     this.rawLevel = const Value.absent(),
     this.rawImageName = const Value.absent(),
     required DateTime updatedAt,
-  }) : type = Value(type),
+  }) : region = Value(region),
+       type = Value(type),
        difficulty = Value(difficulty),
        achievement = Value(achievement),
        rawTitle = Value(rawTitle),
        updatedAt = Value(updatedAt);
   static Insertable<DbBestRecord> custom({
     Expression<int>? id,
+    Expression<String>? region,
     Expression<String>? songId,
     Expression<String>? type,
     Expression<String>? difficulty,
@@ -3198,6 +3239,7 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (region != null) 'region': region,
       if (songId != null) 'song_id': songId,
       if (type != null) 'type': type,
       if (difficulty != null) 'difficulty': difficulty,
@@ -3216,6 +3258,7 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
 
   BestRecordsCompanion copyWith({
     Value<int>? id,
+    Value<String>? region,
     Value<String?>? songId,
     Value<String>? type,
     Value<String>? difficulty,
@@ -3232,6 +3275,7 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
   }) {
     return BestRecordsCompanion(
       id: id ?? this.id,
+      region: region ?? this.region,
       songId: songId ?? this.songId,
       type: type ?? this.type,
       difficulty: difficulty ?? this.difficulty,
@@ -3253,6 +3297,9 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
     }
     if (songId.present) {
       map['song_id'] = Variable<String>(songId.value);
@@ -3300,6 +3347,7 @@ class BestRecordsCompanion extends UpdateCompanion<DbBestRecord> {
   String toString() {
     return (StringBuffer('BestRecordsCompanion(')
           ..write('id: $id, ')
+          ..write('region: $region, ')
           ..write('songId: $songId, ')
           ..write('type: $type, ')
           ..write('difficulty: $difficulty, ')
@@ -3335,6 +3383,15 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'PRIMARY KEY AUTOINCREMENT',
     ),
+  );
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
   );
   static const VerificationMeta _playedAtMeta = const VerificationMeta(
     'playedAt',
@@ -3506,6 +3563,7 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    region,
     playedAt,
     track,
     songId,
@@ -3537,6 +3595,14 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_regionMeta);
     }
     if (data.containsKey('played_at')) {
       context.handle(
@@ -3668,6 +3734,10 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      )!,
       playedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}played_at'],
@@ -3744,6 +3814,9 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, DbPlay> {
 class DbPlay extends DataClass implements Insertable<DbPlay> {
   final int id;
 
+  /// 哪一區的帳號（`NetRegion.name`）
+  final String region;
+
   /// 官方頁面上的遊玩時間（精確到分）
   final DateTime playedAt;
 
@@ -3769,6 +3842,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   final DateTime importedAt;
   const DbPlay({
     required this.id,
+    required this.region,
     required this.playedAt,
     required this.track,
     this.songId,
@@ -3790,6 +3864,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['region'] = Variable<String>(region);
     map['played_at'] = Variable<DateTime>(playedAt);
     map['track'] = Variable<int>(track);
     if (!nullToAbsent || songId != null) {
@@ -3830,6 +3905,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   PlaysCompanion toCompanion(bool nullToAbsent) {
     return PlaysCompanion(
       id: Value(id),
+      region: Value(region),
       playedAt: Value(playedAt),
       track: Value(track),
       songId: songId == null && nullToAbsent
@@ -3870,6 +3946,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DbPlay(
       id: serializer.fromJson<int>(json['id']),
+      region: serializer.fromJson<String>(json['region']),
       playedAt: serializer.fromJson<DateTime>(json['playedAt']),
       track: serializer.fromJson<int>(json['track']),
       songId: serializer.fromJson<String?>(json['songId']),
@@ -3893,6 +3970,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'region': serializer.toJson<String>(region),
       'playedAt': serializer.toJson<DateTime>(playedAt),
       'track': serializer.toJson<int>(track),
       'songId': serializer.toJson<String?>(songId),
@@ -3914,6 +3992,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
 
   DbPlay copyWith({
     int? id,
+    String? region,
     DateTime? playedAt,
     int? track,
     Value<String?> songId = const Value.absent(),
@@ -3932,6 +4011,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
     DateTime? importedAt,
   }) => DbPlay(
     id: id ?? this.id,
+    region: region ?? this.region,
     playedAt: playedAt ?? this.playedAt,
     track: track ?? this.track,
     songId: songId.present ? songId.value : this.songId,
@@ -3954,6 +4034,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   DbPlay copyWithCompanion(PlaysCompanion data) {
     return DbPlay(
       id: data.id.present ? data.id.value : this.id,
+      region: data.region.present ? data.region.value : this.region,
       playedAt: data.playedAt.present ? data.playedAt.value : this.playedAt,
       track: data.track.present ? data.track.value : this.track,
       songId: data.songId.present ? data.songId.value : this.songId,
@@ -3991,6 +4072,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   String toString() {
     return (StringBuffer('DbPlay(')
           ..write('id: $id, ')
+          ..write('region: $region, ')
           ..write('playedAt: $playedAt, ')
           ..write('track: $track, ')
           ..write('songId: $songId, ')
@@ -4014,6 +4096,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
   @override
   int get hashCode => Object.hash(
     id,
+    region,
     playedAt,
     track,
     songId,
@@ -4036,6 +4119,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
       identical(this, other) ||
       (other is DbPlay &&
           other.id == this.id &&
+          other.region == this.region &&
           other.playedAt == this.playedAt &&
           other.track == this.track &&
           other.songId == this.songId &&
@@ -4056,6 +4140,7 @@ class DbPlay extends DataClass implements Insertable<DbPlay> {
 
 class PlaysCompanion extends UpdateCompanion<DbPlay> {
   final Value<int> id;
+  final Value<String> region;
   final Value<DateTime> playedAt;
   final Value<int> track;
   final Value<String?> songId;
@@ -4074,6 +4159,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   final Value<DateTime> importedAt;
   const PlaysCompanion({
     this.id = const Value.absent(),
+    this.region = const Value.absent(),
     this.playedAt = const Value.absent(),
     this.track = const Value.absent(),
     this.songId = const Value.absent(),
@@ -4093,6 +4179,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   });
   PlaysCompanion.insert({
     this.id = const Value.absent(),
+    required String region,
     required DateTime playedAt,
     this.track = const Value.absent(),
     this.songId = const Value.absent(),
@@ -4109,7 +4196,8 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     this.rawLevel = const Value.absent(),
     this.rawImageName = const Value.absent(),
     required DateTime importedAt,
-  }) : playedAt = Value(playedAt),
+  }) : region = Value(region),
+       playedAt = Value(playedAt),
        type = Value(type),
        difficulty = Value(difficulty),
        achievement = Value(achievement),
@@ -4117,6 +4205,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
        importedAt = Value(importedAt);
   static Insertable<DbPlay> custom({
     Expression<int>? id,
+    Expression<String>? region,
     Expression<DateTime>? playedAt,
     Expression<int>? track,
     Expression<String>? songId,
@@ -4136,6 +4225,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (region != null) 'region': region,
       if (playedAt != null) 'played_at': playedAt,
       if (track != null) 'track': track,
       if (songId != null) 'song_id': songId,
@@ -4157,6 +4247,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
 
   PlaysCompanion copyWith({
     Value<int>? id,
+    Value<String>? region,
     Value<DateTime>? playedAt,
     Value<int>? track,
     Value<String?>? songId,
@@ -4176,6 +4267,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   }) {
     return PlaysCompanion(
       id: id ?? this.id,
+      region: region ?? this.region,
       playedAt: playedAt ?? this.playedAt,
       track: track ?? this.track,
       songId: songId ?? this.songId,
@@ -4200,6 +4292,9 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
     }
     if (playedAt.present) {
       map['played_at'] = Variable<DateTime>(playedAt.value);
@@ -4256,6 +4351,7 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   String toString() {
     return (StringBuffer('PlaysCompanion(')
           ..write('id: $id, ')
+          ..write('region: $region, ')
           ..write('playedAt: $playedAt, ')
           ..write('track: $track, ')
           ..write('songId: $songId, ')
@@ -4295,6 +4391,15 @@ class $RatingSnapshotsTable extends RatingSnapshots
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'PRIMARY KEY AUTOINCREMENT',
     ),
+  );
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
   );
   static const VerificationMeta _takenAtMeta = const VerificationMeta(
     'takenAt',
@@ -4363,6 +4468,7 @@ class $RatingSnapshotsTable extends RatingSnapshots
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    region,
     takenAt,
     total,
     newTotal,
@@ -4384,6 +4490,14 @@ class $RatingSnapshotsTable extends RatingSnapshots
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_regionMeta);
     }
     if (data.containsKey('taken_at')) {
       context.handle(
@@ -4448,6 +4562,10 @@ class $RatingSnapshotsTable extends RatingSnapshots
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      )!,
       takenAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}taken_at'],
@@ -4484,6 +4602,9 @@ class $RatingSnapshotsTable extends RatingSnapshots
 class DbRatingSnapshot extends DataClass
     implements Insertable<DbRatingSnapshot> {
   final int id;
+
+  /// 哪一區的帳號（`NetRegion.name`）
+  final String region;
   final DateTime takenAt;
   final int total;
   final int newTotal;
@@ -4496,6 +4617,7 @@ class DbRatingSnapshot extends DataClass
   final String? catalogDataVersion;
   const DbRatingSnapshot({
     required this.id,
+    required this.region,
     required this.takenAt,
     required this.total,
     required this.newTotal,
@@ -4507,6 +4629,7 @@ class DbRatingSnapshot extends DataClass
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['region'] = Variable<String>(region);
     map['taken_at'] = Variable<DateTime>(takenAt);
     map['total'] = Variable<int>(total);
     map['new_total'] = Variable<int>(newTotal);
@@ -4523,6 +4646,7 @@ class DbRatingSnapshot extends DataClass
   RatingSnapshotsCompanion toCompanion(bool nullToAbsent) {
     return RatingSnapshotsCompanion(
       id: Value(id),
+      region: Value(region),
       takenAt: Value(takenAt),
       total: Value(total),
       newTotal: Value(newTotal),
@@ -4543,6 +4667,7 @@ class DbRatingSnapshot extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DbRatingSnapshot(
       id: serializer.fromJson<int>(json['id']),
+      region: serializer.fromJson<String>(json['region']),
       takenAt: serializer.fromJson<DateTime>(json['takenAt']),
       total: serializer.fromJson<int>(json['total']),
       newTotal: serializer.fromJson<int>(json['newTotal']),
@@ -4558,6 +4683,7 @@ class DbRatingSnapshot extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'region': serializer.toJson<String>(region),
       'takenAt': serializer.toJson<DateTime>(takenAt),
       'total': serializer.toJson<int>(total),
       'newTotal': serializer.toJson<int>(newTotal),
@@ -4569,6 +4695,7 @@ class DbRatingSnapshot extends DataClass
 
   DbRatingSnapshot copyWith({
     int? id,
+    String? region,
     DateTime? takenAt,
     int? total,
     int? newTotal,
@@ -4577,6 +4704,7 @@ class DbRatingSnapshot extends DataClass
     Value<String?> catalogDataVersion = const Value.absent(),
   }) => DbRatingSnapshot(
     id: id ?? this.id,
+    region: region ?? this.region,
     takenAt: takenAt ?? this.takenAt,
     total: total ?? this.total,
     newTotal: newTotal ?? this.newTotal,
@@ -4591,6 +4719,7 @@ class DbRatingSnapshot extends DataClass
   DbRatingSnapshot copyWithCompanion(RatingSnapshotsCompanion data) {
     return DbRatingSnapshot(
       id: data.id.present ? data.id.value : this.id,
+      region: data.region.present ? data.region.value : this.region,
       takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
       total: data.total.present ? data.total.value : this.total,
       newTotal: data.newTotal.present ? data.newTotal.value : this.newTotal,
@@ -4608,6 +4737,7 @@ class DbRatingSnapshot extends DataClass
   String toString() {
     return (StringBuffer('DbRatingSnapshot(')
           ..write('id: $id, ')
+          ..write('region: $region, ')
           ..write('takenAt: $takenAt, ')
           ..write('total: $total, ')
           ..write('newTotal: $newTotal, ')
@@ -4621,6 +4751,7 @@ class DbRatingSnapshot extends DataClass
   @override
   int get hashCode => Object.hash(
     id,
+    region,
     takenAt,
     total,
     newTotal,
@@ -4633,6 +4764,7 @@ class DbRatingSnapshot extends DataClass
       identical(this, other) ||
       (other is DbRatingSnapshot &&
           other.id == this.id &&
+          other.region == this.region &&
           other.takenAt == this.takenAt &&
           other.total == this.total &&
           other.newTotal == this.newTotal &&
@@ -4643,6 +4775,7 @@ class DbRatingSnapshot extends DataClass
 
 class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
   final Value<int> id;
+  final Value<String> region;
   final Value<DateTime> takenAt;
   final Value<int> total;
   final Value<int> newTotal;
@@ -4651,6 +4784,7 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
   final Value<String?> catalogDataVersion;
   const RatingSnapshotsCompanion({
     this.id = const Value.absent(),
+    this.region = const Value.absent(),
     this.takenAt = const Value.absent(),
     this.total = const Value.absent(),
     this.newTotal = const Value.absent(),
@@ -4660,18 +4794,21 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
   });
   RatingSnapshotsCompanion.insert({
     this.id = const Value.absent(),
+    required String region,
     required DateTime takenAt,
     required int total,
     required int newTotal,
     required int oldTotal,
     this.officialRating = const Value.absent(),
     this.catalogDataVersion = const Value.absent(),
-  }) : takenAt = Value(takenAt),
+  }) : region = Value(region),
+       takenAt = Value(takenAt),
        total = Value(total),
        newTotal = Value(newTotal),
        oldTotal = Value(oldTotal);
   static Insertable<DbRatingSnapshot> custom({
     Expression<int>? id,
+    Expression<String>? region,
     Expression<DateTime>? takenAt,
     Expression<int>? total,
     Expression<int>? newTotal,
@@ -4681,6 +4818,7 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (region != null) 'region': region,
       if (takenAt != null) 'taken_at': takenAt,
       if (total != null) 'total': total,
       if (newTotal != null) 'new_total': newTotal,
@@ -4693,6 +4831,7 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
 
   RatingSnapshotsCompanion copyWith({
     Value<int>? id,
+    Value<String>? region,
     Value<DateTime>? takenAt,
     Value<int>? total,
     Value<int>? newTotal,
@@ -4702,6 +4841,7 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
   }) {
     return RatingSnapshotsCompanion(
       id: id ?? this.id,
+      region: region ?? this.region,
       takenAt: takenAt ?? this.takenAt,
       total: total ?? this.total,
       newTotal: newTotal ?? this.newTotal,
@@ -4716,6 +4856,9 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
     }
     if (takenAt.present) {
       map['taken_at'] = Variable<DateTime>(takenAt.value);
@@ -4742,12 +4885,594 @@ class RatingSnapshotsCompanion extends UpdateCompanion<DbRatingSnapshot> {
   String toString() {
     return (StringBuffer('RatingSnapshotsCompanion(')
           ..write('id: $id, ')
+          ..write('region: $region, ')
           ..write('takenAt: $takenAt, ')
           ..write('total: $total, ')
           ..write('newTotal: $newTotal, ')
           ..write('oldTotal: $oldTotal, ')
           ..write('officialRating: $officialRating, ')
           ..write('catalogDataVersion: $catalogDataVersion')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PlayerProfilesTable extends PlayerProfiles
+    with TableInfo<$PlayerProfilesTable, DbPlayerProfile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlayerProfilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _officialRatingMeta = const VerificationMeta(
+    'officialRating',
+  );
+  @override
+  late final GeneratedColumn<int> officialRating = GeneratedColumn<int>(
+    'official_rating',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    region,
+    name,
+    title,
+    officialRating,
+    fetchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'player_profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbPlayerProfile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_regionMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('official_rating')) {
+      context.handle(
+        _officialRatingMeta,
+        officialRating.isAcceptableOrUnknown(
+          data['official_rating']!,
+          _officialRatingMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_officialRatingMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {region};
+  @override
+  DbPlayerProfile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbPlayerProfile(
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      officialRating: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}official_rating'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlayerProfilesTable createAlias(String alias) {
+    return $PlayerProfilesTable(attachedDatabase, alias);
+  }
+}
+
+class DbPlayerProfile extends DataClass implements Insertable<DbPlayerProfile> {
+  /// 哪一區的帳號（`NetRegion.name`）
+  final String region;
+  final String name;
+
+  /// 稱號，頁面上讀不到是 null
+  final String? title;
+
+  /// 官方頁面顯示的 Rating
+  final int officialRating;
+  final DateTime fetchedAt;
+  const DbPlayerProfile({
+    required this.region,
+    required this.name,
+    this.title,
+    required this.officialRating,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['region'] = Variable<String>(region);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    map['official_rating'] = Variable<int>(officialRating);
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  PlayerProfilesCompanion toCompanion(bool nullToAbsent) {
+    return PlayerProfilesCompanion(
+      region: Value(region),
+      name: Value(name),
+      title: title == null && nullToAbsent
+          ? const Value.absent()
+          : Value(title),
+      officialRating: Value(officialRating),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory DbPlayerProfile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbPlayerProfile(
+      region: serializer.fromJson<String>(json['region']),
+      name: serializer.fromJson<String>(json['name']),
+      title: serializer.fromJson<String?>(json['title']),
+      officialRating: serializer.fromJson<int>(json['officialRating']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'region': serializer.toJson<String>(region),
+      'name': serializer.toJson<String>(name),
+      'title': serializer.toJson<String?>(title),
+      'officialRating': serializer.toJson<int>(officialRating),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  DbPlayerProfile copyWith({
+    String? region,
+    String? name,
+    Value<String?> title = const Value.absent(),
+    int? officialRating,
+    DateTime? fetchedAt,
+  }) => DbPlayerProfile(
+    region: region ?? this.region,
+    name: name ?? this.name,
+    title: title.present ? title.value : this.title,
+    officialRating: officialRating ?? this.officialRating,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  DbPlayerProfile copyWithCompanion(PlayerProfilesCompanion data) {
+    return DbPlayerProfile(
+      region: data.region.present ? data.region.value : this.region,
+      name: data.name.present ? data.name.value : this.name,
+      title: data.title.present ? data.title.value : this.title,
+      officialRating: data.officialRating.present
+          ? data.officialRating.value
+          : this.officialRating,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbPlayerProfile(')
+          ..write('region: $region, ')
+          ..write('name: $name, ')
+          ..write('title: $title, ')
+          ..write('officialRating: $officialRating, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(region, name, title, officialRating, fetchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbPlayerProfile &&
+          other.region == this.region &&
+          other.name == this.name &&
+          other.title == this.title &&
+          other.officialRating == this.officialRating &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class PlayerProfilesCompanion extends UpdateCompanion<DbPlayerProfile> {
+  final Value<String> region;
+  final Value<String> name;
+  final Value<String?> title;
+  final Value<int> officialRating;
+  final Value<DateTime> fetchedAt;
+  final Value<int> rowid;
+  const PlayerProfilesCompanion({
+    this.region = const Value.absent(),
+    this.name = const Value.absent(),
+    this.title = const Value.absent(),
+    this.officialRating = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlayerProfilesCompanion.insert({
+    required String region,
+    required String name,
+    this.title = const Value.absent(),
+    required int officialRating,
+    required DateTime fetchedAt,
+    this.rowid = const Value.absent(),
+  }) : region = Value(region),
+       name = Value(name),
+       officialRating = Value(officialRating),
+       fetchedAt = Value(fetchedAt);
+  static Insertable<DbPlayerProfile> custom({
+    Expression<String>? region,
+    Expression<String>? name,
+    Expression<String>? title,
+    Expression<int>? officialRating,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (region != null) 'region': region,
+      if (name != null) 'name': name,
+      if (title != null) 'title': title,
+      if (officialRating != null) 'official_rating': officialRating,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlayerProfilesCompanion copyWith({
+    Value<String>? region,
+    Value<String>? name,
+    Value<String?>? title,
+    Value<int>? officialRating,
+    Value<DateTime>? fetchedAt,
+    Value<int>? rowid,
+  }) {
+    return PlayerProfilesCompanion(
+      region: region ?? this.region,
+      name: name ?? this.name,
+      title: title ?? this.title,
+      officialRating: officialRating ?? this.officialRating,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (officialRating.present) {
+      map['official_rating'] = Variable<int>(officialRating.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlayerProfilesCompanion(')
+          ..write('region: $region, ')
+          ..write('name: $name, ')
+          ..write('title: $title, ')
+          ..write('officialRating: $officialRating, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppSettingsTable extends AppSettings
+    with TableInfo<$AppSettingsTable, DbAppSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbAppSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  DbAppSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbAppSetting(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $AppSettingsTable createAlias(String alias) {
+    return $AppSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class DbAppSetting extends DataClass implements Insertable<DbAppSetting> {
+  final String key;
+  final String value;
+  const DbAppSetting({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  AppSettingsCompanion toCompanion(bool nullToAbsent) {
+    return AppSettingsCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory DbAppSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbAppSetting(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  DbAppSetting copyWith({String? key, String? value}) =>
+      DbAppSetting(key: key ?? this.key, value: value ?? this.value);
+  DbAppSetting copyWithCompanion(AppSettingsCompanion data) {
+    return DbAppSetting(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbAppSetting(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbAppSetting &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class AppSettingsCompanion extends UpdateCompanion<DbAppSetting> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const AppSettingsCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppSettingsCompanion.insert({
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<DbAppSetting> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppSettingsCompanion copyWith({
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return AppSettingsCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSettingsCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -4765,6 +5490,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RatingSnapshotsTable ratingSnapshots = $RatingSnapshotsTable(
     this,
   );
+  late final $PlayerProfilesTable playerProfiles = $PlayerProfilesTable(this);
+  late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final Index songsTitle = Index(
     'songs_title',
     'CREATE INDEX songs_title ON songs (title)',
@@ -4775,30 +5502,31 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final Index bestRecordsChart = Index(
     'best_records_chart',
-    'CREATE UNIQUE INDEX best_records_chart ON best_records (song_id, type, difficulty)',
+    'CREATE UNIQUE INDEX best_records_chart ON best_records (region, song_id, type, difficulty)',
   );
   late final Index bestRecordsRawTitle = Index(
     'best_records_raw_title',
-    'CREATE INDEX best_records_raw_title ON best_records (raw_title)',
+    'CREATE INDEX best_records_raw_title ON best_records (region, raw_title)',
   );
   late final Index playsDedup = Index(
     'plays_dedup',
-    'CREATE UNIQUE INDEX plays_dedup ON plays (played_at, track, raw_title, type, difficulty)',
+    'CREATE UNIQUE INDEX plays_dedup ON plays (region, played_at, track, raw_title, type, difficulty)',
   );
   late final Index playsChart = Index(
     'plays_chart',
-    'CREATE INDEX plays_chart ON plays (song_id, type, difficulty)',
+    'CREATE INDEX plays_chart ON plays (region, song_id, type, difficulty)',
   );
   late final Index playsPlayedAt = Index(
     'plays_played_at',
-    'CREATE INDEX plays_played_at ON plays (played_at)',
+    'CREATE INDEX plays_played_at ON plays (region, played_at)',
   );
   late final Index ratingSnapshotsTakenAt = Index(
     'rating_snapshots_taken_at',
-    'CREATE INDEX rating_snapshots_taken_at ON rating_snapshots (taken_at)',
+    'CREATE INDEX rating_snapshots_taken_at ON rating_snapshots (region, taken_at)',
   );
   late final CatalogDao catalogDao = CatalogDao(this as AppDatabase);
   late final RecordsDao recordsDao = RecordsDao(this as AppDatabase);
+  late final UserDao userDao = UserDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4811,6 +5539,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bestRecords,
     plays,
     ratingSnapshots,
+    playerProfiles,
+    appSettings,
     songsTitle,
     songsImageName,
     bestRecordsChart,
@@ -6032,6 +6762,7 @@ typedef $$CatalogMetaTableProcessedTableManager =
 typedef $$BestRecordsTableCreateCompanionBuilder =
     BestRecordsCompanion Function({
       Value<int> id,
+      required String region,
       Value<String?> songId,
       required String type,
       required String difficulty,
@@ -6049,6 +6780,7 @@ typedef $$BestRecordsTableCreateCompanionBuilder =
 typedef $$BestRecordsTableUpdateCompanionBuilder =
     BestRecordsCompanion Function({
       Value<int> id,
+      Value<String> region,
       Value<String?> songId,
       Value<String> type,
       Value<String> difficulty,
@@ -6075,6 +6807,11 @@ class $$BestRecordsTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6158,6 +6895,11 @@ class $$BestRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get songId => $composableBuilder(
     column: $table.songId,
     builder: (column) => ColumnOrderings(column),
@@ -6235,6 +6977,9 @@ class $$BestRecordsTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
 
   GeneratedColumn<String> get songId =>
       $composableBuilder(column: $table.songId, builder: (column) => column);
@@ -6318,6 +7063,7 @@ class $$BestRecordsTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> region = const Value.absent(),
                 Value<String?> songId = const Value.absent(),
                 Value<String> type = const Value.absent(),
                 Value<String> difficulty = const Value.absent(),
@@ -6333,6 +7079,7 @@ class $$BestRecordsTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => BestRecordsCompanion(
                 id: id,
+                region: region,
                 songId: songId,
                 type: type,
                 difficulty: difficulty,
@@ -6350,6 +7097,7 @@ class $$BestRecordsTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                required String region,
                 Value<String?> songId = const Value.absent(),
                 required String type,
                 required String difficulty,
@@ -6365,6 +7113,7 @@ class $$BestRecordsTableTableManager
                 required DateTime updatedAt,
               }) => BestRecordsCompanion.insert(
                 id: id,
+                region: region,
                 songId: songId,
                 type: type,
                 difficulty: difficulty,
@@ -6415,6 +7164,7 @@ typedef $$BestRecordsTableProcessedTableManager =
     >;
 typedef $$PlaysTableCreateCompanionBuilder = PlaysCompanion Function({
   Value<int> id,
+  required String region,
   required DateTime playedAt,
   Value<int> track,
   Value<String?> songId,
@@ -6434,6 +7184,7 @@ typedef $$PlaysTableCreateCompanionBuilder = PlaysCompanion Function({
 });
 typedef $$PlaysTableUpdateCompanionBuilder = PlaysCompanion Function({
   Value<int> id,
+  Value<String> region,
   Value<DateTime> playedAt,
   Value<int> track,
   Value<String?> songId,
@@ -6462,6 +7213,11 @@ class $$PlaysTableFilterComposer extends Composer<_$AppDatabase, $PlaysTable> {
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6560,6 +7316,11 @@ class $$PlaysTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get playedAt => $composableBuilder(
     column: $table.playedAt,
     builder: (column) => ColumnOrderings(column),
@@ -6653,6 +7414,9 @@ class $$PlaysTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
+
   GeneratedColumn<DateTime> get playedAt =>
       $composableBuilder(column: $table.playedAt, builder: (column) => column);
 
@@ -6745,6 +7509,7 @@ class $$PlaysTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> region = const Value.absent(),
                 Value<DateTime> playedAt = const Value.absent(),
                 Value<int> track = const Value.absent(),
                 Value<String?> songId = const Value.absent(),
@@ -6763,6 +7528,7 @@ class $$PlaysTableTableManager
                 Value<DateTime> importedAt = const Value.absent(),
               }) => PlaysCompanion(
                 id: id,
+                region: region,
                 playedAt: playedAt,
                 track: track,
                 songId: songId,
@@ -6783,6 +7549,7 @@ class $$PlaysTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                required String region,
                 required DateTime playedAt,
                 Value<int> track = const Value.absent(),
                 Value<String?> songId = const Value.absent(),
@@ -6801,6 +7568,7 @@ class $$PlaysTableTableManager
                 required DateTime importedAt,
               }) => PlaysCompanion.insert(
                 id: id,
+                region: region,
                 playedAt: playedAt,
                 track: track,
                 songId: songId,
@@ -6852,6 +7620,7 @@ typedef $$PlaysTableProcessedTableManager =
 typedef $$RatingSnapshotsTableCreateCompanionBuilder =
     RatingSnapshotsCompanion Function({
       Value<int> id,
+      required String region,
       required DateTime takenAt,
       required int total,
       required int newTotal,
@@ -6862,6 +7631,7 @@ typedef $$RatingSnapshotsTableCreateCompanionBuilder =
 typedef $$RatingSnapshotsTableUpdateCompanionBuilder =
     RatingSnapshotsCompanion Function({
       Value<int> id,
+      Value<String> region,
       Value<DateTime> takenAt,
       Value<int> total,
       Value<int> newTotal,
@@ -6881,6 +7651,11 @@ class $$RatingSnapshotsTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6929,6 +7704,11 @@ class $$RatingSnapshotsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get takenAt => $composableBuilder(
     column: $table.takenAt,
     builder: (column) => ColumnOrderings(column),
@@ -6971,6 +7751,9 @@ class $$RatingSnapshotsTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
 
   GeneratedColumn<DateTime> get takenAt =>
       $composableBuilder(column: $table.takenAt, builder: (column) => column);
@@ -7033,6 +7816,7 @@ class $$RatingSnapshotsTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> region = const Value.absent(),
                 Value<DateTime> takenAt = const Value.absent(),
                 Value<int> total = const Value.absent(),
                 Value<int> newTotal = const Value.absent(),
@@ -7041,6 +7825,7 @@ class $$RatingSnapshotsTableTableManager
                 Value<String?> catalogDataVersion = const Value.absent(),
               }) => RatingSnapshotsCompanion(
                 id: id,
+                region: region,
                 takenAt: takenAt,
                 total: total,
                 newTotal: newTotal,
@@ -7051,6 +7836,7 @@ class $$RatingSnapshotsTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                required String region,
                 required DateTime takenAt,
                 required int total,
                 required int newTotal,
@@ -7059,6 +7845,7 @@ class $$RatingSnapshotsTableTableManager
                 Value<String?> catalogDataVersion = const Value.absent(),
               }) => RatingSnapshotsCompanion.insert(
                 id: id,
+                region: region,
                 takenAt: takenAt,
                 total: total,
                 newTotal: newTotal,
@@ -7100,6 +7887,370 @@ typedef $$RatingSnapshotsTableProcessedTableManager =
       DbRatingSnapshot,
       PrefetchHooks Function()
     >;
+typedef $$PlayerProfilesTableCreateCompanionBuilder =
+    PlayerProfilesCompanion Function({
+      required String region,
+      required String name,
+      Value<String?> title,
+      required int officialRating,
+      required DateTime fetchedAt,
+      Value<int> rowid,
+    });
+typedef $$PlayerProfilesTableUpdateCompanionBuilder =
+    PlayerProfilesCompanion Function({
+      Value<String> region,
+      Value<String> name,
+      Value<String?> title,
+      Value<int> officialRating,
+      Value<DateTime> fetchedAt,
+      Value<int> rowid,
+    });
+
+class $$PlayerProfilesTableFilterComposer
+    extends Composer<_$AppDatabase, $PlayerProfilesTable> {
+  $$PlayerProfilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get officialRating => $composableBuilder(
+    column: $table.officialRating,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlayerProfilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlayerProfilesTable> {
+  $$PlayerProfilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get officialRating => $composableBuilder(
+    column: $table.officialRating,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlayerProfilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlayerProfilesTable> {
+  $$PlayerProfilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get officialRating => $composableBuilder(
+    column: $table.officialRating,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+}
+
+class $$PlayerProfilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlayerProfilesTable,
+          DbPlayerProfile,
+          $$PlayerProfilesTableFilterComposer,
+          $$PlayerProfilesTableOrderingComposer,
+          $$PlayerProfilesTableAnnotationComposer,
+          $$PlayerProfilesTableCreateCompanionBuilder,
+          $$PlayerProfilesTableUpdateCompanionBuilder,
+          (
+            DbPlayerProfile,
+            BaseReferences<
+              _$AppDatabase,
+              $PlayerProfilesTable,
+              DbPlayerProfile
+            >,
+          ),
+          DbPlayerProfile,
+          PrefetchHooks Function()
+        > {
+  $$PlayerProfilesTableTableManager(
+    _$AppDatabase db,
+    $PlayerProfilesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlayerProfilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlayerProfilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlayerProfilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> region = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                Value<int> officialRating = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlayerProfilesCompanion(
+                region: region,
+                name: name,
+                title: title,
+                officialRating: officialRating,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String region,
+                required String name,
+                Value<String?> title = const Value.absent(),
+                required int officialRating,
+                required DateTime fetchedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PlayerProfilesCompanion.insert(
+                region: region,
+                name: name,
+                title: title,
+                officialRating: officialRating,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlayerProfilesTable, DbPlayerProfile>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PlayerProfilesTable,
+                    DbPlayerProfile
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlayerProfilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlayerProfilesTable,
+      DbPlayerProfile,
+      $$PlayerProfilesTableFilterComposer,
+      $$PlayerProfilesTableOrderingComposer,
+      $$PlayerProfilesTableAnnotationComposer,
+      $$PlayerProfilesTableCreateCompanionBuilder,
+      $$PlayerProfilesTableUpdateCompanionBuilder,
+      (
+        DbPlayerProfile,
+        BaseReferences<_$AppDatabase, $PlayerProfilesTable, DbPlayerProfile>,
+      ),
+      DbPlayerProfile,
+      PrefetchHooks Function()
+    >;
+typedef $$AppSettingsTableCreateCompanionBuilder =
+    AppSettingsCompanion Function({
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$AppSettingsTableUpdateCompanionBuilder =
+    AppSettingsCompanion Function({
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+class $$AppSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$AppSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppSettingsTable,
+          DbAppSetting,
+          $$AppSettingsTableFilterComposer,
+          $$AppSettingsTableOrderingComposer,
+          $$AppSettingsTableAnnotationComposer,
+          $$AppSettingsTableCreateCompanionBuilder,
+          $$AppSettingsTableUpdateCompanionBuilder,
+          (
+            DbAppSetting,
+            BaseReferences<_$AppDatabase, $AppSettingsTable, DbAppSetting>,
+          ),
+          DbAppSetting,
+          PrefetchHooks Function()
+        > {
+  $$AppSettingsTableTableManager(_$AppDatabase db, $AppSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AppSettingsCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => AppSettingsCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppSettingsTable, DbAppSetting>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AppSettingsTable,
+                    DbAppSetting
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppSettingsTable,
+      DbAppSetting,
+      $$AppSettingsTableFilterComposer,
+      $$AppSettingsTableOrderingComposer,
+      $$AppSettingsTableAnnotationComposer,
+      $$AppSettingsTableCreateCompanionBuilder,
+      $$AppSettingsTableUpdateCompanionBuilder,
+      (
+        DbAppSetting,
+        BaseReferences<_$AppDatabase, $AppSettingsTable, DbAppSetting>,
+      ),
+      DbAppSetting,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7118,4 +8269,8 @@ class $AppDatabaseManager {
       $$PlaysTableTableManager(_db, _db.plays);
   $$RatingSnapshotsTableTableManager get ratingSnapshots =>
       $$RatingSnapshotsTableTableManager(_db, _db.ratingSnapshots);
+  $$PlayerProfilesTableTableManager get playerProfiles =>
+      $$PlayerProfilesTableTableManager(_db, _db.playerProfiles);
+  $$AppSettingsTableTableManager get appSettings =>
+      $$AppSettingsTableTableManager(_db, _db.appSettings);
 }

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/songs/catalog_import.dart';
 import '../../domain/rating.dart';
@@ -22,8 +24,8 @@ import 'rank_distribution_card.dart';
 /// State，所以切分頁再切回來，篩選和捲動位置都還在。
 ///
 /// 譜面從資料庫讀（[regionChartsProvider]，目前地區的目錄），成績從
-/// [userDataProvider]（還沒同步過是假資料，假資料的譜面對不上目錄，所以全部
-/// 「未遊玩」）。啟動匯入還沒做完時顯示載入中。
+/// [userDataProvider]（沒同步過就全部是「未遊玩」，清單上方多一張
+/// [SyncPrompt]）。啟動匯入還沒做完時顯示載入中。
 class SongsScreen extends ConsumerStatefulWidget {
   const SongsScreen({super.key, this.charts, this.records});
 
@@ -190,6 +192,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       );
     }
 
+    // 沒同步過成績的那一區；測試直接給成績時不看。
+    final userData = widget.records == null
+        ? ref.watch(userDataProvider).value
+        : null;
     final list = _listFor(chartsValue, recordsValue, level);
     final charts = list.charts;
     return AppScreen(
@@ -208,6 +214,12 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       },
       children: [
         ...filters,
+        if (userData != null && !userData.hasRecords)
+          SyncPrompt(
+            regionLabel: userData.region.label,
+            message: '登入 maimai DX NET 抓取成績後，這裡會顯示每個譜面的達成率。',
+            onSync: () => context.push(AppRoutes.sync),
+          ),
         RankDistributionCard(
           title: '$levelName · ${_difficulty.label}',
           distribution: list.distribution,

@@ -1,5 +1,5 @@
 // 畫面接 provider、資料庫換成記憶體資料庫：載入中、匯入的歌曲、沒定數的「暫定」、
-// 匯入失敗、沒同步過用假資料、有成績之後讀資料庫、沒有紀錄的空狀態。
+// 匯入失敗、沒同步過的空狀態、有成績之後讀資料庫。
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,13 +9,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/db/records_dao.dart';
-import 'package:mai_app/data/mock.dart' as mock;
+import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/home/home_screen.dart';
+import 'package:mai_app/features/home/player_card.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
+import 'package:mai_app/features/sync/sync_screen.dart';
+import 'package:mai_app/main.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
@@ -120,7 +123,8 @@ void main() {
       expect(find.text('譜面 $intlMasters 個'), findsOneWidget);
       expect(rows.first.chart.title, '魔法仕掛けのファンタジア');
       expect(rows.first.value, '14.8');
-      // 沒同步過（假資料）：資料庫的譜面全部未遊玩
+      // 沒同步過：全部未遊玩，上面有去同步的提示
+      expect(find.byType(SyncPrompt), findsOneWidget);
       expect(rows.every((r) => r.detail == '未遊玩'), isTrue);
       expect(find.text('遊玩 0 / $intlMasters'), findsOneWidget);
       expect(find.text('暫定'), findsNothing);
@@ -187,12 +191,15 @@ void main() {
       await _setSize(tester, const Size(400, 3000));
       final db = openTestDatabase();
       addTearDown(db.close);
-      await db.recordsDao.upsertBestRecords([_trustMaster]);
+      await db.recordsDao.upsertBestRecords([
+        _trustMaster,
+      ], region: NetRegion.intl);
       await tester.pumpWidget(_app(const SongsScreen(), db: db));
       await tester.pumpAndSettle();
       await _tapLevel(tester, 'Lv.13');
 
       final row = _row(tester, 'TRUST');
+      expect(find.byType(SyncPrompt), findsNothing);
       expect(row.detail, '100.5000%');
       expect(row.sub, 'SSS+ · FC');
       expect(_row(tester, 'ワードワードワード').detail, '未遊玩');
@@ -201,14 +208,13 @@ void main() {
   });
 
   group('Rating 頁', () {
-    testWidgets('沒同步過：假資料的 B50', (tester) async {
+    testWidgets('沒同步過：只有去同步的提示，沒有分數', (tester) async {
       await tester.pumpWidget(_app(const RatingScreen()));
       await tester.pumpAndSettle();
-      final b50 = computeB50(mock.bestRecords);
-      expect(
-        find.text('舊曲 ${b50.old.length}', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.text('還沒有國際版的成績'), findsOneWidget);
+      expect(find.text('去同步'), findsOneWidget);
+      expect(find.text('DX RATING'), findsNothing);
+      expect(find.byType(ChartRow), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -225,7 +231,7 @@ void main() {
           achievement: 1000000,
           rawTitle: 'Saika',
         ),
-      ]);
+      ], region: NetRegion.intl);
       await tester.pumpWidget(
         _app(const RatingScreen(), db: db, importer: _trustWithoutConstant()),
       );
@@ -245,33 +251,108 @@ void main() {
     });
   });
 
+  testWidgets('空狀態在 360x640、字級 1.3 倍不溢出', (tester) async {
+    await _setSize(tester, const Size(360, 640));
+    final db = openTestDatabase();
+    addTearDown(db.close);
+    // 只有玩家資料、沒有成績：首頁同時有玩家卡和去同步的提示
+    await db.userDao.savePlayerProfile(
+      region: NetRegion.intl,
+      name: 'ＡＢＣＤＥＦＧＨ',
+      title: '很長很長很長很長很長很長很長很長很長的稱號',
+      officialRating: 12345,
+      fetchedAt: DateTime(2026, 12, 24),
+    );
+    for (final screen in const [
+      HomeScreen(),
+      SongsScreen(),
+      RatingScreen(),
+      HistoryScreen(),
+    ]) {
+      await tester.pumpWidget(
+        _app(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 640),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: screen,
+          ),
+          db: db,
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 5; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull, reason: '$screen');
+    }
+  });
+
   group('首頁、紀錄頁', () {
-    testWidgets('沒同步過：假資料', (tester) async {
+    testWidgets('沒同步過：首頁引導去同步，紀錄頁是空狀態', (tester) async {
       await _setSize(tester, const Size(400, 3000));
       await tester.pumpWidget(_app(const HomeScreen()));
       await tester.pumpAndSettle();
-      expect(find.text(mock.player.name), findsOneWidget);
-      expect(find.text('最近一次遊玩'), findsOneWidget);
+      expect(find.text('還沒有國際版的成績'), findsOneWidget);
+      expect(find.text('去同步'), findsOneWidget);
+      expect(find.byType(PlayerCard), findsNothing);
+      expect(find.text('最近一次遊玩'), findsNothing);
+      expect(find.textContaining('還沒有遊玩紀錄'), findsOneWidget);
 
       await tester.pumpWidget(_app(const HistoryScreen()));
       await tester.pumpAndSettle();
-      expect(find.text('還沒有遊玩紀錄。同步後會依時間分成一場一場。'), findsNothing);
+      expect(find.textContaining('還沒有遊玩紀錄'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('在 app 裡按「去同步」會開同步頁', (tester) async {
+      await tester.pumpWidget(withTestProviders(const MaiApp()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('去同步'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncScreen), findsOneWidget);
+    });
+
+    testWidgets('只抓了玩家資料：玩家卡顯示官方 Rating，還是引導去同步', (tester) async {
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      await db.userDao.savePlayerProfile(
+        region: NetRegion.intl,
+        name: 'テスト',
+        title: null,
+        officialRating: 12345,
+        fetchedAt: DateTime(2026, 12, 24),
+      );
+      await tester.pumpWidget(_app(const HomeScreen(), db: db));
+      await tester.pumpAndSettle();
+      expect(find.text('テスト'), findsOneWidget);
+      expect(find.text('DX RATING（官方）'), findsOneWidget);
+      expect(find.text('12345'), findsOneWidget);
+      expect(find.text('還沒同步成績'), findsOneWidget);
+      expect(find.byType(SyncPrompt), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('有成績、沒有遊玩紀錄：首頁不壞、紀錄頁是空狀態', (tester) async {
       final db = openTestDatabase();
       addTearDown(db.close);
-      await db.recordsDao.upsertBestRecords([_trustMaster]);
+      await db.recordsDao.upsertBestRecords([
+        _trustMaster,
+      ], region: NetRegion.intl);
 
       await tester.pumpWidget(_app(const HomeScreen(), db: db));
       await tester.pumpAndSettle();
       expect(find.text('${chartRating(13.1, 100.5)}'), findsWidgets);
+      expect(find.text('還沒抓玩家資料'), findsOneWidget);
+      expect(find.byType(SyncPrompt), findsNothing);
       expect(find.text('最近一次遊玩'), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(_app(const HistoryScreen(), db: db));
       await tester.pumpAndSettle();
-      expect(find.text('還沒有遊玩紀錄。同步後會依時間分成一場一場。'), findsOneWidget);
+      expect(find.textContaining('還沒有遊玩紀錄'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

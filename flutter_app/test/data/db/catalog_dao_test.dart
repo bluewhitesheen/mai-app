@@ -106,19 +106,24 @@ void main() {
 
   test('整批替換目錄：舊資料標 removed、成績不動、重新對應', () async {
     await db.catalogDao.replaceCatalog(sample, source: 'bundled', now: t0);
-    await db.recordsDao.upsertBestRecords([
-      best('Fraq', 'Fraq', 'dx', 'master', 1005000),
-      best('Link', 'Link', 'std', 'master', 990000, rawCategory: 'maimai'),
-      best('TRUST', 'TRUST', 'std', 'remaster', 1000000), // 沒這個譜面
-      best('KNØCK ØUT!!', 'KNØCK ØUT!!', 'dx', 'master', 1003000),
-      // 未對應：資料太舊、還沒有這首歌
-      best(null, '未来の新曲', 'dx', 'master', 970000),
-    ], now: t0);
+    await db.recordsDao.upsertBestRecords(
+      [
+        best('Fraq', 'Fraq', 'dx', 'master', 1005000),
+        best('Link', 'Link', 'std', 'master', 990000, rawCategory: 'maimai'),
+        best('TRUST', 'TRUST', 'std', 'remaster', 1000000), // 沒這個譜面
+        best('KNØCK ØUT!!', 'KNØCK ØUT!!', 'dx', 'master', 1003000),
+        // 未對應：資料太舊、還沒有這首歌
+        best(null, '未来の新曲', 'dx', 'master', 970000),
+      ],
+      now: t0,
+      region: NetRegion.intl,
+    );
     await db.recordsDao.addRatingSnapshot(
       takenAt: t0,
       total: 15000,
       newTotal: 4000,
       oldTotal: 11000,
+      region: NetRegion.intl,
     );
 
     // 新版目錄：Fraq 被拿掉、KNØCK ØUT!! 的 songId 改了、Link 的 Re:MASTER 拿掉
@@ -144,7 +149,7 @@ void main() {
     expect(meta.source, 'ota');
 
     // 成績都還在
-    final records = await db.recordsDao.bestRecordsWithCharts();
+    final records = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
     expect(records, hasLength(5));
     final byTitle = {for (final x in records) x.record.rawTitle: x};
 
@@ -167,7 +172,10 @@ void main() {
     expect(byTitle['TRUST']!.chart, isNull);
     // 未對應的：還是未對應
     expect(byTitle['未来の新曲']!.record.songId, isNull);
-    expect(await db.recordsDao.unmatchedBestRecords(), hasLength(1));
+    expect(
+      await db.recordsDao.unmatchedBestRecords(NetRegion.intl),
+      hasLength(1),
+    );
 
     // 舊的歌還查得到，但不在地區清單裡
     final intl = await db.catalogDao.chartsForRegion(NetRegion.intl);
@@ -178,7 +186,10 @@ void main() {
     );
 
     // 快照不動
-    expect(await db.recordsDao.latestSnapshots(10), hasLength(1));
+    expect(
+      await db.recordsDao.latestSnapshots(NetRegion.intl, 10),
+      hasLength(1),
+    );
 
     // 把 Fraq 加回來：removed 清掉
     await db.catalogDao.replaceCatalog(sample, source: 'bundled');
@@ -203,12 +214,12 @@ void main() {
         rawCategory: 'niconico＆VOCALOID',
       ),
       best(null, 'Link', 'std', 'expert', 980000), // 沒有類別，Link 分不出來
-    ]);
+    ], region: NetRegion.intl);
     // 新目錄有 Fraq
     final r = await db.catalogDao.replaceCatalog(sample, source: 'ota');
     expect(r.rematched, 2);
 
-    final records = await db.recordsDao.bestRecordsWithCharts();
+    final records = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
     final fraq = records.firstWhere((x) => x.record.rawTitle == 'Fraq');
     expect(fraq.record.songId, 'Fraq');
     expect(fraq.chart!.constantIntl, 13.7);

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
@@ -18,7 +20,7 @@ import 'suggestion_card.dart';
 /// 切換狀態放在 State；StatefulShellRoute.indexedStack 會保留這個 State，
 /// 所以切分頁再切回來，切換和捲動位置都還在。
 ///
-/// 資料從 [userDataProvider] 讀（還沒同步過是假資料）。
+/// 資料從 [userDataProvider] 讀；沒同步過成績時只顯示 [SyncPrompt]。
 class RatingScreen extends ConsumerStatefulWidget {
   const RatingScreen({super.key, this.records, this.snapshots, this.now});
 
@@ -92,6 +94,21 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
           ),
         ],
       );
+    }
+    if (widget.records == null) {
+      final d = data!.value!;
+      if (!d.hasRecords) {
+        return AppScreen(
+          title: 'Rating',
+          children: [
+            SyncPrompt(
+              regionLabel: d.region.label,
+              message: '登入 maimai DX NET 抓取成績後，這裡會顯示 B50 和推薦提升的譜面。',
+              onSync: () => context.push(AppRoutes.sync),
+            ),
+          ],
+        );
+      }
     }
     _computeIfChanged(records, snapshots);
     final rows = _view.rows;

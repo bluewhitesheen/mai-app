@@ -1,9 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
-import 'package:mai_app/data/mock.dart' as mock;
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/domain/rating_trend.dart';
 import 'package:mai_app/domain/rating_view.dart';
@@ -12,9 +12,11 @@ import 'package:mai_app/features/rating/rating_total_card.dart';
 import 'package:mai_app/features/rating/rating_trend_chart.dart';
 import 'package:mai_app/features/rating/suggestion_card.dart';
 import 'package:mai_app/main.dart';
+import 'package:mai_app/providers/user_data_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/app_overrides.dart';
+import '../support/mock_data.dart' as mock;
 import '../support/mock_screens.dart';
 
 Widget _wrap(Widget child, {double textScale = 1.0}) => withTestProviders(
@@ -327,7 +329,15 @@ void main() {
 
   testWidgets('切到別的分頁再切回來，切換和捲動位置都還在', (tester) async {
     await _setSize(tester, const Size(400, 800));
-    await tester.pumpWidget(withTestProviders(const MaiApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...testAppOverrides(),
+          userDataProvider.overrideWith((ref) async => mockUserData()),
+        ],
+        child: const MaiApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     Finder tab(String label) => find.descendant(
       of: find.byType(NavigationBar),

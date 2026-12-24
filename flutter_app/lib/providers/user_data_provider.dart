@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db/domain_mapping.dart';
-import '../data/mock.dart' as mock;
+import '../data/net/net_regions.dart';
 import '../domain/player.dart';
 import '../domain/rating.dart';
 import '../domain/rating_trend.dart';
@@ -10,10 +10,12 @@ import 'catalog_provider.dart';
 import 'database_provider.dart';
 import 'net_region_provider.dart';
 
-/// 首頁、Rating、紀錄、歌曲頁用的玩家資料：最佳成績、遊玩紀錄、rating snapshot。
+/// 首頁、Rating、紀錄、歌曲頁用的使用者資料：某一區的玩家資料、最佳成績、
+/// 遊玩紀錄、rating snapshot。
 class UserData {
   UserData({
-    required this.isSample,
+    required this.region,
+    required this.hasRecords,
     required this.player,
     required this.charts,
     required List<BestRecord> bestRecords,
@@ -24,26 +26,17 @@ class UserData {
          for (final r in bestRecords) r.chart.id: r,
        });
 
-  /// 假資料（`mock.dart`）。資料庫裡還沒有任何最佳成績時用這份。
-  factory UserData.sample() => UserData(
-    isSample: true,
-    player: mock.player,
-    charts: mock.charts,
-    bestRecords: mock.bestRecords,
-    plays: mock.plays,
-    ratingSnapshots: mock.ratingSnapshots,
-  );
+  /// 這份資料是哪一區的帳號。
+  final NetRegion region;
 
-  /// true 是假資料：還沒同步過，畫面先用 `mock.dart` 撐著。
-  /// 假資料的譜面 id（`c0`…）對不上資料庫的目錄，所以歌曲頁會全部是「未遊玩」。
-  final bool isSample;
+  /// 這一區有沒有同步過的成績（含對不到歌曲資料的）。false 時畫面顯示
+  /// 空狀態，引導去同步。
+  final bool hasRecords;
 
-  /// 玩家卡的資料。資料庫還沒有玩家資料表，目前一律是假資料（T17 第二部分接
-  /// 同步抓到的玩家資料）。
-  final Player player;
+  /// 玩家卡的資料；這一區還沒抓過玩家資料是 null。
+  final Player? player;
 
-  /// 算「SSS 以上 · MAS」分母用的全部譜面：假資料是 `mock.charts`，
-  /// 真資料是目前地區的目錄（[regionChartsProvider]）。
+  /// 算「SSS 以上 · MAS」分母用的全部譜面：這一區的目錄（[regionChartsProvider]）。
   final List<Chart> charts;
 
   /// 能算 rating 的最佳成績（未對應的不在這裡）。
@@ -57,27 +50,31 @@ class UserData {
 
   /// 全部 rating snapshot，舊的在前。
   final List<RatingSnapshot> ratingSnapshots;
+
+  /// 上次同步成績的時間（每次同步成績都會存一筆 snapshot）；沒同步過是 null。
+  DateTime? get lastSync =>
+      ratingSnapshots.isEmpty ? null : ratingSnapshots.last.takenAt;
 }
 
-/// 從資料庫讀玩家資料；**資料庫裡一筆最佳成績都沒有時整份用假資料**
-/// （[UserData.sample]），有成績之後全部改讀資料庫（遊玩紀錄、snapshot 是空的
-/// 就是空的，不混假資料）。
+/// 從資料庫讀目前地區（[activeNetRegionProvider]）的使用者資料。沒同步過就是
+/// 空的（[UserData.hasRecords] 是 false）。
 ///
-/// 同步寫完資料庫之後要 `ref.invalidate(userDataProvider)`。
+/// 同步寫完資料庫之後要 invalidate 這個 provider。
 final userDataProvider = FutureProvider<UserData>((ref) async {
   final db = ref.watch(appDatabaseProvider);
+  await ref.watch(netRegionReadyProvider.future);
   final region = ref.watch(activeNetRegionProvider);
-  if (!await db.recordsDao.hasBestRecords()) return UserData.sample();
-
   // 成績要 join 目錄才知道定數，等啟動匯入做完（regionChartsProvider 會等）再讀。
   final charts = await ref.watch(regionChartsProvider.future);
-  final rows = await db.recordsDao.bestRecordsWithCharts();
   final byKey = {for (final c in charts) c.id: c};
-  final plays = await db.recordsDao.recentPlays();
-  final snapshots = await db.recordsDao.allSnapshots();
+  final profile = await db.userDao.playerProfile(region);
+  final rows = await db.recordsDao.bestRecordsWithCharts(region);
+  final plays = await db.recordsDao.recentPlays(region);
+  final snapshots = await db.recordsDao.allSnapshots(region);
   return UserData(
-    isSample: false,
-    player: mock.player,
+    region: region,
+    hasRecords: rows.isNotEmpty,
+    player: profile == null ? null : playerOf(profile),
     charts: charts,
     bestRecords: [for (final r in rows) ?bestRecordOf(r, region)],
     plays: List.unmodifiable([for (final p in plays) ?playOf(p, byKey)]),

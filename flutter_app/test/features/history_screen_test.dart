@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
-import 'package:mai_app/data/mock.dart' as mock;
 import 'package:mai_app/domain/dates.dart';
 import 'package:mai_app/domain/history.dart';
 import 'package:mai_app/domain/sessions.dart';
@@ -11,6 +10,7 @@ import 'package:mai_app/features/history/session_card.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/app_overrides.dart';
+import '../support/mock_data.dart' as mock;
 import '../support/mock_screens.dart';
 
 Widget _wrap(Widget child, {double textScale = 1.0}) => withTestProviders(

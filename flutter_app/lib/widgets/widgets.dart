@@ -10,3 +10,4 @@ export 'mai_badge.dart';
 export 'option_picker.dart';
 export 'pill.dart';
 export 'segmented.dart';
+export 'sync_prompt.dart';

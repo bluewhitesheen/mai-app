@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
-import 'package:mai_app/data/mock.dart' as mock;
 import 'package:mai_app/features/rating/rating_total_card.dart';
 
+import '../support/mock_data.dart' as mock;
 import '../support/real_fonts.dart';
 import '../support/app_overrides.dart';
 import '../support/mock_screens.dart';

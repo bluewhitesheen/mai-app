@@ -1,6 +1,7 @@
 /// 資料庫的列 → domain 物件（`domain/rating.dart` 等）。純轉換，不查資料庫。
 library;
 
+import '../../domain/player.dart';
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
 import '../../domain/sessions.dart';
@@ -104,6 +105,13 @@ Play? playOf(DbPlay p, Map<String, Chart> charts) {
     achievement: p.achievement / 10000,
   );
 }
+
+Player playerOf(DbPlayerProfile p) => Player(
+  name: p.name,
+  title: p.title,
+  officialRating: p.officialRating,
+  fetchedAt: p.fetchedAt,
+);
 
 RatingSnapshot ratingSnapshotOf(DbRatingSnapshot s) => RatingSnapshot(
   takenAt: s.takenAt,

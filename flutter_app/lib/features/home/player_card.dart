@@ -7,25 +7,37 @@ import '../../domain/player.dart';
 import '../../domain/rating.dart';
 import '../../widgets/widgets.dart';
 
-/// 首頁的玩家卡：頭像、名稱、稱號／段位、DX Rating（新曲／舊曲）、
+/// 從最佳成績算出來的數字（呼叫端用 domain 函式算好）。
+class PlayerStats {
+  const PlayerStats({required this.b50, required this.ap, required this.sss});
+
+  final B50 b50;
+  final Completion ap;
+  final Completion sss;
+}
+
+/// 首頁的玩家卡：頭像、名稱、稱號、DX Rating（新曲／舊曲）、
 /// AP 以上與 SSS 以上兩個統計、上次同步時間與「立即同步」。
 ///
-/// 所有數字都由呼叫端用 domain 函式算好傳進來，這裡只負責排版。
+/// 玩家資料和成績是分開抓的，可能只有其中一個：
+/// - 沒有 [player]：名稱的位置顯示「還沒抓玩家資料」。
+/// - 沒有 [stats]：Rating 改顯示官方頁面的數字（標「官方」），不顯示統計。
+/// 段位沒有顯示：官方頁面只有段位圖片，圖片對應哪個段位還沒整理。
 class PlayerCard extends StatelessWidget {
   const PlayerCard({
     super.key,
     required this.player,
-    required this.b50,
-    required this.ap,
-    required this.sss,
+    required this.stats,
+    required this.lastSync,
     required this.now,
     required this.onSync,
   });
 
-  final Player player;
-  final B50 b50;
-  final Completion ap;
-  final Completion sss;
+  final Player? player;
+  final PlayerStats? stats;
+
+  /// 上次同步成績的時間；沒同步過是 null。
+  final DateTime? lastSync;
 
   /// 算「上次同步　今天 13:29」用的現在時間。
   final DateTime now;
@@ -35,19 +47,22 @@ class PlayerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     final small = AppText.small.copyWith(color: colors.textMuted);
+    final player = this.player;
+    final stats = this.stats;
+    final lastSync = this.lastSync;
     return AppCard(
       children: [
         Row(
           spacing: AppSpacing.md,
           children: [
-            _Avatar(name: player.name),
+            _Avatar(name: player?.name ?? ''),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: AppSpacing.xs,
                 children: [
                   Text(
-                    player.name,
+                    player?.name ?? '還沒抓玩家資料',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -57,14 +72,7 @@ class PlayerCard extends StatelessWidget {
                       color: colors.text,
                     ),
                   ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      Pill(label: player.title),
-                      Pill(label: player.dan),
-                    ],
-                  ),
+                  if (player?.title case final title?) Pill(label: title),
                 ],
               ),
             ),
@@ -78,11 +86,11 @@ class PlayerCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'DX RATING',
+                    stats == null ? 'DX RATING（官方）' : 'DX RATING',
                     style: AppText.caption.copyWith(color: colors.textMuted),
                   ),
                   Text(
-                    '${b50.total}',
+                    '${stats?.b50.total ?? player?.officialRating ?? '-'}',
                     style: AppText.number.copyWith(
                       fontSize: 44,
                       fontWeight: FontWeight.w800,
@@ -93,33 +101,37 @@ class PlayerCard extends StatelessWidget {
                 ],
               ),
             ),
-            Text(
-              '新曲 ${b50.newTotal}\n舊曲 ${b50.oldTotal}',
-              textAlign: TextAlign.right,
-              style: AppText.small
-                  .merge(AppText.number)
-                  .copyWith(height: 20 / 13, color: colors.textSecondary),
-            ),
+            if (stats != null)
+              Text(
+                '新曲 ${stats.b50.newTotal}\n舊曲 ${stats.b50.oldTotal}',
+                textAlign: TextAlign.right,
+                style: AppText.small
+                    .merge(AppText.number)
+                    .copyWith(height: 20 / 13, color: colors.textSecondary),
+              ),
           ],
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Expanded(
-              child: _Stat(label: 'AP 以上', value: ap),
-            ),
-            Expanded(
-              child: _Stat(label: 'SSS 以上 · MAS', value: sss),
-            ),
-          ],
-        ),
+        if (stats != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              Expanded(
+                child: _Stat(label: 'AP 以上', value: stats.ap),
+              ),
+              Expanded(
+                child: _Stat(label: 'SSS 以上 · MAS', value: stats.sss),
+              ),
+            ],
+          ),
         Row(
           children: [
             Expanded(
               child: Text(
-                '上次同步　${relativeDayLabel(player.lastSync, now: now)} '
-                '${hhmm(player.lastSync)}',
+                lastSync == null
+                    ? '還沒同步成績'
+                    : '上次同步　${relativeDayLabel(lastSync, now: now)} '
+                          '${hhmm(lastSync)}',
                 style: small.merge(AppText.number),
               ),
             ),

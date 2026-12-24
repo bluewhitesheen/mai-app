@@ -59,6 +59,7 @@ void main() {
         total: 15000,
         newTotal: 4000,
         oldTotal: 11000,
+        region: NetRegion.intl,
       );
 
       final charts = await db.catalogDao.chartsForRegion(NetRegion.intl);
@@ -66,7 +67,10 @@ void main() {
       final meta = (await db.catalogDao.currentMeta())!;
       expect(meta.dataVersion, '2026-12-11+000000000000');
       expect(meta.formatVersion, catalogFormatVersion);
-      expect(await db.recordsDao.latestSnapshots(1), hasLength(1));
+      expect(
+        await db.recordsDao.latestSnapshots(NetRegion.intl, 1),
+        hasLength(1),
+      );
       expect(File(path).existsSync(), isTrue);
     } finally {
       await db.close();
