@@ -53,6 +53,7 @@ flutter analyze
 flutter test
 dart run build_runner build   # drift 的資料表改了之後重新產生程式碼
 dart run tool/build_catalog.dart <songs.json>   # 重新產生內建歌曲資料（見「歌曲資料格式」）
+node tool/bookmarklet/build.mjs                # 重新產生 Chrome 匯出書籤（見 tool/bookmarklet/README.md）
 flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬器上開資料庫的冒煙測試（測完 app 會被移除，要重裝）
 ```
 
