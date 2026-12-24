@@ -299,6 +299,8 @@ void main() {
           expect(req.method, 'GET');
           // 不讓 dio／HttpClient 自己跟隨轉址
           expect(req.followRedirects, isFalse);
+          // 不重用連線
+          expect(req.persistentConnection, isFalse);
         },
       );
     }

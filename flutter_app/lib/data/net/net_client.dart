@@ -225,6 +225,9 @@ class NetClient {
         BaseOptions(
           followRedirects: false,
           maxRedirects: 0,
+          // 每個請求開新連線：重用的話，官方剛好在這時關掉閒置的連線，請求就會失敗
+          // （HttpException），而我們不重試。
+          persistentConnection: false,
           // 狀態碼自己判斷（3xx 要看 Location）。
           validateStatus: (_) => true,
           responseType: ResponseType.bytes,
@@ -273,9 +276,12 @@ class NetClient {
         options: Options(headers: {HttpHeaders.cookieHeader: ?cookie}),
       );
     } on DioException catch (e) {
+      // HttpException 的 toString 會帶網址（含 idx），只印 message。
+      final error = e.error;
       debugPrint(
         '[sync] fetch failed: ${url.host}${url.path} '
-        '${e.type.name} ${e.error.runtimeType}',
+        '${e.type.name} ${error.runtimeType}'
+        '${error is HttpException ? ' ${error.message}' : ''}',
       );
       throw _fromDio(e);
     }
