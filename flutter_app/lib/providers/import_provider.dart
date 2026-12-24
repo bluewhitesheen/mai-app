@@ -38,7 +38,7 @@ final bookmarkletProvider = FutureProvider<String>(
   retry: (_, _) => null,
 );
 
-/// app 內的同步正在跑（不管哪一區；整個同步流程、其中一段、診斷版存頁面）。這時候
+/// app 內的同步正在跑（不管哪一區；整個同步流程、其中一段、抓遊玩次數、診斷版存頁面）。這時候
 /// 不能匯入。
 final syncBusyProvider = Provider<bool>(
   (ref) => ref.watch(netJobProvider) != null,

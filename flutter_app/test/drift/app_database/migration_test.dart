@@ -12,6 +12,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -242,6 +243,133 @@ void main() {
     );
   });
 
+  test('v3 → v4：原本每一張表都原封不動，兩張新表是空的', () async {
+    const at = 1766500000;
+    // 每張表放一列，升級前後整列比對。
+    const song = v3.SongsData(
+      id: 'Fraq',
+      title: 'Fraq',
+      artist: 'a',
+      category: 'maimai',
+      imageName: 'x.png',
+      versionId: 0,
+      isLocked: 0,
+      isUtage: 0,
+      removed: 0,
+    );
+    const chart = v3.ChartsData(
+      songId: 'Fraq',
+      type: 'dx',
+      difficulty: 'master',
+      levelJp: '13+',
+      constantJp: 13.8,
+      inJp: 1,
+      levelIntl: '13+',
+      constantIntl: 13.7,
+      inIntl: 1,
+      isNewJp: 0,
+      isNewIntl: 1,
+      removed: 0,
+    );
+    const version = v3.VersionsData(id: 0, name: 'maimai');
+    const meta = v3.CatalogMetaData(
+      id: 1,
+      dataVersion: '2026-12-11+000000000000',
+      formatVersion: 1,
+      sourceDate: '2026-12-11',
+      source: 'bundled',
+      importedAt: at,
+      songCount: 1,
+      chartCount: 1,
+    );
+    final best = [
+      for (final (i, region) in ['intl', 'jp'].indexed)
+        v3.BestRecordsData(
+          id: i + 1,
+          region: region,
+          songId: 'Fraq',
+          type: 'dx',
+          difficulty: 'master',
+          achievement: 1000000 + i,
+          dxScore: 2000,
+          fc: 'fc',
+          fs: 'sync',
+          rawTitle: 'Fraq',
+          updatedAt: at,
+        ),
+    ];
+    const play = v3.PlaysData(
+      id: 7,
+      region: 'intl',
+      playedAt: at,
+      track: 2,
+      songId: 'Fraq',
+      type: 'dx',
+      difficulty: 'master',
+      achievement: 990000,
+      isNewBest: 1,
+      rawTitle: 'Fraq',
+      importedAt: at,
+    );
+    const snapshot = v3.RatingSnapshotsData(
+      id: 1,
+      region: 'intl',
+      takenAt: at,
+      total: 300,
+      newTotal: 100,
+      oldTotal: 200,
+      officialRating: 301,
+    );
+    const profile = v3.PlayerProfilesData(
+      region: 'intl',
+      name: 'テスト',
+      officialRating: 301,
+      fetchedAt: at,
+    );
+    const setting = v3.AppSettingsData(key: 'k', value: 'v');
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(oldDb.songs, song);
+        batch.insert(oldDb.charts, chart);
+        batch.insert(oldDb.versions, version);
+        batch.insert(oldDb.catalogMeta, meta);
+        batch.insertAll(oldDb.bestRecords, best);
+        batch.insert(oldDb.plays, play);
+        batch.insert(oldDb.ratingSnapshots, snapshot);
+        batch.insert(oldDb.playerProfiles, profile);
+        batch.insert(oldDb.appSettings, setting);
+      },
+      validateItems: (newDb) async {
+        Future<List<Object?>> rows(TableInfo<Table, DataClass> table) async => [
+          for (final r in await newDb.select(table).get()) r.toJson(),
+        ];
+        for (final (table, old)
+            in <(TableInfo<Table, DataClass>, List<DataClass>)>[
+              (newDb.songs, [song]),
+              (newDb.charts, [chart]),
+              (newDb.versions, [version]),
+              (newDb.catalogMeta, [meta]),
+              (newDb.bestRecords, best),
+              (newDb.plays, [play]),
+              (newDb.ratingSnapshots, [snapshot]),
+              (newDb.playerProfiles, [profile]),
+              (newDb.appSettings, [setting]),
+            ]) {
+          expect(await rows(table), [
+            for (final r in old) r.toJson(),
+          ], reason: table.actualTableName);
+        }
+        expect(await rows(newDb.chartPlayStats), isEmpty);
+        expect(await rows(newDb.musicDetailPages), isEmpty);
+      },
+    );
+  });
+
   test('升級上來的資料庫可以照常用：兩區各寫一筆同一個譜面', () async {
     final schema = await verifier.schemaAt(1);
     final db = AppDatabase(schema.newConnection());
@@ -259,5 +387,15 @@ void main() {
     }
     await db.userDao.saveNetRegion(NetRegion.jp);
     expect(await db.userDao.savedNetRegion(), NetRegion.jp);
+    for (final (i, region) in NetRegion.values.indexed) {
+      await db.playStatsDao.savePage(
+        region: region,
+        songId: 'Fraq',
+        type: 'dx',
+        charts: {'master': (playCount: i + 1, lastPlayedAt: DateTime(2026))},
+        fetchedAt: DateTime(2026),
+      );
+    }
+    expect((await db.playStatsDao.stats(NetRegion.jp)).single.playCount, 2);
   });
 }

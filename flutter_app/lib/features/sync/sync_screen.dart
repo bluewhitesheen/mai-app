@@ -18,6 +18,7 @@ import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
 import '../../providers/net_dump_provider.dart';
 import '../../providers/net_job_provider.dart';
+import '../../providers/net_play_stats_provider.dart';
 import '../../providers/net_player_provider.dart';
 import '../../providers/net_records_provider.dart';
 import '../../providers/net_region_provider.dart';
@@ -25,6 +26,7 @@ import '../../providers/net_session_provider.dart';
 import '../../providers/net_sync_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
+import 'play_stats_status.dart';
 
 /// 同步頁（`/sync`，在分頁 shell 外面，全螢幕推上來）。
 ///
@@ -34,7 +36,7 @@ import '../../widgets/widgets.dart';
 /// 名稱（不顯示值）。兩區可以同時登入。
 ///
 /// 已登入時按「同步」（[netSyncProvider]）依序抓玩家資料、五個難度的成績和最近
-/// 遊玩紀錄，抓完存進資料庫。同步途中可以切到另一區，原本那一區會繼續跑完；兩區不同時
+/// 遊玩紀錄，抓完存進資料庫，最後補遊玩次數（最多 3 分鐘，可以停）。同步途中可以切到另一區，原本那一區會繼續跑完；兩區不同時
 /// 同步，這時另一區顯示 [_OtherJobNotice]，同步鈕不能按。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
 /// 診斷版（[netDumpEnabledProvider]）多一個 [_DumpSection]。
@@ -128,11 +130,16 @@ class _OtherJobNotice extends ConsumerWidget {
     if (job == null) return const SizedBox.shrink();
     final running = switch (job.kind) {
       NetJobKind.sync => ref.watch(netSyncProvider(job.region)),
+      NetJobKind.playStats =>
+        (ref.watch(netPlayStatsProvider(job.region))?.running ?? false) ||
+            (ref.watch(playStatsRefreshProvider(job.region))?.running ?? false),
       NetJobKind.dump =>
         ref.watch(netDumpProvider(job.region))?.running ?? false,
     };
-    // 這一區自己的進度，卡片裡就有。
-    if (running && job.region == region) return const SizedBox.shrink();
+    // 這一區自己的進度，卡片裡就有。遊玩次數的進度在別的畫面，還是要說明。
+    if (running && job.region == region && job.kind != NetJobKind.playStats) {
+      return const SizedBox.shrink();
+    }
     final name = job.region.label;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -141,6 +148,7 @@ class _OtherJobNotice extends ConsumerWidget {
         message: switch (job.kind) {
           _ when !running => '$name上一次的工作正在停止，停下來才能再同步。',
           NetJobKind.sync => '正在同步$name，完成後才能同步${region.label}。',
+          NetJobKind.playStats => '正在抓$name的遊玩次數，完成或停止後才能同步。',
           NetJobKind.dump => '正在存下$name的頁面，完成後才能同步${region.label}。',
         },
       ),
@@ -237,6 +245,7 @@ class _LoggedInCard extends ConsumerWidget {
           _DumpSection(region: session.region),
         Text(
           '會依序抓玩家資料、成績和最近遊玩紀錄，抓完前不要關掉 app。'
+          '最後再補遊玩次數，最多 3 分鐘，可以隨時停止。'
           '遊玩紀錄官方只提供最近 $netPlaylogLimit 筆，要定期同步才會完整。'
           '登入資訊只放在記憶體，關掉 app 就會清掉；抓到的資料會留著。',
           style: AppText.small.copyWith(color: colors.textMuted),
@@ -276,6 +285,11 @@ class _SyncSection extends ConsumerWidget {
     final running = ref.watch(netSyncProvider(region));
     final player = ref.watch(netPlayerProvider(region));
     final records = ref.watch(netRecordsProvider(region));
+    // 「補抓遊玩次數」的進度在它自己的畫面，這裡只顯示同步補的。
+    final playStats = switch (ref.watch(netPlayStatsProvider(region))) {
+      final s? when s.duringSync => s,
+      _ => null,
+    };
     // 不管哪一區，有工作在跑就不能再開始（不並行送請求）。
     final busy = ref.watch(netJobProvider) != null;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
@@ -295,7 +309,16 @@ class _SyncSection extends ConsumerWidget {
               : const Icon(Icons.sync),
           label: Text(running ? '同步中…' : '同步'),
         ),
-        if (running) _SyncProgress(player: player, records: records),
+        if (running)
+          if (playStats != null && playStats.running) ...[
+            Text(
+              key: const Key('sync-scores-done'),
+              '成績已經存好了，正在補遊玩次數。',
+              style: detail.copyWith(color: colors.positive),
+            ),
+            PlayStatsProgressView(region: region, state: playStats),
+          ] else
+            _SyncProgress(player: player, records: records),
         switch (player) {
           null || AsyncLoading() => const SizedBox.shrink(),
           AsyncData(:final value) => _PlayerResult(player: value),
@@ -313,6 +336,8 @@ class _SyncSection extends ConsumerWidget {
         if (!running && player is AsyncError && records == null)
           Text('成績還沒抓，app 裡原本的成績沒有變。', style: detail),
         if (records != null) ..._recordsResults(records, detail),
+        if (playStats?.result case final result?)
+          PlayStatsResultView(result: result, duringSync: true),
       ],
     );
   }

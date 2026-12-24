@@ -18,7 +18,7 @@
 ///       <img src=".../music_icon_<FS>.png">     ← sync／fs／fsp／fdx／fdxp，沒有是 back
 ///       <img src=".../music_icon_<FC>.png">     ← fc／fcp／ap／app，沒有是 back
 ///       <img src=".../music_icon_<評價>.png">
-///       <input type="hidden" name="idx" value="…">   ← 不讀
+///       <input type="hidden" name="idx" value="…">   ← 開單曲頁用
 ///     </form>
 ///   </div>
 ///   <img src=".../music_dx.png" class="music_kind_icon">     ← music_standard.png 是 STD
@@ -53,6 +53,7 @@ class NetRecord {
     this.dxScoreMax,
     this.fc,
     this.fs,
+    this.idx,
   });
 
   /// 原始曲名，**不 trim**（有一首歌的曲名就是一個全形空白）。
@@ -82,6 +83,12 @@ class NetRecord {
 
   /// [netFsCodes] 其中之一；沒有是 null。
   final String? fs;
+
+  /// 開這首單曲頁要帶的值（`record/musicDetail/?idx=`），頁面上沒有是 null。
+  ///
+  /// **當機密處理**：只放在記憶體，不進資料庫、log、[toString]、例外。官方每次給清單
+  /// 都會換，所以抓到清單後要馬上用，不能留到下次。
+  final String? idx;
 
   /// 有成績（玩過）。
   bool get played => achievement != null;
@@ -177,6 +184,7 @@ NetRecord _record(
           .firstMatch(img.attributes['src'] ?? '')
           ?.group(1),
   ];
+  final idx = scoreBack.querySelector('input[name="idx"]')?.attributes['value'];
   return NetRecord(
     title: title,
     difficulty: difficulty,
@@ -188,6 +196,7 @@ NetRecord _record(
     dxScoreMax: dx?.$2,
     fc: icons.where(netFcCodes.contains).firstOrNull,
     fs: icons.where(netFsCodes.contains).firstOrNull,
+    idx: idx == null || idx.isEmpty ? null : idx,
   );
 }
 

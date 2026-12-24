@@ -268,6 +268,11 @@ class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
     );
   }
 
+  /// 一首歌的類別（日文類別名稱，含 removed 的歌）；沒有這首是 null
+  Future<String?> songCategory(String songId) async => (await (select(
+    songs,
+  )..where((s) => s.id.equals(songId))).getSingleOrNull())?.category;
+
   /// 單一譜面（不分地區、含 removed）
   Future<DbChart?> chartByKey(String songId, String type, String difficulty) =>
       (select(charts)..where(

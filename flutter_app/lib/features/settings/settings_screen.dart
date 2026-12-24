@@ -14,8 +14,8 @@ import 'setting_row.dart';
 
 /// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料三組。
 ///
-/// 「伺服器」切換正在看的區域（跟首頁滑卡片一樣）；「登入並同步」進 `/sync`；「歌曲資料」
-/// 只顯示日期；其他列是之後的功能，點了只顯示「之後加入」。列上的值是 app 現在實際的行為。
+/// 「伺服器」切換正在看的區域（跟首頁滑卡片一樣）；「登入並同步」進 `/sync`；「補抓遊玩
+/// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；其他列是之後的功能，點了只顯示「之後加入」。列上的值是 app 現在實際的行為。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -40,7 +40,11 @@ class SettingsScreen extends ConsumerWidget {
               value: '開啟',
               onTap: () => context.push(AppRoutes.sync),
             ),
-            const SettingRow.comingSoon(label: '補抓遊玩次數', value: '逐首抓取'),
+            SettingRow(
+              label: '補抓遊玩次數',
+              value: '逐首抓取',
+              onTap: () => context.push(AppRoutes.playStats),
+            ),
           ],
         ),
         const _Group(

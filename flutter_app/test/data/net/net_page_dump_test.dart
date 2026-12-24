@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mai_app/data/net/net_client.dart';
+import 'package:mai_app/data/net/net_music_detail_source.dart';
 import 'package:mai_app/data/net/net_page_dump.dart';
 import 'package:mai_app/data/net/net_playlog_fetcher.dart';
 import 'package:mai_app/data/net/net_records_fetcher.dart';

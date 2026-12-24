@@ -5,8 +5,9 @@
 ///   （`assets/catalog.json`，格式見 `flutter_app/README.md`「歌曲資料格式」）
 ///   匯入，可以整批換掉。
 /// - **使用者資料**（`best_records`、`plays`、`rating_snapshots`、
-///   `player_profiles`、`app_settings`）：換目錄時不動。前四張表都有 `region`
-///   （`NetRegion.name`：`intl`／`jp`），兩區是不同的帳號，資料不能混。
+///   `player_profiles`、`chart_play_stats`、`music_detail_pages`、`app_settings`）：
+///   換目錄時不動。除了 `app_settings` 都有 `region`（`NetRegion.name`：`intl`／`jp`），
+///   兩區是不同的帳號，資料不能混。
 ///
 /// 兩邊之間不設外鍵（更不設連帶刪除），用文字的自然鍵
 /// `(song_id, type, difficulty)` 關聯。`type`／`difficulty` 存精簡格式的代碼
@@ -269,6 +270,51 @@ class PlayerProfiles extends Table {
 
   @override
   Set<Column> get primaryKey => {region};
+}
+
+/// 各譜面的遊玩次數和最後遊玩時間（官方單曲頁，T24c）。
+///
+/// 跟 [BestRecords] 分開，重新同步成績時才不會被蓋掉。官方只列出玩過的難度，所以沒有列
+/// 就是沒玩過或還沒查詢，不存 0；是哪一種看 [MusicDetailPages.fetchedAt]。
+@DataClassName('DbChartPlayStats')
+class ChartPlayStats extends Table {
+  /// 哪一區的帳號（`NetRegion.name`）
+  TextColumn get region => text()();
+  TextColumn get songId => text()();
+  TextColumn get type => text()();
+  TextColumn get difficulty => text()();
+
+  /// 官方的 PLAY COUNT，至少是 1
+  IntColumn get playCount => integer()();
+
+  /// 官方的最後遊玩時間，只到分；是整道結束的時間，比 [Plays.playedAt] 晚幾分鐘
+  DateTimeColumn get lastPlayedAt => dateTime()();
+  DateTimeColumn get fetchedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {region, songId, type, difficulty};
+}
+
+/// 官方單曲頁（一首歌的一種譜面一頁，包含全部難度）抓到哪裡了，用來決定下次先抓哪些
+/// （`domain/play_stats.dart`）。沒有列就是還沒抓過。
+@DataClassName('DbMusicDetailPage')
+class MusicDetailPages extends Table {
+  /// 哪一區的帳號（`NetRegion.name`）
+  TextColumn get region => text()();
+  TextColumn get songId => text()();
+  TextColumn get type => text()();
+
+  /// 上次讀成功的時間；null 是還沒成功過
+  DateTimeColumn get fetchedAt => dateTime().nullable()();
+
+  /// 上次讀成功之後，同步到的成績變過（又玩過了），要再抓一次
+  BoolColumn get scoreChanged => boolean().withDefault(const Constant(false))();
+
+  /// 上次跳過的時間：讀不懂，或官方清單裡沒有這首。讀成功就清掉
+  DateTimeColumn get skippedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {region, songId, type};
 }
 
 /// app 設定，一個設定一列（鍵見 `user_dao.dart`）

@@ -21,6 +21,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/song_detail/song_detail_screen.dart';
 import '../features/songs/songs_screen.dart';
 import '../features/sync/net_login_screen.dart';
+import '../features/sync/play_stats_screen.dart';
 import '../features/sync/sync_screen.dart';
 import 'shell.dart';
 
@@ -45,6 +46,9 @@ abstract final class AppRoutes {
   /// 預覽並分享 B50 圖片（[B50ImageScreen]），在分頁 shell 外面。用打開那一刻正在看
   /// 的那一區的成績。
   static const b50Image = '/b50-image';
+
+  /// 一次補抓遊玩次數（[PlayStatsScreen]），從設定頁開。
+  static const playStats = '/play-stats';
 
   /// 確認並匯入分享進來的成績檔（[ImportScreen]），在分頁 shell 外面。收到檔案時由
   /// `MaiApp` 自動打開，其他地方不要開。
@@ -156,6 +160,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         path: AppRoutes.b50Image,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const B50ImageScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.playStats,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const PlayStatsScreen(),
       ),
       GoRoute(
         path: AppRoutes.importFile,

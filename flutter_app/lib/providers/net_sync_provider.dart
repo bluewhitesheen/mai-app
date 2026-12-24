@@ -6,23 +6,23 @@ import '../data/net/net_records_fetcher.dart';
 import '../data/net/net_regions.dart';
 import 'import_provider.dart';
 import 'net_job_provider.dart';
+import 'net_play_stats_provider.dart';
 import 'net_player_provider.dart';
 import 'net_records_provider.dart';
 import 'net_session_provider.dart';
+import 'screen_provider.dart';
 
-/// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。
+export 'net_job_provider.dart' show netSyncWaitProvider;
+
+/// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。最後補的遊玩次數不算。
 final int netSyncPageCount = netRecordPages.length + 2;
-
-/// 玩家資料和成績之間的等待（測試換成不真的等）。
-final netSyncWaitProvider = Provider<Future<void> Function(Duration)>(
-  (ref) => Future<void>.delayed,
-);
 
 /// 某一區的「同步」：整個流程還在跑就是 true。
 ///
 /// 先抓玩家資料（[netPlayerProvider]），隔 [netRecordPageInterval] 再抓成績
 /// （[netRecordsProvider]，存好後接著抓最近遊玩紀錄）。先抓玩家資料，Rating 走勢
-/// 才帶得到這次的官方 Rating。各段的進度和結果看各自的 provider。這一區換 session
+/// 才帶得到這次的官方 Rating。都存好之後，最後補遊玩次數（[netPlayStatsProvider]，最多
+/// 3 分鐘，可以停），它失敗不影響前面的結果。各段的進度和結果看各自的 provider。這一區換 session
 /// （清除、重新登入）就回到 false，後面的也不再抓；切換卡片、登入另一區不受影響。
 final netSyncProvider =
     NotifierProvider.family<NetSyncNotifier, bool, NetRegion>(
@@ -54,15 +54,28 @@ class NetSyncNotifier extends Notifier<bool> {
         !identical(ref.read(netSessionProvider(region)), session);
 
     state = true;
+    final keepScreenOn = ref.read(keepScreenOnProvider);
+    keepScreenOn(true);
     try {
-      // 上一次的成績結果先清掉，不要跟這次的混在一起。
+      // 上一次的結果先清掉，不要跟這次的混在一起。
       ref.invalidate(netRecordsProvider(region));
+      ref.invalidate(netPlayStatsProvider(region));
       await ref.read(netPlayerProvider(region).notifier).fetch(job: job);
       if (stale() || !_canContinue(ref.read(netPlayerProvider(region)))) return;
       await ref.read(netSyncWaitProvider)(netRecordPageInterval);
       if (stale()) return;
       await ref.read(netRecordsProvider(region).notifier).fetch(job: job);
+      if (stale()) return;
+      final records = ref.read(netRecordsProvider(region));
+      if (records == null || !_canFetchPlayStats(records.plays)) return;
+      await ref
+          .read(netPlayStatsProvider(region).notifier)
+          .fetchAfterSync(
+            job,
+            listed: records.pages.expand((page) => page.records),
+          );
     } finally {
+      keepScreenOn(false);
       jobs.end(job);
       if (!stale()) state = false;
     }
@@ -75,4 +88,10 @@ class NetSyncNotifier extends Notifier<bool> {
     AsyncError(error: NetFetchException(kind: NetFetchErrorKind.parse)) => true,
     _ => false,
   };
+
+  /// 成績和遊玩紀錄都存好了才補遊玩次數。遊玩紀錄頁讀不懂時照樣補；其他錯誤（登入
+  /// 失效、連不上）後面也會失敗。
+  static bool _canFetchPlayStats(NetPlaysState? plays) =>
+      plays != null &&
+      (plays.saved != null || plays.error?.kind == NetFetchErrorKind.parse);
 }

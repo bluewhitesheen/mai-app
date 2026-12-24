@@ -23,6 +23,7 @@ import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/providers/import_provider.dart';
 import 'package:mai_app/providers/net_dump_provider.dart';
+import 'package:mai_app/providers/net_play_stats_provider.dart';
 import 'package:mai_app/providers/net_player_provider.dart';
 import 'package:mai_app/providers/net_records_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
@@ -31,6 +32,7 @@ import 'package:mai_app/providers/net_sync_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
 
 import '../support/app_overrides.dart';
+import '../support/fake_music_detail.dart';
 import '../support/fake_playlog_fetcher.dart';
 
 /// 測試用路由：`/sync` 是真的 [SyncScreen]；`/sync/login` 換成假的頁面
@@ -202,8 +204,12 @@ Widget _wrap({
   NetPageDumper? dumper,
   FakePlaylogFetcher? playlog,
   Future<void> Function(Duration)? wait,
+  FakeMusicDetailSource? musicDetail,
 }) => ProviderScope(
   overrides: [
+    netMusicDetailOpenerProvider.overrideWithValue(
+      (_) async => musicDetail ?? FakeMusicDetailSource(),
+    ),
     // 有給 dumper 就是診斷版；沒給就用預設（關）。
     if (dumper != null) ...[
       netDumpEnabledProvider.overrideWithValue(true),
@@ -1200,6 +1206,162 @@ void main() {
       expect(find.text('遊玩紀錄：讀不懂最近遊玩紀錄頁，官方網頁可能改版了。'), findsOneWidget);
       expect(find.text('成績已經存好了，只有這次的遊玩紀錄沒有存。'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('遊玩次數（同步的最後一段）', () {
+    final progress = find.byKey(const Key('play-stats-progress'));
+    final result = find.byKey(const Key('play-stats-result'));
+
+    /// 三首有成績的 MASTER，都有 idx。
+    NetRecordsResult listed() => NetRecordsResult(
+      pages: [
+        for (final spec in netRecordPages)
+          NetRecordPageResult(
+            spec: spec,
+            records: [
+              if (spec.difficulty == 'master')
+                for (var i = 0; i < 3; i++)
+                  listRow('Song $i', achievement: 1000000 - i),
+            ],
+          ),
+      ],
+    );
+
+    /// 同步到開始抓第一首的單曲頁。每一首都要等 [gates] 裡自己的那個。
+    Future<FakeMusicDetailSource> start(
+      WidgetTester tester,
+      List<Completer<void>> gates, {
+      Size size = const Size(400, 3000),
+      double textScale = 1.0,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final site = FakeMusicDetailSource();
+      site.detail = (_) async {
+        final gate = Completer<void>();
+        gates.add(gate);
+        await gate.future;
+        return null;
+      };
+      final records = _FakeRecordsFetcher();
+      await tester.pumpWidget(
+        _wrap(recordsFetcher: records, musicDetail: site, textScale: textScale),
+      );
+      _login(tester);
+      await tester.pump();
+      unawaited(
+        _container(tester)
+            .read(netSyncProvider(NetRegion.intl).notifier)
+            .sync(),
+      );
+      await _settleRunning(tester);
+      records.calls.single.completer.complete(listed());
+      await _settleRunning(tester);
+      return site;
+    }
+
+    testWidgets('成績先顯示完成，再顯示第幾首；停止後顯示剩幾首', (tester) async {
+      final gates = <Completer<void>>[];
+      final site = await start(tester, gates);
+      expect(find.text('成績已經存好了，正在補遊玩次數。'), findsOneWidget);
+      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+      expect(find.byKey(const Key('sync-plays-result')), findsOneWidget);
+      expect(find.byKey(const Key('sync-progress')), findsNothing);
+      expect(find.text('遊玩次數：已抓 0／3 首'), findsOneWidget);
+      expect(find.textContaining('最多抓 3 分鐘'), findsOneWidget);
+      expect(find.text('同步中…'), findsOneWidget);
+
+      gates.last.complete();
+      await _settleRunning(tester);
+      expect(find.text('遊玩次數：已抓 1／3 首'), findsOneWidget);
+
+      await tester.tap(find.text('停止'));
+      await tester.pump();
+      expect(find.text('停止中…'), findsOneWidget);
+      gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(site.details, hasLength(2));
+      expect(progress, findsNothing);
+      expect(result, findsOneWidget);
+      expect(find.text('遊玩次數：抓了 2 首'), findsOneWidget);
+      expect(find.text('已停止，還剩 1 首，下次同步接著抓。'), findsOneWidget);
+      expect(find.byKey(const Key('play-stats-error')), findsNothing);
+      expect(_syncButton, findsOneWidget);
+    });
+
+    testWidgets('失敗：寫明成績不受影響，成績那段沒有錯誤', (tester) async {
+      final gates = <Completer<void>>[];
+      await start(tester, gates);
+      gates.last.completeError(
+        const NetFetchException(NetFetchErrorKind.sessionExpired),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('遊玩次數：登入已失效'), findsOneWidget);
+      expect(find.text('成績已經存好了，不受影響。'), findsOneWidget);
+      expect(find.text('還剩 3 首，下次同步接著抓。'), findsOneWidget);
+      expect(find.byKey(const Key('sync-records-error')), findsNothing);
+      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+    });
+
+    testWidgets('清除登入：進度收掉，請求回來後就沒有工作了', (tester) async {
+      final gates = <Completer<void>>[];
+      await start(tester, gates);
+      await tester.tap(find.text('清除'));
+      await _settleRunning(tester);
+      expect(progress, findsNothing);
+      expect(find.text('國際版上一次的工作正在停止，停下來才能再同步。'), findsOneWidget);
+      gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sync-other-job')), findsNothing);
+      expect(result, findsNothing);
+    });
+
+    testWidgets('「補抓遊玩次數」正在跑：同步頁說明不能同步，不顯示它的進度和結果', (tester) async {
+      final gates = <Completer<void>>[];
+      final site = await start(tester, gates);
+      gates.last.completeError(
+        const NetFetchException(NetFetchErrorKind.network),
+      );
+      await tester.pumpAndSettle();
+      expect(result, findsOneWidget);
+      site.list = (_) => listed().pages[3].records;
+      unawaited(
+        _container(tester)
+            .read(netPlayStatsProvider(NetRegion.intl).notifier)
+            .fetchAll(),
+      );
+      await _settleRunning(tester);
+      expect(find.text('正在抓國際版的遊玩次數，完成或停止後才能同步。'), findsOneWidget);
+      expect(tester.widget<ButtonStyleButton>(_syncButton).onPressed, isNull);
+      expect(progress, findsNothing);
+      gates.last.completeError(
+        const NetFetchException(NetFetchErrorKind.network),
+      );
+      await tester.pumpAndSettle();
+      expect(result, findsNothing);
+      expect(find.byKey(const Key('sync-other-job')), findsNothing);
+    });
+
+    testWidgets('360x640、字級 1.3 倍不溢出（抓的時候和失敗後）', (tester) async {
+      final gates = <Completer<void>>[];
+      await start(tester, gates, size: const Size(360, 640), textScale: 1.3);
+      Future<void> scroll() async {
+        for (final dy in [-300.0, -300.0, -300.0, 900.0]) {
+          await tester.drag(find.byType(Scrollable).first, Offset(0, dy));
+          await _settleRunning(tester);
+          expect(tester.takeException(), isNull);
+        }
+      }
+
+      expect(progress, findsOneWidget);
+      await scroll();
+      gates.last.completeError(
+        const NetFetchException(NetFetchErrorKind.http, statusCode: 503),
+      );
+      await _settleRunning(tester);
+      await scroll();
     });
   });
 

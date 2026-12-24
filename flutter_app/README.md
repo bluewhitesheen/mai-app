@@ -59,7 +59,7 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 
 ## 資料庫（drift）
 
-- 資料表在 `lib/data/db/tables.dart`，DAO 是 `catalog_dao.dart`（歌曲目錄）和 `records_dao.dart`（成績、遊玩、Rating 快照）。
+- 資料表在 `lib/data/db/tables.dart`，DAO 是 `catalog_dao.dart`（歌曲目錄）、`records_dao.dart`（成績、遊玩、Rating 快照）、`play_stats_dao.dart`（遊玩次數）和 `user_dao.dart`（玩家資料、設定）。
 - 正式開檔：`lib/data/db/open_database.dart` 的 `openAppDatabase()`（`drift_flutter`），檔案在 `getApplicationSupportDirectory()/mai_app.sqlite`，Android 上是 `/data/user/0/dev.yajusenpai.maiapp/files/mai_app.sqlite`。
 - 測試用 `AppDatabase(NativeDatabase.memory())`。主機上跑 `flutter test` 用的 SQLite 由 `sqlite3` 套件的 build hook 下載（`.dart_tool/hooks_runner/shared/sqlite3/`），不用另外裝。
 
@@ -79,6 +79,7 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 
 - v1 → v2：`best_records`、`plays`、`rating_snapshots` 加上 `region`（國際版、日版是不同帳號，成績分開存），新增 `player_profiles`、`app_settings`。v1 的 app 沒寫過使用者資料，所以那三張表直接重建；歌曲資料不動。
 - v2 → v3：`plays` 加 `is_new_best`（官方頁面的 NEW RECORD，官方只留最近 50 筆，不存就補不回來）。只加欄位，資料都不動。
+- v3 → v4：新增 `chart_play_stats`（官方單曲頁的遊玩次數、最後遊玩時間）和 `music_detail_pages`（每首歌的單曲頁抓過沒、要不要再抓）。只加新表，資料都不動。
 
 ## 歌曲資料格式
 

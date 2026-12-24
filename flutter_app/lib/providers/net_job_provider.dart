@@ -6,9 +6,18 @@ enum NetJobKind {
   /// 同步（玩家資料、成績、最近遊玩紀錄）
   sync,
 
+  /// 抓遊玩次數：設定頁的「補抓遊玩次數」、單曲頁的「更新」。同步最後補的那一段算在
+  /// [sync] 裡
+  playStats,
+
   /// 診斷版存頁面
   dump,
 }
+
+/// 兩個請求之間的等待（測試換成不真的等）。
+final netSyncWaitProvider = Provider<Future<void> Function(Duration)>(
+  (ref) => Future<void>.delayed,
+);
 
 /// 一件正在跟官方網頁要資料的工作。用 identity 區分，同一區前後兩次是不同的工作。
 class NetJob {

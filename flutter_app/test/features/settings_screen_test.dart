@@ -55,12 +55,12 @@ void main() {
       expect(widget.value, value, reason: label);
       expect(
         widget.comingSoon,
-        !const {'伺服器', '登入並同步', '歌曲資料日期'}.contains(label),
+        !const {'伺服器', '登入並同步', '補抓遊玩次數', '歌曲資料日期'}.contains(label),
         reason: label,
       );
     }
-    // 「之後」標籤：除了伺服器、登入並同步、歌曲資料日期以外 5 列都有
-    expect(find.text('之後'), findsNWidgets(5));
+    // 「之後」標籤：除了伺服器、登入並同步、補抓遊玩次數、歌曲資料日期以外 4 列都有
+    expect(find.text('之後'), findsNWidgets(4));
     expect(find.textContaining('mai-app'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -93,15 +93,15 @@ void main() {
 
   testWidgets('點還沒做的項目只顯示「之後加入」，不換頁', (tester) async {
     await tester.pumpWidget(_wrap(const SettingsScreen()));
-    await tester.tap(find.text('補抓遊玩次數'));
+    await tester.tap(find.text('一天的起始時間'));
     await tester.pump();
-    expect(find.text('「補抓遊玩次數」之後加入，現在還不能用。'), findsOneWidget);
+    expect(find.text('「一天的起始時間」之後加入，現在還不能用。'), findsOneWidget);
     expect(find.byType(SettingsScreen), findsOneWidget);
 
     // 再點別的，前一個提示會被換掉
     await tester.tap(find.text('分場間隔'));
     await tester.pumpAndSettle();
-    expect(find.text('「補抓遊玩次數」之後加入，現在還不能用。'), findsNothing);
+    expect(find.text('「一天的起始時間」之後加入，現在還不能用。'), findsNothing);
     expect(find.text('「分場間隔」之後加入，現在還不能用。'), findsOneWidget);
   });
 

@@ -12,6 +12,7 @@ import 'package:drift/drift.dart';
 
 import 'app_database.steps.dart';
 import 'catalog_dao.dart';
+import 'play_stats_dao.dart';
 import 'records_dao.dart';
 import 'tables.dart';
 import 'user_dao.dart';
@@ -30,15 +31,17 @@ part 'app_database.g.dart';
     Plays,
     RatingSnapshots,
     PlayerProfiles,
+    ChartPlayStats,
+    MusicDetailPages,
     AppSettings,
   ],
-  daos: [CatalogDao, RecordsDao, UserDao],
+  daos: [CatalogDao, RecordsDao, UserDao, PlayStatsDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -74,5 +77,11 @@ extension _Migrations on GeneratedDatabase {
     from2To3: (m, schema) async {
       await m.addColumn(schema.plays, schema.plays.isNewBest);
     },
+    // v4：遊玩次數（單曲頁）。只加兩張新表，所有資料都不動。
+    // 包在交易裡：只建好一張就中斷的話，下次升級會因為表已經存在而失敗。
+    from3To4: (m, schema) => transaction(() async {
+      await m.createTable(schema.chartPlayStats);
+      await m.createTable(schema.musicDetailPages);
+    }),
   );
 }

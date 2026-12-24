@@ -5324,6 +5324,907 @@ class PlayerProfilesCompanion extends UpdateCompanion<DbPlayerProfile> {
   }
 }
 
+class $ChartPlayStatsTable extends ChartPlayStats
+    with TableInfo<$ChartPlayStatsTable, DbChartPlayStats> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChartPlayStatsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _songIdMeta = const VerificationMeta('songId');
+  @override
+  late final GeneratedColumn<String> songId = GeneratedColumn<String>(
+    'song_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _difficultyMeta = const VerificationMeta(
+    'difficulty',
+  );
+  @override
+  late final GeneratedColumn<String> difficulty = GeneratedColumn<String>(
+    'difficulty',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _playCountMeta = const VerificationMeta(
+    'playCount',
+  );
+  @override
+  late final GeneratedColumn<int> playCount = GeneratedColumn<int>(
+    'play_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastPlayedAtMeta = const VerificationMeta(
+    'lastPlayedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastPlayedAt = GeneratedColumn<DateTime>(
+    'last_played_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    region,
+    songId,
+    type,
+    difficulty,
+    playCount,
+    lastPlayedAt,
+    fetchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chart_play_stats';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbChartPlayStats> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_regionMeta);
+    }
+    if (data.containsKey('song_id')) {
+      context.handle(
+        _songIdMeta,
+        songId.isAcceptableOrUnknown(data['song_id']!, _songIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('difficulty')) {
+      context.handle(
+        _difficultyMeta,
+        difficulty.isAcceptableOrUnknown(data['difficulty']!, _difficultyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_difficultyMeta);
+    }
+    if (data.containsKey('play_count')) {
+      context.handle(
+        _playCountMeta,
+        playCount.isAcceptableOrUnknown(data['play_count']!, _playCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_playCountMeta);
+    }
+    if (data.containsKey('last_played_at')) {
+      context.handle(
+        _lastPlayedAtMeta,
+        lastPlayedAt.isAcceptableOrUnknown(
+          data['last_played_at']!,
+          _lastPlayedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastPlayedAtMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {region, songId, type, difficulty};
+  @override
+  DbChartPlayStats map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbChartPlayStats(
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      )!,
+      songId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      difficulty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}difficulty'],
+      )!,
+      playCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}play_count'],
+      )!,
+      lastPlayedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_played_at'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ChartPlayStatsTable createAlias(String alias) {
+    return $ChartPlayStatsTable(attachedDatabase, alias);
+  }
+}
+
+class DbChartPlayStats extends DataClass
+    implements Insertable<DbChartPlayStats> {
+  /// 哪一區的帳號（`NetRegion.name`）
+  final String region;
+  final String songId;
+  final String type;
+  final String difficulty;
+
+  /// 官方的 PLAY COUNT，至少是 1
+  final int playCount;
+
+  /// 官方的最後遊玩時間，只到分；是整道結束的時間，比 [Plays.playedAt] 晚幾分鐘
+  final DateTime lastPlayedAt;
+  final DateTime fetchedAt;
+  const DbChartPlayStats({
+    required this.region,
+    required this.songId,
+    required this.type,
+    required this.difficulty,
+    required this.playCount,
+    required this.lastPlayedAt,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['region'] = Variable<String>(region);
+    map['song_id'] = Variable<String>(songId);
+    map['type'] = Variable<String>(type);
+    map['difficulty'] = Variable<String>(difficulty);
+    map['play_count'] = Variable<int>(playCount);
+    map['last_played_at'] = Variable<DateTime>(lastPlayedAt);
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  ChartPlayStatsCompanion toCompanion(bool nullToAbsent) {
+    return ChartPlayStatsCompanion(
+      region: Value(region),
+      songId: Value(songId),
+      type: Value(type),
+      difficulty: Value(difficulty),
+      playCount: Value(playCount),
+      lastPlayedAt: Value(lastPlayedAt),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory DbChartPlayStats.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbChartPlayStats(
+      region: serializer.fromJson<String>(json['region']),
+      songId: serializer.fromJson<String>(json['songId']),
+      type: serializer.fromJson<String>(json['type']),
+      difficulty: serializer.fromJson<String>(json['difficulty']),
+      playCount: serializer.fromJson<int>(json['playCount']),
+      lastPlayedAt: serializer.fromJson<DateTime>(json['lastPlayedAt']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'region': serializer.toJson<String>(region),
+      'songId': serializer.toJson<String>(songId),
+      'type': serializer.toJson<String>(type),
+      'difficulty': serializer.toJson<String>(difficulty),
+      'playCount': serializer.toJson<int>(playCount),
+      'lastPlayedAt': serializer.toJson<DateTime>(lastPlayedAt),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  DbChartPlayStats copyWith({
+    String? region,
+    String? songId,
+    String? type,
+    String? difficulty,
+    int? playCount,
+    DateTime? lastPlayedAt,
+    DateTime? fetchedAt,
+  }) => DbChartPlayStats(
+    region: region ?? this.region,
+    songId: songId ?? this.songId,
+    type: type ?? this.type,
+    difficulty: difficulty ?? this.difficulty,
+    playCount: playCount ?? this.playCount,
+    lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  DbChartPlayStats copyWithCompanion(ChartPlayStatsCompanion data) {
+    return DbChartPlayStats(
+      region: data.region.present ? data.region.value : this.region,
+      songId: data.songId.present ? data.songId.value : this.songId,
+      type: data.type.present ? data.type.value : this.type,
+      difficulty: data.difficulty.present
+          ? data.difficulty.value
+          : this.difficulty,
+      playCount: data.playCount.present ? data.playCount.value : this.playCount,
+      lastPlayedAt: data.lastPlayedAt.present
+          ? data.lastPlayedAt.value
+          : this.lastPlayedAt,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbChartPlayStats(')
+          ..write('region: $region, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('playCount: $playCount, ')
+          ..write('lastPlayedAt: $lastPlayedAt, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    region,
+    songId,
+    type,
+    difficulty,
+    playCount,
+    lastPlayedAt,
+    fetchedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbChartPlayStats &&
+          other.region == this.region &&
+          other.songId == this.songId &&
+          other.type == this.type &&
+          other.difficulty == this.difficulty &&
+          other.playCount == this.playCount &&
+          other.lastPlayedAt == this.lastPlayedAt &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class ChartPlayStatsCompanion extends UpdateCompanion<DbChartPlayStats> {
+  final Value<String> region;
+  final Value<String> songId;
+  final Value<String> type;
+  final Value<String> difficulty;
+  final Value<int> playCount;
+  final Value<DateTime> lastPlayedAt;
+  final Value<DateTime> fetchedAt;
+  final Value<int> rowid;
+  const ChartPlayStatsCompanion({
+    this.region = const Value.absent(),
+    this.songId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.playCount = const Value.absent(),
+    this.lastPlayedAt = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChartPlayStatsCompanion.insert({
+    required String region,
+    required String songId,
+    required String type,
+    required String difficulty,
+    required int playCount,
+    required DateTime lastPlayedAt,
+    required DateTime fetchedAt,
+    this.rowid = const Value.absent(),
+  }) : region = Value(region),
+       songId = Value(songId),
+       type = Value(type),
+       difficulty = Value(difficulty),
+       playCount = Value(playCount),
+       lastPlayedAt = Value(lastPlayedAt),
+       fetchedAt = Value(fetchedAt);
+  static Insertable<DbChartPlayStats> custom({
+    Expression<String>? region,
+    Expression<String>? songId,
+    Expression<String>? type,
+    Expression<String>? difficulty,
+    Expression<int>? playCount,
+    Expression<DateTime>? lastPlayedAt,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (region != null) 'region': region,
+      if (songId != null) 'song_id': songId,
+      if (type != null) 'type': type,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (playCount != null) 'play_count': playCount,
+      if (lastPlayedAt != null) 'last_played_at': lastPlayedAt,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChartPlayStatsCompanion copyWith({
+    Value<String>? region,
+    Value<String>? songId,
+    Value<String>? type,
+    Value<String>? difficulty,
+    Value<int>? playCount,
+    Value<DateTime>? lastPlayedAt,
+    Value<DateTime>? fetchedAt,
+    Value<int>? rowid,
+  }) {
+    return ChartPlayStatsCompanion(
+      region: region ?? this.region,
+      songId: songId ?? this.songId,
+      type: type ?? this.type,
+      difficulty: difficulty ?? this.difficulty,
+      playCount: playCount ?? this.playCount,
+      lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
+    }
+    if (songId.present) {
+      map['song_id'] = Variable<String>(songId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<String>(difficulty.value);
+    }
+    if (playCount.present) {
+      map['play_count'] = Variable<int>(playCount.value);
+    }
+    if (lastPlayedAt.present) {
+      map['last_played_at'] = Variable<DateTime>(lastPlayedAt.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChartPlayStatsCompanion(')
+          ..write('region: $region, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('playCount: $playCount, ')
+          ..write('lastPlayedAt: $lastPlayedAt, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MusicDetailPagesTable extends MusicDetailPages
+    with TableInfo<$MusicDetailPagesTable, DbMusicDetailPage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MusicDetailPagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _regionMeta = const VerificationMeta('region');
+  @override
+  late final GeneratedColumn<String> region = GeneratedColumn<String>(
+    'region',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _songIdMeta = const VerificationMeta('songId');
+  @override
+  late final GeneratedColumn<String> songId = GeneratedColumn<String>(
+    'song_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scoreChangedMeta = const VerificationMeta(
+    'scoreChanged',
+  );
+  @override
+  late final GeneratedColumn<bool> scoreChanged = GeneratedColumn<bool>(
+    'score_changed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("score_changed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _skippedAtMeta = const VerificationMeta(
+    'skippedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> skippedAt = GeneratedColumn<DateTime>(
+    'skipped_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    region,
+    songId,
+    type,
+    fetchedAt,
+    scoreChanged,
+    skippedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'music_detail_pages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbMusicDetailPage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('region')) {
+      context.handle(
+        _regionMeta,
+        region.isAcceptableOrUnknown(data['region']!, _regionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_regionMeta);
+    }
+    if (data.containsKey('song_id')) {
+      context.handle(
+        _songIdMeta,
+        songId.isAcceptableOrUnknown(data['song_id']!, _songIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    }
+    if (data.containsKey('score_changed')) {
+      context.handle(
+        _scoreChangedMeta,
+        scoreChanged.isAcceptableOrUnknown(
+          data['score_changed']!,
+          _scoreChangedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('skipped_at')) {
+      context.handle(
+        _skippedAtMeta,
+        skippedAt.isAcceptableOrUnknown(data['skipped_at']!, _skippedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {region, songId, type};
+  @override
+  DbMusicDetailPage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbMusicDetailPage(
+      region: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}region'],
+      )!,
+      songId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      ),
+      scoreChanged: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}score_changed'],
+      )!,
+      skippedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}skipped_at'],
+      ),
+    );
+  }
+
+  @override
+  $MusicDetailPagesTable createAlias(String alias) {
+    return $MusicDetailPagesTable(attachedDatabase, alias);
+  }
+}
+
+class DbMusicDetailPage extends DataClass
+    implements Insertable<DbMusicDetailPage> {
+  /// 哪一區的帳號（`NetRegion.name`）
+  final String region;
+  final String songId;
+  final String type;
+
+  /// 上次讀成功的時間；null 是還沒成功過
+  final DateTime? fetchedAt;
+
+  /// 上次讀成功之後，同步到的成績變過（又玩過了），要再抓一次
+  final bool scoreChanged;
+
+  /// 上次跳過的時間：讀不懂，或官方清單裡沒有這首。讀成功就清掉
+  final DateTime? skippedAt;
+  const DbMusicDetailPage({
+    required this.region,
+    required this.songId,
+    required this.type,
+    this.fetchedAt,
+    required this.scoreChanged,
+    this.skippedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['region'] = Variable<String>(region);
+    map['song_id'] = Variable<String>(songId);
+    map['type'] = Variable<String>(type);
+    if (!nullToAbsent || fetchedAt != null) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    }
+    map['score_changed'] = Variable<bool>(scoreChanged);
+    if (!nullToAbsent || skippedAt != null) {
+      map['skipped_at'] = Variable<DateTime>(skippedAt);
+    }
+    return map;
+  }
+
+  MusicDetailPagesCompanion toCompanion(bool nullToAbsent) {
+    return MusicDetailPagesCompanion(
+      region: Value(region),
+      songId: Value(songId),
+      type: Value(type),
+      fetchedAt: fetchedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fetchedAt),
+      scoreChanged: Value(scoreChanged),
+      skippedAt: skippedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skippedAt),
+    );
+  }
+
+  factory DbMusicDetailPage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbMusicDetailPage(
+      region: serializer.fromJson<String>(json['region']),
+      songId: serializer.fromJson<String>(json['songId']),
+      type: serializer.fromJson<String>(json['type']),
+      fetchedAt: serializer.fromJson<DateTime?>(json['fetchedAt']),
+      scoreChanged: serializer.fromJson<bool>(json['scoreChanged']),
+      skippedAt: serializer.fromJson<DateTime?>(json['skippedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'region': serializer.toJson<String>(region),
+      'songId': serializer.toJson<String>(songId),
+      'type': serializer.toJson<String>(type),
+      'fetchedAt': serializer.toJson<DateTime?>(fetchedAt),
+      'scoreChanged': serializer.toJson<bool>(scoreChanged),
+      'skippedAt': serializer.toJson<DateTime?>(skippedAt),
+    };
+  }
+
+  DbMusicDetailPage copyWith({
+    String? region,
+    String? songId,
+    String? type,
+    Value<DateTime?> fetchedAt = const Value.absent(),
+    bool? scoreChanged,
+    Value<DateTime?> skippedAt = const Value.absent(),
+  }) => DbMusicDetailPage(
+    region: region ?? this.region,
+    songId: songId ?? this.songId,
+    type: type ?? this.type,
+    fetchedAt: fetchedAt.present ? fetchedAt.value : this.fetchedAt,
+    scoreChanged: scoreChanged ?? this.scoreChanged,
+    skippedAt: skippedAt.present ? skippedAt.value : this.skippedAt,
+  );
+  DbMusicDetailPage copyWithCompanion(MusicDetailPagesCompanion data) {
+    return DbMusicDetailPage(
+      region: data.region.present ? data.region.value : this.region,
+      songId: data.songId.present ? data.songId.value : this.songId,
+      type: data.type.present ? data.type.value : this.type,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+      scoreChanged: data.scoreChanged.present
+          ? data.scoreChanged.value
+          : this.scoreChanged,
+      skippedAt: data.skippedAt.present ? data.skippedAt.value : this.skippedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbMusicDetailPage(')
+          ..write('region: $region, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('scoreChanged: $scoreChanged, ')
+          ..write('skippedAt: $skippedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(region, songId, type, fetchedAt, scoreChanged, skippedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbMusicDetailPage &&
+          other.region == this.region &&
+          other.songId == this.songId &&
+          other.type == this.type &&
+          other.fetchedAt == this.fetchedAt &&
+          other.scoreChanged == this.scoreChanged &&
+          other.skippedAt == this.skippedAt);
+}
+
+class MusicDetailPagesCompanion extends UpdateCompanion<DbMusicDetailPage> {
+  final Value<String> region;
+  final Value<String> songId;
+  final Value<String> type;
+  final Value<DateTime?> fetchedAt;
+  final Value<bool> scoreChanged;
+  final Value<DateTime?> skippedAt;
+  final Value<int> rowid;
+  const MusicDetailPagesCompanion({
+    this.region = const Value.absent(),
+    this.songId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.scoreChanged = const Value.absent(),
+    this.skippedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MusicDetailPagesCompanion.insert({
+    required String region,
+    required String songId,
+    required String type,
+    this.fetchedAt = const Value.absent(),
+    this.scoreChanged = const Value.absent(),
+    this.skippedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : region = Value(region),
+       songId = Value(songId),
+       type = Value(type);
+  static Insertable<DbMusicDetailPage> custom({
+    Expression<String>? region,
+    Expression<String>? songId,
+    Expression<String>? type,
+    Expression<DateTime>? fetchedAt,
+    Expression<bool>? scoreChanged,
+    Expression<DateTime>? skippedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (region != null) 'region': region,
+      if (songId != null) 'song_id': songId,
+      if (type != null) 'type': type,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (scoreChanged != null) 'score_changed': scoreChanged,
+      if (skippedAt != null) 'skipped_at': skippedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MusicDetailPagesCompanion copyWith({
+    Value<String>? region,
+    Value<String>? songId,
+    Value<String>? type,
+    Value<DateTime?>? fetchedAt,
+    Value<bool>? scoreChanged,
+    Value<DateTime?>? skippedAt,
+    Value<int>? rowid,
+  }) {
+    return MusicDetailPagesCompanion(
+      region: region ?? this.region,
+      songId: songId ?? this.songId,
+      type: type ?? this.type,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      scoreChanged: scoreChanged ?? this.scoreChanged,
+      skippedAt: skippedAt ?? this.skippedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (region.present) {
+      map['region'] = Variable<String>(region.value);
+    }
+    if (songId.present) {
+      map['song_id'] = Variable<String>(songId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (scoreChanged.present) {
+      map['score_changed'] = Variable<bool>(scoreChanged.value);
+    }
+    if (skippedAt.present) {
+      map['skipped_at'] = Variable<DateTime>(skippedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MusicDetailPagesCompanion(')
+          ..write('region: $region, ')
+          ..write('songId: $songId, ')
+          ..write('type: $type, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('scoreChanged: $scoreChanged, ')
+          ..write('skippedAt: $skippedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTable extends AppSettings
     with TableInfo<$AppSettingsTable, DbAppSetting> {
   @override
@@ -5545,6 +6446,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $PlayerProfilesTable playerProfiles = $PlayerProfilesTable(this);
+  late final $ChartPlayStatsTable chartPlayStats = $ChartPlayStatsTable(this);
+  late final $MusicDetailPagesTable musicDetailPages = $MusicDetailPagesTable(
+    this,
+  );
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final Index songsTitle = Index(
     'songs_title',
@@ -5581,6 +6486,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final CatalogDao catalogDao = CatalogDao(this as AppDatabase);
   late final RecordsDao recordsDao = RecordsDao(this as AppDatabase);
   late final UserDao userDao = UserDao(this as AppDatabase);
+  late final PlayStatsDao playStatsDao = PlayStatsDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5594,6 +6500,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     plays,
     ratingSnapshots,
     playerProfiles,
+    chartPlayStats,
+    musicDetailPages,
     appSettings,
     songsTitle,
     songsImageName,
@@ -8177,6 +9085,503 @@ typedef $$PlayerProfilesTableProcessedTableManager =
       DbPlayerProfile,
       PrefetchHooks Function()
     >;
+typedef $$ChartPlayStatsTableCreateCompanionBuilder =
+    ChartPlayStatsCompanion Function({
+      required String region,
+      required String songId,
+      required String type,
+      required String difficulty,
+      required int playCount,
+      required DateTime lastPlayedAt,
+      required DateTime fetchedAt,
+      Value<int> rowid,
+    });
+typedef $$ChartPlayStatsTableUpdateCompanionBuilder =
+    ChartPlayStatsCompanion Function({
+      Value<String> region,
+      Value<String> songId,
+      Value<String> type,
+      Value<String> difficulty,
+      Value<int> playCount,
+      Value<DateTime> lastPlayedAt,
+      Value<DateTime> fetchedAt,
+      Value<int> rowid,
+    });
+
+class $$ChartPlayStatsTableFilterComposer
+    extends Composer<_$AppDatabase, $ChartPlayStatsTable> {
+  $$ChartPlayStatsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songId => $composableBuilder(
+    column: $table.songId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get playCount => $composableBuilder(
+    column: $table.playCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ChartPlayStatsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChartPlayStatsTable> {
+  $$ChartPlayStatsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songId => $composableBuilder(
+    column: $table.songId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get playCount => $composableBuilder(
+    column: $table.playCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ChartPlayStatsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChartPlayStatsTable> {
+  $$ChartPlayStatsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
+
+  GeneratedColumn<String> get songId =>
+      $composableBuilder(column: $table.songId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get playCount =>
+      $composableBuilder(column: $table.playCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+}
+
+class $$ChartPlayStatsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ChartPlayStatsTable,
+          DbChartPlayStats,
+          $$ChartPlayStatsTableFilterComposer,
+          $$ChartPlayStatsTableOrderingComposer,
+          $$ChartPlayStatsTableAnnotationComposer,
+          $$ChartPlayStatsTableCreateCompanionBuilder,
+          $$ChartPlayStatsTableUpdateCompanionBuilder,
+          (
+            DbChartPlayStats,
+            BaseReferences<
+              _$AppDatabase,
+              $ChartPlayStatsTable,
+              DbChartPlayStats
+            >,
+          ),
+          DbChartPlayStats,
+          PrefetchHooks Function()
+        > {
+  $$ChartPlayStatsTableTableManager(
+    _$AppDatabase db,
+    $ChartPlayStatsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChartPlayStatsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChartPlayStatsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChartPlayStatsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> region = const Value.absent(),
+                Value<String> songId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> difficulty = const Value.absent(),
+                Value<int> playCount = const Value.absent(),
+                Value<DateTime> lastPlayedAt = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChartPlayStatsCompanion(
+                region: region,
+                songId: songId,
+                type: type,
+                difficulty: difficulty,
+                playCount: playCount,
+                lastPlayedAt: lastPlayedAt,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String region,
+                required String songId,
+                required String type,
+                required String difficulty,
+                required int playCount,
+                required DateTime lastPlayedAt,
+                required DateTime fetchedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ChartPlayStatsCompanion.insert(
+                region: region,
+                songId: songId,
+                type: type,
+                difficulty: difficulty,
+                playCount: playCount,
+                lastPlayedAt: lastPlayedAt,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ChartPlayStatsTable, DbChartPlayStats>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ChartPlayStatsTable,
+                    DbChartPlayStats
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ChartPlayStatsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ChartPlayStatsTable,
+      DbChartPlayStats,
+      $$ChartPlayStatsTableFilterComposer,
+      $$ChartPlayStatsTableOrderingComposer,
+      $$ChartPlayStatsTableAnnotationComposer,
+      $$ChartPlayStatsTableCreateCompanionBuilder,
+      $$ChartPlayStatsTableUpdateCompanionBuilder,
+      (
+        DbChartPlayStats,
+        BaseReferences<_$AppDatabase, $ChartPlayStatsTable, DbChartPlayStats>,
+      ),
+      DbChartPlayStats,
+      PrefetchHooks Function()
+    >;
+typedef $$MusicDetailPagesTableCreateCompanionBuilder =
+    MusicDetailPagesCompanion Function({
+      required String region,
+      required String songId,
+      required String type,
+      Value<DateTime?> fetchedAt,
+      Value<bool> scoreChanged,
+      Value<DateTime?> skippedAt,
+      Value<int> rowid,
+    });
+typedef $$MusicDetailPagesTableUpdateCompanionBuilder =
+    MusicDetailPagesCompanion Function({
+      Value<String> region,
+      Value<String> songId,
+      Value<String> type,
+      Value<DateTime?> fetchedAt,
+      Value<bool> scoreChanged,
+      Value<DateTime?> skippedAt,
+      Value<int> rowid,
+    });
+
+class $$MusicDetailPagesTableFilterComposer
+    extends Composer<_$AppDatabase, $MusicDetailPagesTable> {
+  $$MusicDetailPagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songId => $composableBuilder(
+    column: $table.songId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get scoreChanged => $composableBuilder(
+    column: $table.scoreChanged,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get skippedAt => $composableBuilder(
+    column: $table.skippedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MusicDetailPagesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MusicDetailPagesTable> {
+  $$MusicDetailPagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get region => $composableBuilder(
+    column: $table.region,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songId => $composableBuilder(
+    column: $table.songId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get scoreChanged => $composableBuilder(
+    column: $table.scoreChanged,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get skippedAt => $composableBuilder(
+    column: $table.skippedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MusicDetailPagesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MusicDetailPagesTable> {
+  $$MusicDetailPagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get region =>
+      $composableBuilder(column: $table.region, builder: (column) => column);
+
+  GeneratedColumn<String> get songId =>
+      $composableBuilder(column: $table.songId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get scoreChanged => $composableBuilder(
+    column: $table.scoreChanged,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get skippedAt =>
+      $composableBuilder(column: $table.skippedAt, builder: (column) => column);
+}
+
+class $$MusicDetailPagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MusicDetailPagesTable,
+          DbMusicDetailPage,
+          $$MusicDetailPagesTableFilterComposer,
+          $$MusicDetailPagesTableOrderingComposer,
+          $$MusicDetailPagesTableAnnotationComposer,
+          $$MusicDetailPagesTableCreateCompanionBuilder,
+          $$MusicDetailPagesTableUpdateCompanionBuilder,
+          (
+            DbMusicDetailPage,
+            BaseReferences<
+              _$AppDatabase,
+              $MusicDetailPagesTable,
+              DbMusicDetailPage
+            >,
+          ),
+          DbMusicDetailPage,
+          PrefetchHooks Function()
+        > {
+  $$MusicDetailPagesTableTableManager(
+    _$AppDatabase db,
+    $MusicDetailPagesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MusicDetailPagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MusicDetailPagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MusicDetailPagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> region = const Value.absent(),
+                Value<String> songId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<DateTime?> fetchedAt = const Value.absent(),
+                Value<bool> scoreChanged = const Value.absent(),
+                Value<DateTime?> skippedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MusicDetailPagesCompanion(
+                region: region,
+                songId: songId,
+                type: type,
+                fetchedAt: fetchedAt,
+                scoreChanged: scoreChanged,
+                skippedAt: skippedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String region,
+                required String songId,
+                required String type,
+                Value<DateTime?> fetchedAt = const Value.absent(),
+                Value<bool> scoreChanged = const Value.absent(),
+                Value<DateTime?> skippedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MusicDetailPagesCompanion.insert(
+                region: region,
+                songId: songId,
+                type: type,
+                fetchedAt: fetchedAt,
+                scoreChanged: scoreChanged,
+                skippedAt: skippedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MusicDetailPagesTable, DbMusicDetailPage>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MusicDetailPagesTable,
+                    DbMusicDetailPage
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MusicDetailPagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MusicDetailPagesTable,
+      DbMusicDetailPage,
+      $$MusicDetailPagesTableFilterComposer,
+      $$MusicDetailPagesTableOrderingComposer,
+      $$MusicDetailPagesTableAnnotationComposer,
+      $$MusicDetailPagesTableCreateCompanionBuilder,
+      $$MusicDetailPagesTableUpdateCompanionBuilder,
+      (
+        DbMusicDetailPage,
+        BaseReferences<
+          _$AppDatabase,
+          $MusicDetailPagesTable,
+          DbMusicDetailPage
+        >,
+      ),
+      DbMusicDetailPage,
+      PrefetchHooks Function()
+    >;
 typedef $$AppSettingsTableCreateCompanionBuilder =
     AppSettingsCompanion Function({
       required String key,
@@ -8344,6 +9749,10 @@ class $AppDatabaseManager {
       $$RatingSnapshotsTableTableManager(_db, _db.ratingSnapshots);
   $$PlayerProfilesTableTableManager get playerProfiles =>
       $$PlayerProfilesTableTableManager(_db, _db.playerProfiles);
+  $$ChartPlayStatsTableTableManager get chartPlayStats =>
+      $$ChartPlayStatsTableTableManager(_db, _db.chartPlayStats);
+  $$MusicDetailPagesTableTableManager get musicDetailPages =>
+      $$MusicDetailPagesTableTableManager(_db, _db.musicDetailPages);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
 }

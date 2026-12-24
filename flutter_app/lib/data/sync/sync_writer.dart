@@ -72,7 +72,8 @@ class SyncWriteResult {
 }
 
 /// 寫入一次完整的成績（五個難度）和一筆 Rating 快照，全部在一個交易裡：
-/// 任何一步失敗就整個復原，丟 [SyncWriteException]。
+/// 任何一步失敗就整個復原，丟 [SyncWriteException]。跟原本不同的成績會記下來，之後
+/// 重抓那首的遊玩次數（`PlayStatsDao.markChangedScores`）。
 ///
 /// 呼叫前歌曲資料要已經匯入。[officialRating] 是同一次同步抓到的官方 Rating，
 /// 沒抓就給 null。[isCancelled] 在交易開始和提交前各檢查一次。
@@ -129,6 +130,8 @@ Future<SyncWriteResult> writeSyncedRecords(
           ),
         );
       }
+      // 要在成績蓋過去之前比；這次來不及抓遊玩次數的，下次還記得。
+      await db.playStatsDao.markChangedScores(inputs, region: region);
       await db.recordsDao.upsertBestRecords(
         inputs,
         region: region,

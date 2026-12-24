@@ -35,6 +35,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../songs/catalog.dart';
 import 'net_client.dart';
+import 'net_music_detail_source.dart';
 import 'net_playlog_fetcher.dart';
 import 'net_record_parser.dart';
 import 'net_records_fetcher.dart';
@@ -44,9 +45,6 @@ import 'net_tls.dart';
 
 /// 建置時的診斷開關，預設關。
 const bool netDumpBuildFlag = bool.fromEnvironment('MAI_DUMP');
-
-/// 單曲頁，參數是成績清單頁表單裡的 `idx`。
-const String netMusicDetailPath = '/maimai-mobile/record/musicDetail/';
 
 /// 單一類別的清單用的 `genre`（推測的代碼，抓不到或內容不對就記成失敗）。
 const String netDumpGenre = '101';
@@ -363,12 +361,6 @@ String redactNetSecrets(String html, Iterable<NetCookie> cookies) {
   );
 }
 
-/// 回 200 但內容是官方的錯誤頁（`ERROR CODE：<數字>`）。
-final RegExp _errorPage = RegExp(
-  r'ERROR CODE\s*[:：]\s*\d',
-  caseSensitive: false,
-);
-
 /// 正式的實作：dio（[NetClient]）＋寫檔。
 class HttpNetPageDumper implements NetPageDumper {
   HttpNetPageDumper({
@@ -448,7 +440,7 @@ class HttpNetPageDumper implements NetPageDumper {
         var status = 'ok';
         try {
           final body = (await http.getPage(page.path, query: page.query)).html;
-          if (_errorPage.hasMatch(body)) {
+          if (netLooksLikeErrorPage(body)) {
             throw const NetFetchException(NetFetchErrorKind.sessionExpired);
           }
           if (cancelled()) return null;

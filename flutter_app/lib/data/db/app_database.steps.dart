@@ -1289,9 +1289,365 @@ i1.GeneratedColumn<int> _column_66(String aliasedName) =>
       $customConstraints: 'NOT NULL DEFAULT 0 CHECK (is_new_best IN (0, 1))',
       defaultValue: const i1.CustomExpression('0'),
     );
+
+final class Schema4 extends i0.VersionedSchema {
+  Schema4({required super.database}) : super(version: 4);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    songs,
+    charts,
+    versions,
+    catalogMeta,
+    bestRecords,
+    plays,
+    ratingSnapshots,
+    playerProfiles,
+    chartPlayStats,
+    musicDetailPages,
+    appSettings,
+    songsTitle,
+    songsImageName,
+    bestRecordsChart,
+    bestRecordsRawTitle,
+    playsDedup,
+    playsChart,
+    playsPlayedAt,
+    ratingSnapshotsTakenAt,
+  ];
+  late final Shape0 songs = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'songs',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 charts = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'charts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (song_id, type, difficulty)'],
+      columns: [
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_11,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 versions = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'versions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [_column_25, _column_26, _column_27, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 catalogMeta = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'catalog_meta',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 bestRecords = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'best_records',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_13,
+        _column_14,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_50,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 plays = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'plays',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_38,
+        _column_39,
+        _column_51,
+        _column_52,
+        _column_40,
+        _column_13,
+        _column_14,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_66,
+        _column_53,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_33,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 ratingSnapshots = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'rating_snapshots',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_38,
+        _column_39,
+        _column_54,
+        _column_55,
+        _column_56,
+        _column_57,
+        _column_58,
+        _column_59,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 playerProfiles = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'player_profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (region)'],
+      columns: [_column_39, _column_60, _column_61, _column_62, _column_63],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 chartPlayStats = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'chart_play_stats',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (region, song_id, type, difficulty)'],
+      columns: [
+        _column_39,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_67,
+        _column_68,
+        _column_63,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 musicDetailPages = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'music_detail_pages',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (region, song_id, type)'],
+      columns: [
+        _column_39,
+        _column_12,
+        _column_13,
+        _column_69,
+        _column_70,
+        _column_71,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 appSettings = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'app_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [_column_64, _column_65],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index songsTitle = i1.Index(
+    'songs_title',
+    'CREATE INDEX songs_title ON songs (title)',
+  );
+  final i1.Index songsImageName = i1.Index(
+    'songs_image_name',
+    'CREATE INDEX songs_image_name ON songs (image_name)',
+  );
+  final i1.Index bestRecordsChart = i1.Index(
+    'best_records_chart',
+    'CREATE UNIQUE INDEX best_records_chart ON best_records (region, song_id, type, difficulty)',
+  );
+  final i1.Index bestRecordsRawTitle = i1.Index(
+    'best_records_raw_title',
+    'CREATE INDEX best_records_raw_title ON best_records (region, raw_title)',
+  );
+  final i1.Index playsDedup = i1.Index(
+    'plays_dedup',
+    'CREATE UNIQUE INDEX plays_dedup ON plays (region, played_at, track, raw_title, type, difficulty)',
+  );
+  final i1.Index playsChart = i1.Index(
+    'plays_chart',
+    'CREATE INDEX plays_chart ON plays (region, song_id, type, difficulty)',
+  );
+  final i1.Index playsPlayedAt = i1.Index(
+    'plays_played_at',
+    'CREATE INDEX plays_played_at ON plays (region, played_at)',
+  );
+  final i1.Index ratingSnapshotsTakenAt = i1.Index(
+    'rating_snapshots_taken_at',
+    'CREATE INDEX rating_snapshots_taken_at ON rating_snapshots (region, taken_at)',
+  );
+}
+
+class Shape10 extends i0.VersionedTable {
+  Shape10({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get region =>
+      columnsByName['region']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get songId =>
+      columnsByName['song_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get type =>
+      columnsByName['type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get difficulty =>
+      columnsByName['difficulty']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get playCount =>
+      columnsByName['play_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastPlayedAt =>
+      columnsByName['last_played_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get fetchedAt =>
+      columnsByName['fetched_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_67(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'play_count',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_68(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'last_played_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape11 extends i0.VersionedTable {
+  Shape11({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get region =>
+      columnsByName['region']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get songId =>
+      columnsByName['song_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get type =>
+      columnsByName['type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fetchedAt =>
+      columnsByName['fetched_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get scoreChanged =>
+      columnsByName['score_changed']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get skippedAt =>
+      columnsByName['skipped_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_69(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'fetched_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_70(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'score_changed',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0 CHECK (score_changed IN (0, 1))',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_71(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'skipped_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
+  required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1305,6 +1661,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from2To3(migrator, schema);
         return 3;
+      case 3:
+        final schema = Schema4(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from3To4(migrator, schema);
+        return 4;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1314,6 +1675,11 @@ i0.MigrationStepWithVersion migrationSteps({
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
+  required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
 }) => i0.VersionedSchema.stepByStepHelper(
-  step: migrationSteps(from1To2: from1To2, from2To3: from2To3),
+  step: migrationSteps(
+    from1To2: from1To2,
+    from2To3: from2To3,
+    from3To4: from3To4,
+  ),
 );

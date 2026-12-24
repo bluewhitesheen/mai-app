@@ -40,6 +40,7 @@ class NetRecordPageSpec {
     required this.difficulty,
     required this.diffParam,
     required this.label,
+    this.genre = netRecordAllGenres,
   });
 
   /// `DifficultyCode`（`basic`…`remaster`）。
@@ -51,10 +52,10 @@ class NetRecordPageSpec {
   /// 畫面上顯示的名稱。
   final String label;
 
-  Map<String, String> get query => {
-    'genre': netRecordAllGenres,
-    'diff': diffParam,
-  };
+  /// 網址的 `genre` 參數。
+  final String genre;
+
+  Map<String, String> get query => {'genre': genre, 'diff': diffParam};
 
   @override
   String toString() => 'NetRecordPageSpec($difficulty)';
@@ -193,32 +194,8 @@ class HttpNetRecordsFetcher implements NetRecordsFetcher {
         debugPrint(
           '[sync] records: page ${i + 1}/${pages.length} ${spec.difficulty}',
         );
-        final page = await client.getPage(netRecordListPath, query: spec.query);
-        // 一頁可能有上千首（約 1.4 MB），解析放到背景 isolate，不卡畫面。
-        // 用 top-level 函式，避免把 client、callback 一起送進 isolate；
-        // 解析失敗在 isolate 裡就轉成 null，不靠例外跨 isolate 傳回來。
-        final parsed = await compute(_parseInBackground, (
-          page.html,
-          spec.difficulty,
-        ));
-        if (parsed == null) {
-          throw const NetFetchException(
-            NetFetchErrorKind.parse,
-            page: NetPageKind.records,
-          );
-        }
-        final records = parsed.records;
-        if (parsed.listedTotal != null &&
-            parsed.listedTotal != records.length) {
-          // 不擋：只記下來，之後對官方頁面時參考。
-          debugPrint(
-            '[sync] records: ${spec.difficulty} listed ${parsed.listedTotal}'
-            ' but parsed ${records.length}',
-          );
-        }
-        final pageResult = NetRecordPageResult(spec: spec, records: records);
+        final pageResult = await fetchNetRecordPage(client, spec);
         done.add(pageResult);
-        debugPrint('[sync] records: ${spec.difficulty} ${records.length} rows');
         onPageDone?.call(pageResult);
       }
       return result();
@@ -236,6 +213,40 @@ class HttpNetRecordsFetcher implements NetRecordsFetcher {
       client?.close();
     }
   }
+}
+
+/// 用 [client] 抓一頁成績清單並解析。失敗丟 [NetFetchException]。
+Future<NetRecordPageResult> fetchNetRecordPage(
+  NetClient client,
+  NetRecordPageSpec spec,
+) async {
+  final page = await client.getPage(netRecordListPath, query: spec.query);
+  // 一頁可能有上千首（約 1.4 MB），解析放到背景 isolate，不卡畫面。
+  // 用 top-level 函式，避免把 client、callback 一起送進 isolate；
+  // 解析失敗在 isolate 裡就轉成 null，不靠例外跨 isolate 傳回來。
+  final parsed = await compute(_parseInBackground, (
+    page.html,
+    spec.difficulty,
+  ));
+  if (parsed == null) {
+    if (netLooksLikeErrorPage(page.html)) {
+      throw const NetFetchException(NetFetchErrorKind.sessionExpired);
+    }
+    throw const NetFetchException(
+      NetFetchErrorKind.parse,
+      page: NetPageKind.records,
+    );
+  }
+  final records = parsed.records;
+  if (parsed.listedTotal != null && parsed.listedTotal != records.length) {
+    // 不擋：只記下來，之後對官方頁面時參考。
+    debugPrint(
+      '[sync] records: ${spec.difficulty} listed ${parsed.listedTotal}'
+      ' but parsed ${records.length}',
+    );
+  }
+  debugPrint('[sync] records: ${spec.difficulty} ${records.length} rows');
+  return NetRecordPageResult(spec: spec, records: records);
 }
 
 /// 背景 isolate 裡跑的解析。讀不懂（[FormatException]）回 null。

@@ -55,7 +55,8 @@ enum NetFetchErrorKind {
 enum NetPageKind {
   player('玩家資料頁'),
   records('成績清單頁'),
-  playlog('最近遊玩紀錄頁');
+  playlog('最近遊玩紀錄頁'),
+  musicDetail('單曲頁');
 
   const NetPageKind(this.label);
   final String label;
@@ -207,6 +208,14 @@ bool isNetSessionLostRedirect(
 /// `test/fixtures/player_jp.html` 有測）。
 bool netLooksLikeLoginPage(String html) =>
     RegExp(r'''action=["'][^"']*maimai-mobile/submit''').hasMatch(html);
+
+final RegExp _errorPagePattern = RegExp(
+  r'ERROR CODE\s*[:：]\s*\d',
+  caseSensitive: false,
+);
+
+/// 回 200 但內容是官方的錯誤頁（`ERROR CODE：<數字>`），通常是登入失效。
+bool netLooksLikeErrorPage(String html) => _errorPagePattern.hasMatch(html);
 
 /// 一個登入 session 用的 client。用完要 [close]。
 class NetClient {
