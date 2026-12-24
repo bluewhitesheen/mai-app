@@ -14,6 +14,7 @@ import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
+import 'package:mai_app/providers/net_job_provider.dart';
 import 'package:mai_app/providers/net_player_provider.dart';
 import 'package:mai_app/providers/net_records_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
@@ -70,34 +71,38 @@ void main() {
     addTearDown(c.dispose);
     // 跟畫面一樣一直聽著
     c.listen(userDataProvider, (_, _) {});
-    c.listen(netRecordsProvider, (_, _) {});
-    c.listen(netPlayerProvider, (_, _) {});
+    for (final region in NetRegion.values) {
+      c.listen(netRecordsProvider(region), (_, _) {});
+      c.listen(netPlayerProvider(region), (_, _) {});
+    }
     return c;
   }
 
   void login(ProviderContainer c, NetRegion region) =>
-      c.read(netSessionProvider.notifier).loggedIn(_session(region));
+      c.read(netSessionProvider(region).notifier).loggedIn(_session(region));
 
   void serve(int achievement) => fetcher.records = () async => NetRecordsResult(
     pages: netPages([netRecord('Saika', achievement: achievement)]),
   );
 
-  Future<void> syncRecords(ProviderContainer c) =>
-      c.read(netRecordsProvider.notifier).fetch();
+  Future<void> syncRecords(
+    ProviderContainer c, [
+    NetRegion region = NetRegion.intl,
+  ]) => c.read(netRecordsProvider(region).notifier).fetch();
 
   test('同步成功：寫進資料庫，userDataProvider 跟著更新', () async {
     final c = container();
     login(c, NetRegion.intl);
-    expect((await c.read(userDataProvider.future)).hasRecords, isFalse);
+    expect((await readUserData(c)).hasRecords, isFalse);
 
-    await c.read(netPlayerProvider.notifier).fetch();
+    await c.read(netPlayerProvider(NetRegion.intl).notifier).fetch();
     serve(1000000);
     await syncRecords(c);
-    final state = c.read(netRecordsProvider)!;
+    final state = c.read(netRecordsProvider(NetRegion.intl))!;
     expect(state.running, isFalse);
     expect(state.saved!.savedCount, 1);
 
-    final d = await c.read(userDataProvider.future);
+    final d = await readUserData(c);
     expect(d.bestRecords.single.achievement, 100);
     expect(d.player!.name, 'テスト');
     expect(d.ratingSnapshots.single.officialRating, 300);
@@ -106,7 +111,7 @@ void main() {
     // 再同步一次：不重複，更新成新的成績
     serve(1005000);
     await syncRecords(c);
-    final again = await c.read(userDataProvider.future);
+    final again = await readUserData(c);
     expect(again.bestRecords.single.achievement, 100.5);
   });
 
@@ -128,18 +133,18 @@ void main() {
       serve(1000000);
       playlog.respond = () async {
         // 成績已經存好才來抓，而且還算在執行中（別的按鈕不能按）
-        final s = c.read(netRecordsProvider)!;
+        final s = c.read(netRecordsProvider(NetRegion.intl))!;
         expect((s.running, s.saved?.savedCount), (true, 1));
         expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isTrue);
         return plays;
       };
       for (final inserted in [2, 0]) {
         await syncRecords(c);
-        final s = c.read(netRecordsProvider)!;
+        final s = c.read(netRecordsProvider(NetRegion.intl))!;
         expect(s.running, isFalse);
         expect(s.plays!.saved!.inserted, inserted);
       }
-      final d = await c.read(userDataProvider.future);
+      final d = await readUserData(c);
       expect(d.plays, hasLength(2));
       final saika = d.plays.firstWhere((p) => p.title == 'Saika');
       expect(saika.isNewBest, isTrue);
@@ -161,12 +166,12 @@ void main() {
       ]) {
         playlog.respond = () => Future.error(error);
         await syncRecords(c);
-        final s = c.read(netRecordsProvider)!;
+        final s = c.read(netRecordsProvider(NetRegion.intl))!;
         expect((s.running, s.error, s.saveError), (false, null, null));
         expect(s.saved!.savedCount, 1);
         expect(s.plays!.error!.kind, kind);
       }
-      final d = await c.read(userDataProvider.future);
+      final d = await readUserData(c);
       expect(d.bestRecords, hasLength(1));
       expect(d.plays, isEmpty);
     });
@@ -180,20 +185,20 @@ void main() {
       );
       await syncRecords(c);
       expect(playlog.calls, 0);
-      expect(c.read(netRecordsProvider)!.plays, isNull);
+      expect(c.read(netRecordsProvider(NetRegion.intl))!.plays, isNull);
     });
 
-    test('抓遊玩紀錄時換帳號：不寫進任何一區，成績留著', () async {
+    test('抓遊玩紀錄時重新登入：不寫進任何一區，成績留著', () async {
       final c = container();
       login(c, NetRegion.intl);
       serve(1000000);
       playlog.respond = () async {
-        login(c, NetRegion.jp);
+        login(c, NetRegion.intl);
         expect(playlog.isCancelled!(), isTrue);
         return plays;
       };
       await syncRecords(c);
-      expect(c.read(netRecordsProvider), isNull);
+      expect(c.read(netRecordsProvider(NetRegion.intl)), isNull);
       for (final region in NetRegion.values) {
         expect(await db.recordsDao.recentPlays(region), isEmpty);
       }
@@ -208,7 +213,7 @@ void main() {
     addTearDown(() => debugPrint = original);
     final c = container();
     login(c, NetRegion.intl);
-    await c.read(netPlayerProvider.notifier).fetch();
+    await c.read(netPlayerProvider(NetRegion.intl).notifier).fetch();
     fetcher.records = () async => NetRecordsResult(
       pages: netPages([
         netRecord('ない曲1', category: 'NEW & GENRE™', achievement: 987654),
@@ -243,22 +248,22 @@ void main() {
         error: NetFetchException(kind),
       );
       await syncRecords(c);
-      final state = c.read(netRecordsProvider)!;
+      final state = c.read(netRecordsProvider(NetRegion.intl))!;
       expect(state.error!.kind, kind);
       expect(state.saved, isNull);
-      final d = await c.read(userDataProvider.future);
+      final d = await readUserData(c);
       expect(d.bestRecords.single.achievement, 100);
       expect(d.ratingSnapshots, hasLength(1));
     }
   });
 
-  test('抓到一半換帳號：抓完的結果不寫進任何一區', () async {
+  test('抓到一半重新登入：抓完的結果不寫進任何一區', () async {
     final c = container();
     login(c, NetRegion.intl);
     final gate = Completer<NetRecordsResult>();
     fetcher.records = () => gate.future;
     final running = syncRecords(c);
-    login(c, NetRegion.jp);
+    login(c, NetRegion.intl);
     gate.complete(
       NetRecordsResult(
         pages: netPages([netRecord('Saika', achievement: 1000000)]),
@@ -277,15 +282,50 @@ void main() {
     serve(1000000);
     await syncRecords(c);
     login(c, NetRegion.jp);
-    expect((await c.read(userDataProvider.future)).hasRecords, isFalse);
+    // 登入不會切換正在看的區域
+    expect((await readUserData(c)).region, NetRegion.intl);
+    await c.read(netRegionProvider.notifier).select(NetRegion.jp);
+    expect((await readUserData(c)).hasRecords, isFalse);
     serve(970000);
-    await syncRecords(c);
+    await syncRecords(c, NetRegion.jp);
 
-    var d = await c.read(userDataProvider.future);
+    var d = await readUserData(c);
     expect((d.region, d.bestRecords.single.achievement), (NetRegion.jp, 97));
-    login(c, NetRegion.intl);
-    d = await c.read(userDataProvider.future);
+    // 切回來馬上就是國際版，不會先拿到日版的
+    unawaited(c.read(netRegionProvider.notifier).select(NetRegion.intl));
+    expect(c.read(userDataProvider).value!.region, NetRegion.intl);
+    d = await readUserData(c);
     expect((d.region, d.bestRecords.single.achievement), (NetRegion.intl, 100));
+  });
+
+  test('同步途中切換區域、登入另一區：跑完寫進原本那一區，那一區的資料重讀', () async {
+    final c = container();
+    login(c, NetRegion.intl);
+    // 先讀過，之後要靠 invalidate 才會更新
+    expect((await readUserData(c)).hasRecords, isFalse);
+    final gate = Completer<NetRecordsResult>();
+    fetcher.records = () => gate.future;
+    final running = syncRecords(c);
+    await c.read(netRegionProvider.notifier).select(NetRegion.jp);
+    login(c, NetRegion.jp);
+    expect((await readUserData(c)).hasRecords, isFalse);
+    // 日版這時候不能開始
+    expect(c.read(netJobProvider)!.region, NetRegion.intl);
+    await c.read(netPlayerProvider(NetRegion.jp).notifier).fetch();
+    expect(c.read(netPlayerProvider(NetRegion.jp)), isNull);
+
+    gate.complete(
+      NetRecordsResult(
+        pages: netPages([netRecord('Saika', achievement: 1000000)]),
+      ),
+    );
+    await running;
+    expect(c.read(netJobProvider), isNull);
+    expect(c.read(netRecordsProvider(NetRegion.jp)), isNull);
+    expect(await db.recordsDao.hasBestRecords(NetRegion.jp), isFalse);
+    expect((await readUserData(c)).region, NetRegion.jp);
+    await c.read(netRegionProvider.notifier).select(NetRegion.intl);
+    expect((await readUserData(c)).bestRecords.single.achievement, 100);
   });
 
   test('重開 app：伺服器、玩家資料、成績都還在', () async {
@@ -299,17 +339,17 @@ void main() {
     final first = container();
     await first.read(netRegionProvider.notifier).select(NetRegion.jp);
     login(first, NetRegion.jp);
-    await first.read(netPlayerProvider.notifier).fetch();
+    await first.read(netPlayerProvider(NetRegion.jp).notifier).fetch();
     serve(1000000);
-    await syncRecords(first);
-    await first.read(userDataProvider.future);
+    await syncRecords(first, NetRegion.jp);
+    await readUserData(first);
     first.dispose();
     await db.close();
 
     db = open();
     final second = container();
-    final d = await second.read(userDataProvider.future);
-    expect(second.read(netSessionProvider), isNull);
+    final d = await readUserData(second);
+    expect(second.read(netSessionProvider(NetRegion.jp)), isNull);
     expect(second.read(netRegionProvider), NetRegion.jp);
     expect(d.region, NetRegion.jp);
     expect(d.player!.name, 'テスト');
@@ -331,6 +371,6 @@ void main() {
     await saving;
     expect(c.read(netRegionProvider), NetRegion.intl);
     expect(await db.userDao.savedNetRegion(), NetRegion.intl);
-    expect((await c.read(userDataProvider.future)).region, NetRegion.intl);
+    expect((await readUserData(c)).region, NetRegion.intl);
   });
 }

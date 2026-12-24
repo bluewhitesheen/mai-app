@@ -22,6 +22,7 @@ import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
 import 'package:mai_app/providers/import_provider.dart';
 import 'package:mai_app/providers/net_player_provider.dart';
+import 'package:mai_app/providers/net_region_provider.dart';
 import 'package:mai_app/providers/net_session_provider.dart';
 
 import '../support/app_overrides.dart';
@@ -274,7 +275,7 @@ void main() {
     await pumpSome(tester);
     web.loadStop('https://maimaidx-eng.com/maimai-mobile/home/');
     await pumpSome(tester);
-    expect(c.read(netSessionProvider), isNotNull);
+    expect(c.read(netSessionProvider(NetRegion.intl)), isNotNull);
     expect(find.byType(ImportScreen), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
 
@@ -300,7 +301,7 @@ void main() {
     await pumpSome(tester);
     web.loadStop('https://maimaidx-eng.com/maimai-mobile/home/');
     await tester.pumpAndSettle();
-    expect(c.read(netSessionProvider), isNotNull);
+    expect(c.read(netSessionProvider(NetRegion.intl)), isNotNull);
     expect(find.byType(NetLoginScreen, skipOffstage: false), findsNothing);
     expect(find.byType(SyncScreen), findsOneWidget);
   });
@@ -390,11 +391,12 @@ void main() {
     expect(find.text('匯入完成'), findsOneWidget);
   });
 
-  testWidgets('同步進行中：不能按匯入；登入著另一區會先說明要清除', (tester) async {
+  testWidgets('同步進行中：不能按匯入；登入著另一區，匯入後不會登出', (tester) async {
     await pumpApp(tester);
     final c = containerOf(tester);
+    await c.read(netRegionProvider.notifier).select(NetRegion.jp);
     c
-        .read(netSessionProvider.notifier)
+        .read(netSessionProvider(NetRegion.jp).notifier)
         .loggedIn(
           NetSession(
             region: NetRegion.jp,
@@ -402,7 +404,7 @@ void main() {
             loggedInAt: now,
           ),
         );
-    unawaited(c.read(netPlayerProvider.notifier).fetch());
+    unawaited(c.read(netPlayerProvider(NetRegion.jp).notifier).fetch());
     inbox.put(good('a', exportFile(exportedAt: now)));
     await tester.pumpAndSettle();
     expect(find.text('app 正在同步，等它完成才能匯入。'), findsOneWidget);
@@ -414,10 +416,11 @@ void main() {
     await pumpSome(tester);
     expect(c.read(syncBusyProvider), isFalse);
     expect(find.text('app 正在同步，等它完成才能匯入。'), findsNothing);
-    expect(find.text('匯入後會切換到國際版。app 裡日版的登入會清除。'), findsOneWidget);
+    expect(find.text('匯入後會切換到國際版。'), findsOneWidget);
     await tap(tester, '匯入');
-    expect(find.text('現在顯示國際版的資料。app 裡日版的登入已經清除。'), findsOneWidget);
-    expect(c.read(netSessionProvider), isNull);
+    expect(find.text('現在顯示國際版的資料。'), findsOneWidget);
+    expect(c.read(netRegionProvider), NetRegion.intl);
+    expect(c.read(netSessionProvider(NetRegion.jp)), isNotNull);
   });
 
   testWidgets('寫入中：按鈕停用，不能返回', (tester) async {

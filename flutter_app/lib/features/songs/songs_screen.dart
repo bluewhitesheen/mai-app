@@ -8,6 +8,7 @@ import '../../data/songs/catalog_import.dart';
 import '../../domain/rating.dart';
 import '../../domain/song_list.dart';
 import '../../providers/catalog_provider.dart';
+import '../../providers/net_region_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'rank_distribution_card.dart';
@@ -23,7 +24,7 @@ import 'rank_distribution_card.dart';
 /// 篩選狀態放在 widget 的 State；StatefulShellRoute.indexedStack 會保留這個
 /// State，所以切分頁再切回來，篩選和捲動位置都還在。
 ///
-/// 譜面從資料庫讀（[regionChartsProvider]，目前地區的目錄），成績從
+/// 譜面從資料庫讀（[regionChartsProvider]，正在看的那一區的目錄），成績從
 /// [userDataProvider]（沒同步過就全部是「未遊玩」，清單上方多一張
 /// [SyncPrompt]）。啟動匯入還沒做完時顯示載入中。
 class SongsScreen extends ConsumerStatefulWidget {
@@ -136,9 +137,16 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
+    // 正在看的區域；譜面和成績都讀這一區。測試直接給資料時不看。
+    final region = widget.charts != null && widget.records != null
+        ? null
+        : ref.watch(viewedRegionProvider);
+    final tag = region == null ? null : Pill(label: region.label);
     final allCharts = widget.charts != null
         ? AsyncData(widget.charts!)
-        : ref.watch(regionChartsProvider);
+        : region == null
+        ? const AsyncLoading<List<Chart>>()
+        : ref.watch(regionChartsProvider(region));
     final records = widget.records != null
         ? AsyncData(widget.records!)
         : ref.watch(userDataProvider).whenData((d) => d.recordByChartId);
@@ -167,6 +175,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       final failed = allCharts.hasError || records.hasError;
       return AppScreen(
         title: '歌曲',
+        tag: tag,
         children: [
           ...filters,
           LoadingHint(
@@ -180,6 +189,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       final import = ref.watch(catalogImportProvider).value;
       return AppScreen(
         title: '歌曲',
+        tag: tag,
         children: [
           ...filters,
           LoadingHint(
@@ -200,6 +210,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     final charts = list.charts;
     return AppScreen(
       title: '歌曲',
+      tag: tag,
       itemCount: charts.length,
       itemBuilder: (context, i) {
         final chart = charts[i];

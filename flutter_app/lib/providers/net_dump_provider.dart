@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/net/net_client.dart';
 import '../data/net/net_page_dump.dart';
-import 'net_player_provider.dart';
-import 'net_records_provider.dart';
+import '../data/net/net_regions.dart';
+import '../data/net/net_session.dart';
+import 'net_job_provider.dart';
 import 'net_session_provider.dart';
-import 'net_sync_provider.dart';
 
 /// 診斷版才是 true（`--dart-define=MAI_DUMP=true`）；測試可以換。
 final netDumpEnabledProvider = Provider<bool>((ref) => netDumpBuildFlag);
@@ -32,29 +32,43 @@ class NetDumpState {
   bool get running => result == null;
 }
 
-/// 「存下遊玩紀錄頁」：null 是還沒按。換 session 就回到 null，正在抓的也停。
-final netDumpProvider = NotifierProvider<NetDumpNotifier, NetDumpState?>(
-  NetDumpNotifier.new,
-);
+/// 某一區的「存下遊玩紀錄頁」：null 是還沒按。這一區換 session 就回到 null，正在抓的
+/// 也停。
+final netDumpProvider =
+    NotifierProvider.family<NetDumpNotifier, NetDumpState?, NetRegion>(
+      NetDumpNotifier.new,
+    );
 
 class NetDumpNotifier extends Notifier<NetDumpState?> {
+  NetDumpNotifier(this.region);
+
+  final NetRegion region;
+
   @override
   NetDumpState? build() {
-    ref.watch(netSessionProvider);
+    ref.watch(netSessionProvider(region));
     return null;
   }
 
-  /// 不是診斷版、沒登入、或正在抓別的（不並行送請求）就什麼都不做。
+  /// 不是診斷版、沒登入、或哪一區正在抓（不並行送請求）就什麼都不做。
   Future<void> dump() async {
     if (!ref.read(netDumpEnabledProvider)) return;
-    final session = ref.read(netSessionProvider);
-    if (session == null || (state?.running ?? false)) return;
-    if (ref.read(netSyncProvider)) return;
-    if (ref.read(netPlayerProvider)?.isLoading ?? false) return;
-    if (ref.read(netRecordsProvider)?.running ?? false) return;
+    final session = ref.read(netSessionProvider(region));
+    if (session == null) return;
+    final jobs = ref.read(netJobProvider.notifier);
+    final job = jobs.begin(region, NetJobKind.dump);
+    if (job == null) return;
+    try {
+      await _dump(session);
+    } finally {
+      jobs.end(job);
+    }
+  }
 
+  Future<void> _dump(NetSession session) async {
     bool stale() =>
-        !ref.mounted || !identical(ref.read(netSessionProvider), session);
+        !ref.mounted ||
+        !identical(ref.read(netSessionProvider(region)), session);
 
     state = const NetDumpState();
     NetDumpResult result;

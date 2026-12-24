@@ -251,7 +251,7 @@ Future<void> _settleRunning(WidgetTester tester) async {
   }
 }
 
-/// 區域的 [Segmented]（未登入時才有）。
+/// 最上面的區域切換。
 Finder get _regionPicker => find.byType(Segmented<NetRegion>);
 
 Future<void> _pickRegion(WidgetTester tester, NetRegion region) async {
@@ -275,6 +275,19 @@ Future<String> _openLogin(WidgetTester tester, String button) async {
   return label;
 }
 
+/// 同 [_openLogin]，但同步正在跑，進度圈不會停。
+Future<String> _openLoginRunning(WidgetTester tester) async {
+  await tester.tap(find.text('登入 maimai DX NET'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  final login = find.textContaining('login:');
+  final label = tester.widget<Text>(login).data!.substring('login:'.length);
+  GoRouter.of(tester.element(login)).pop();
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  return label;
+}
+
 final _session = NetSession(
   region: NetRegion.intl,
   cookies: const [
@@ -285,15 +298,30 @@ final _session = NetSession(
   loggedInAt: DateTime(2026, 12, 22, 21, 5),
 );
 
-void _login(WidgetTester tester, [NetSession? session]) =>
+/// 跟真的一樣：切到那一區，開它的登入頁，登入完存到那一區。沒給是國際版。
+void _login(WidgetTester tester, [NetSession? session]) {
+  final s = session ?? _session;
+  _container(tester).read(netRegionProvider.notifier).select(s.region);
+  _loginOnly(tester, s);
+}
+
+/// 只登入，不切換正在看的區域。
+void _loginOnly(WidgetTester tester, NetSession session) =>
     _container(tester)
-        .read(netSessionProvider.notifier)
-        .loggedIn(session ?? _session);
+        .read(netSessionProvider(session.region).notifier)
+        .loggedIn(session);
 
 final _jpSession = NetSession(
   region: NetRegion.jp,
   cookies: const [NetCookie(name: 'userId', value: 'SECRET-VALUE-3')],
   loggedInAt: DateTime(2026, 12, 23, 9, 30),
+);
+
+/// 日版重新登入：同一區，新的 session。
+NetSession _jpAgain() => NetSession(
+  region: NetRegion.jp,
+  cookies: _jpSession.cookies,
+  loggedInAt: DateTime(2026, 12, 23, 10),
 );
 
 void main() {
@@ -336,30 +364,35 @@ void main() {
     expect(await _openLogin(tester, '登入 maimai DX NET'), 'intl');
   });
 
-  testWidgets('已登入：顯示 session 的區域、不能切換，重新登入用 session 的區域', (tester) async {
+  testWidgets('登入、清除都不會改變正在看的區域；兩區各自登入，清除只清這一區', (tester) async {
     await tester.pumpWidget(_wrap());
-    // 選的是國際版，但登入的是日版：畫面跟重新登入都以 session 為準。
-    expect(_container(tester).read(netRegionProvider), NetRegion.intl);
-    _login(tester, _jpSession);
+    NetRegion shown() =>
+        tester.widget<Segmented<NetRegion>>(_regionPicker).value;
+    // 正在看國際版，日版登入了：畫面還是國際版、還沒登入
+    _loginOnly(tester, _jpSession);
     await tester.pump();
+    expect(shown(), NetRegion.intl);
+    expect(find.text('尚未登入'), findsOneWidget);
+    expect(await _openLogin(tester, '登入 maimai DX NET'), 'intl');
 
+    // 切到日版：已登入，可以再切換，重新登入也是日版
+    await _pickRegion(tester, NetRegion.jp);
     expect(find.text('已登入'), findsOneWidget);
-    expect(_regionPicker, findsNothing);
-    expect(find.text('日版'), findsOneWidget);
-    expect(find.text('國際版'), findsNothing);
-    expect(find.text('伺服器 日版（maimaidx.jp），要換伺服器請先清除。'), findsOneWidget);
-    expect(_container(tester).read(activeNetRegionProvider), NetRegion.jp);
-
+    expect(find.text('伺服器 日版（maimaidx.jp）'), findsOneWidget);
     expect(await _openLogin(tester, '重新登入'), 'jp');
 
-    // 清除後回到未登入，區域選擇恢復成原本選的國際版，可以再切換。
+    _loginOnly(tester, _session);
+    await _pickRegion(tester, NetRegion.intl);
+    expect(find.text('伺服器 國際版（maimaidx-eng.com）'), findsOneWidget);
     await tester.tap(find.text('清除'));
     await tester.pump();
+    expect(shown(), NetRegion.intl);
     expect(find.text('尚未登入'), findsOneWidget);
-    expect(
-      tester.widget<Segmented<NetRegion>>(_regionPicker).value,
-      NetRegion.intl,
-    );
+    final c = _container(tester);
+    expect(c.read(netSessionProvider(NetRegion.intl)), isNull);
+    expect(c.read(netSessionProvider(NetRegion.jp)), same(_jpSession));
+    await _pickRegion(tester, NetRegion.jp);
+    expect(find.text('已登入'), findsOneWidget);
   });
 
   testWidgets('登入後：顯示「已登入」、cookie 數量和名稱，不顯示值', (tester) async {
@@ -369,7 +402,8 @@ void main() {
 
     expect(find.text('已登入'), findsOneWidget);
     expect(find.text('尚未登入'), findsNothing);
-    expect(find.text('國際版'), findsOneWidget);
+    // 切換鈕和「已登入」右邊的標籤
+    expect(find.text('國際版'), findsNWidgets(2));
     expect(find.text('登入時間 21:05'), findsOneWidget);
     expect(find.text('Cookie 3 個（名稱 3 種）'), findsOneWidget);
     for (final name in ['userId', 'clal']) {
@@ -494,13 +528,14 @@ void main() {
 
     testWidgets('清除後結果跟著清掉；抓到一半清除，結果丟掉', (tester) async {
       final fetcher = _FakeFetcher();
-      await tester.pumpWidget(_wrap(fetcher: fetcher));
+      final records = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(fetcher: fetcher, recordsFetcher: records));
       _login(tester, _jpSession);
       await tester.pump();
       await tester.tap(fetchButton());
       await tester.pump();
       fetcher.pending.single.complete(const NetPlayer(name: 'P1', rating: 1));
-      await tester.pump();
+      await _settleRunning(tester);
       expect(find.text('P1'), findsOneWidget);
 
       await tester.ensureVisible(find.text('清除'));
@@ -509,17 +544,27 @@ void main() {
       _login(tester, _jpSession);
       await tester.pump();
       expect(find.text('P1'), findsNothing);
+      // 清除前送出的請求還沒回來：不能並行，等它回來才能再同步
+      expect(tester.widget<ButtonStyleButton>(fetchButton()).onPressed, isNull);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tester.pump();
+      expect(find.textContaining('日版上一次的工作正在停止'), findsOneWidget);
+      records.calls.single.completer.complete(
+        const NetRecordsResult(pages: []),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('sync-other-job')), findsNothing);
 
-      // 抓到一半換 session
+      // 抓到一半這一區換 session
       await tester.ensureVisible(fetchButton());
       await tester.tap(fetchButton());
       await tester.pump();
-      _login(tester, _session);
+      _login(tester, _jpAgain());
       await tester.pump();
       fetcher.pending.last.complete(const NetPlayer(name: 'OLD', rating: 2));
       await tester.pump();
       expect(find.text('OLD'), findsNothing);
-      expect(_container(tester).read(netPlayerProvider), isNull);
+      expect(_container(tester).read(netPlayerProvider(NetRegion.jp)), isNull);
       expect(tester.takeException(), isNull);
     });
   });
@@ -715,7 +760,7 @@ void main() {
       await _pressSync(tester);
       final c = _container(tester);
       // 直接呼叫 notifier 也不會並行
-      await c.read(netRecordsProvider.notifier).fetch();
+      await c.read(netRecordsProvider(NetRegion.jp).notifier).fetch();
       expect(fetcher.calls, isEmpty);
       expect(waits, isEmpty);
 
@@ -728,7 +773,7 @@ void main() {
       expect(fetcher.calls, isEmpty);
       expect(find.text('同步中…'), findsOneWidget);
       expect(c.read(syncBusyProvider), isTrue);
-      await c.read(netSyncProvider.notifier).sync();
+      await c.read(netSyncProvider(NetRegion.jp).notifier).sync();
       expect(playerFetcher.calls, hasLength(1));
 
       gate.complete();
@@ -752,11 +797,11 @@ void main() {
       await tester.ensureVisible(find.text('清除'));
       await tester.tap(find.text('清除'));
       await tester.pump();
-      _login(tester, _session);
+      _login(tester, _jpAgain());
       gate.complete();
       await tester.pumpAndSettle();
       expect(fetcher.calls, isEmpty);
-      expect(_container(tester).read(netSyncProvider), isFalse);
+      expect(_container(tester).read(netSyncProvider(NetRegion.jp)), isFalse);
       expect(enabled(tester, recordsButton()), isTrue);
     });
 
@@ -775,14 +820,7 @@ void main() {
       expect(call.isCancelled!(), isTrue);
 
       // 重新登入（新的 session 物件）
-      _login(
-        tester,
-        NetSession(
-          region: NetRegion.jp,
-          cookies: _jpSession.cookies,
-          loggedInAt: DateTime(2026, 12, 23, 10),
-        ),
-      );
+      _login(tester, _jpAgain());
       await tester.pump();
       // 舊的呼叫還在跑：進度與結果都不能寫到新的 session
       call.onPageStart!(1, specs[1]);
@@ -791,10 +829,184 @@ void main() {
         NetRecordsResult(pages: [_recordPage(specs[0], played: 1)]),
       );
       await tester.pump();
-      expect(_container(tester).read(netRecordsProvider), isNull);
+      expect(_container(tester).read(netRecordsProvider(NetRegion.jp)), isNull);
       expect(find.byKey(const Key('sync-records-result')), findsNothing);
       expect(find.text('同步中…'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('兩區同時登入', () {
+    final notice = find.byKey(const Key('sync-other-job'));
+    bool canSync(WidgetTester tester) =>
+        tester.widget<ButtonStyleButton>(_syncButton).onPressed != null;
+
+    Future<void> show(WidgetTester tester, NetRegion region) async {
+      await _pickRegion(tester, region);
+      await _settleRunning(tester);
+    }
+
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(400, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('同步日版途中切到國際版、登入國際版：日版跑完寫進日版，國際版不顯示日版的東西', (tester) async {
+      tall(tester);
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      final player = _FakeFetcher();
+      final records = _FakeRecordsFetcher();
+      final playlog = FakePlaylogFetcher();
+      await tester.pumpWidget(
+        _wrap(
+          db: db,
+          fetcher: player,
+          recordsFetcher: records,
+          playlog: playlog,
+        ),
+      );
+      _login(tester, _jpSession);
+      await tester.pump();
+      await _pressSync(tester);
+
+      // 玩家資料還在抓就切走：國際版還沒登入，也看得到正在同步日版
+      await show(tester, NetRegion.intl);
+      expect(find.text('正在同步日版，完成後才能同步國際版。'), findsOneWidget);
+      expect(find.text('尚未登入'), findsOneWidget);
+      expect(find.byKey(const Key('sync-progress')), findsNothing);
+
+      // 登入國際版不會打斷日版
+      expect(await _openLoginRunning(tester), 'intl');
+      _loginOnly(tester, _session);
+      player.pending.single.complete(
+        const NetPlayer(name: 'JPNAME', rating: 283),
+      );
+      await _settleRunning(tester);
+      expect(records.calls.single.session, same(_jpSession));
+      expect(records.calls.single.isCancelled!(), isFalse);
+      expect(find.text('已登入'), findsOneWidget);
+      expect(notice, findsOneWidget);
+      expect(find.text('同步中…'), findsNothing);
+      expect(canSync(tester), isFalse);
+      for (final key in ['sync-progress', 'sync-player-result']) {
+        expect(find.byKey(Key(key)), findsNothing);
+      }
+      // 直接呼叫也不會並行
+      final c = _container(tester);
+      await c.read(netSyncProvider(NetRegion.intl).notifier).sync();
+      await c.read(netPlayerProvider(NetRegion.intl).notifier).fetch();
+      await c.read(netRecordsProvider(NetRegion.intl).notifier).fetch();
+      expect(player.calls, hasLength(1));
+      expect(records.calls, hasLength(1));
+
+      // 切回日版看得到進度，再切走
+      await show(tester, NetRegion.jp);
+      expect(notice, findsNothing);
+      expect(find.text('第 2／7 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      await show(tester, NetRegion.intl);
+
+      records.calls.single.completer.complete(_fullResult());
+      await tester.pumpAndSettle();
+      expect(playlog.calls, 1);
+      expect(notice, findsNothing);
+      expect(canSync(tester), isTrue);
+      for (final key in [
+        'sync-player-result',
+        'sync-records-result',
+        'sync-plays-result',
+        'sync-rating-compare',
+      ]) {
+        expect(find.byKey(Key(key)), findsNothing, reason: key);
+      }
+      expect(find.text('JPNAME'), findsNothing);
+      expect(await db.recordsDao.hasBestRecords(NetRegion.jp), isTrue);
+      expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isFalse);
+      expect(await db.userDao.playerProfile(NetRegion.intl), isNull);
+
+      // 日版的結果還在，寫進去的資料也重讀了
+      await show(tester, NetRegion.jp);
+      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+      expect(find.text('Rating 核對（日版）'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('兩區都登入：各自同步寫進各自那一區；清除只清一區', (tester) async {
+      tall(tester);
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      final records = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(db: db, recordsFetcher: records));
+      _login(tester);
+      _login(tester, _jpSession);
+      await tester.pump();
+      for (final (region, played) in [(NetRegion.jp, 1), (NetRegion.intl, 2)]) {
+        await show(tester, region);
+        await _pressSync(tester);
+        expect(records.calls.last.session.region, region);
+        records.calls.last.completer.complete(
+          _fullResult(masterPlayed: played),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('已存進 app：$played 筆成績'), findsOneWidget);
+      }
+      for (final (region, played) in [(NetRegion.jp, 1), (NetRegion.intl, 2)]) {
+        final rows = await db.recordsDao.bestRecordsWithCharts(region);
+        expect(rows, hasLength(played));
+      }
+
+      // 正在看國際版：清除國際版，日版的登入和結果都還在
+      await tester.tap(find.text('清除'));
+      await tester.pumpAndSettle();
+      expect(find.text('尚未登入'), findsOneWidget);
+      await show(tester, NetRegion.jp);
+      expect(find.text('已登入'), findsOneWidget);
+      expect(find.text('已存進 app：1 筆成績'), findsOneWidget);
+      expect(canSync(tester), isTrue);
+    });
+
+    testWidgets('日版同步途中清除日版、切到國際版：等日版的請求回來才能同步', (tester) async {
+      tall(tester);
+      final records = _FakeRecordsFetcher();
+      await tester.pumpWidget(_wrap(recordsFetcher: records));
+      _login(tester);
+      _login(tester, _jpSession);
+      await tester.pump();
+      await _pressSync(tester);
+      await tester.tap(find.text('清除'));
+      await show(tester, NetRegion.intl);
+      expect(find.text('日版上一次的工作正在停止，停下來才能再同步。'), findsOneWidget);
+      expect(canSync(tester), isFalse);
+      expect(_container(tester).read(syncBusyProvider), isTrue);
+
+      records.calls.single.completer.complete(_fullResult());
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(canSync(tester), isTrue);
+    });
+
+    testWidgets('診斷版正在存日版的頁面：國際版不能同步也不能存，不顯示日版的進度', (tester) async {
+      tall(tester);
+      final dumper = _FakeDumper();
+      await tester.pumpWidget(_wrap(dumper: dumper));
+      _login(tester);
+      _login(tester, _jpSession);
+      await tester.pump();
+      final button = find.widgetWithText(FilledButton, '存下遊玩紀錄頁');
+      await tester.tap(button);
+      await show(tester, NetRegion.intl);
+      expect(find.text('正在存下日版的頁面，完成後才能同步國際版。'), findsOneWidget);
+      expect(find.byKey(const Key('sync-dump-progress')), findsNothing);
+      expect(canSync(tester), isFalse);
+      expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
+      expect(_container(tester).read(syncBusyProvider), isTrue);
+      expect(dumper.isCancelled!(), isFalse);
+
+      dumper.completer.complete(const NetDumpResult(savedFiles: ['a.html']));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sync-dump-saved')), findsNothing);
+      expect(canSync(tester), isTrue);
     });
   });
 
@@ -837,9 +1049,11 @@ void main() {
       expect(netDumpBuildFlag, isFalse);
       expect(_syncButton, findsOneWidget);
       expect(find.textContaining('存下'), findsNothing);
-      await _container(tester).read(netDumpProvider.notifier).dump();
+      await _container(tester)
+          .read(netDumpProvider(NetRegion.intl).notifier)
+          .dump();
       expect(dumper.calls, isEmpty);
-      expect(_container(tester).read(netDumpProvider), isNull);
+      expect(_container(tester).read(netDumpProvider(NetRegion.intl)), isNull);
     });
 
     testWidgets('開啟：進度 → 寫出存了幾頁；抓的時候別的按鈕不能按', (tester) async {
@@ -850,12 +1064,12 @@ void main() {
       expect(enabled(tester, '同步'), isFalse);
       // 直接呼叫也不會並行
       final c = _container(tester);
-      await c.read(netSyncProvider.notifier).sync();
-      await c.read(netPlayerProvider.notifier).fetch();
-      await c.read(netRecordsProvider.notifier).fetch();
-      await c.read(netDumpProvider.notifier).dump();
-      expect(c.read(netPlayerProvider), isNull);
-      expect(c.read(netRecordsProvider), isNull);
+      await c.read(netSyncProvider(NetRegion.intl).notifier).sync();
+      await c.read(netPlayerProvider(NetRegion.intl).notifier).fetch();
+      await c.read(netRecordsProvider(NetRegion.intl).notifier).fetch();
+      await c.read(netDumpProvider(NetRegion.intl).notifier).dump();
+      expect(c.read(netPlayerProvider(NetRegion.intl)), isNull);
+      expect(c.read(netRecordsProvider(NetRegion.intl)), isNull);
       expect(dumper.calls, hasLength(1));
 
       dumper.onPageStart!(1, 6, '明細頁 1');
@@ -920,7 +1134,7 @@ void main() {
       expect(dumper.isCancelled!(), isTrue);
       dumper.completer.complete(const NetDumpResult(savedFiles: ['a.html']));
       await tester.pump();
-      expect(_container(tester).read(netDumpProvider), isNull);
+      expect(_container(tester).read(netDumpProvider(NetRegion.intl)), isNull);
     });
   });
 
@@ -1029,13 +1243,14 @@ void main() {
       expect(find.text('-3'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 清除後選的是國際版：國際版沒有成績，不能顯示日版的
+      // 清除後還是看日版；切到國際版沒有成績，不能顯示日版的
       await tester.tap(find.text('清除'));
       await tester.pumpAndSettle();
-      expect(card, findsNothing);
-      await _pickRegion(tester, NetRegion.jp);
-      await tester.pumpAndSettle();
       expect(card, findsOneWidget);
+      await _pickRegion(tester, NetRegion.intl);
+      expect(card, findsNothing);
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
     });
   });
 
@@ -1051,7 +1266,7 @@ void main() {
     _login(tester);
     await tester.pumpAndSettle();
     final c = _container(tester);
-    unawaited(c.read(netSyncProvider.notifier).sync());
+    unawaited(c.read(netSyncProvider(NetRegion.intl).notifier).sync());
     await tester.pump();
     player.pending.single.complete(
       const NetPlayer(name: 'ＡＢＣＤＥＦＧＨ', rating: 15234),

@@ -37,7 +37,7 @@ const _rows = {
 };
 
 void main() {
-  testWidgets('三組設定和各列都在；只有「登入並同步」有作用', (tester) async {
+  testWidgets('三組設定和各列都在；還沒做的標「之後」', (tester) async {
     tester.view.physicalSize = const Size(400, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -55,17 +55,17 @@ void main() {
       expect(widget.value, value, reason: label);
       expect(
         widget.comingSoon,
-        !const {'登入並同步', '歌曲資料日期'}.contains(label),
+        !const {'伺服器', '登入並同步', '歌曲資料日期'}.contains(label),
         reason: label,
       );
     }
-    // 「之後」標籤：除了登入並同步、歌曲資料日期以外 6 列都有
-    expect(find.text('之後'), findsNWidgets(6));
+    // 「之後」標籤：除了伺服器、登入並同步、歌曲資料日期以外 5 列都有
+    expect(find.text('之後'), findsNWidgets(5));
     expect(find.textContaining('mai-app'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('「伺服器」列顯示同步頁選的區域', (tester) async {
+  testWidgets('「伺服器」列顯示正在看的區域；點了可以切換', (tester) async {
     await tester.pumpWidget(_wrap(const SettingsScreen()));
     String value() => tester
         .widget<SettingRow>(find.widgetWithText(SettingRow, '伺服器'))
@@ -74,21 +74,34 @@ void main() {
     ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)))
         .read(netRegionProvider.notifier)
         .select(NetRegion.jp);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(value(), '日版');
+
+    await tester.tap(find.text('伺服器'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('國際版'));
+    await tester.pumpAndSettle();
+    expect(value(), '國際版');
+    // 點外面關掉：不變
+    await tester.tap(find.text('伺服器'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(value(), '國際版');
+    expect(find.text('日版'), findsNothing);
   });
 
   testWidgets('點還沒做的項目只顯示「之後加入」，不換頁', (tester) async {
     await tester.pumpWidget(_wrap(const SettingsScreen()));
-    await tester.tap(find.text('伺服器'));
+    await tester.tap(find.text('補抓遊玩次數'));
     await tester.pump();
-    expect(find.text('「伺服器」之後加入，現在還不能用。'), findsOneWidget);
+    expect(find.text('「補抓遊玩次數」之後加入，現在還不能用。'), findsOneWidget);
     expect(find.byType(SettingsScreen), findsOneWidget);
 
     // 再點別的，前一個提示會被換掉
     await tester.tap(find.text('分場間隔'));
     await tester.pumpAndSettle();
-    expect(find.text('「伺服器」之後加入，現在還不能用。'), findsNothing);
+    expect(find.text('「補抓遊玩次數」之後加入，現在還不能用。'), findsNothing);
     expect(find.text('「分場間隔」之後加入，現在還不能用。'), findsOneWidget);
   });
 

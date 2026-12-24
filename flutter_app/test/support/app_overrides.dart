@@ -6,12 +6,15 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
 import 'package:mai_app/providers/database_provider.dart';
+import 'package:mai_app/providers/net_region_provider.dart';
+import 'package:mai_app/providers/user_data_provider.dart';
 
 /// `test/fixtures/catalog_sample.json`（精簡格式 16 首）
 const catalogSamplePath = 'test/fixtures/catalog_sample.json';
@@ -42,6 +45,16 @@ List<Override> testAppOverrides({AppDatabase? db, CatalogImporter? importer}) =>
       }),
       catalogImporterProvider.overrideWithValue(importer ?? fixtureImporter()),
     ];
+
+/// 等正在看的那一區讀完，回傳畫面會拿到的資料（[userDataProvider]）。
+Future<UserData> readUserData(ProviderContainer c) async {
+  await c.read(netRegionReadyProvider.future);
+  final d = await c.read(
+    regionUserDataProvider(c.read(netRegionProvider)).future,
+  );
+  expect(c.read(userDataProvider).value, same(d));
+  return d;
+}
 
 /// [child] 包一層測試用的 [ProviderScope]。
 Widget withTestProviders(

@@ -93,7 +93,7 @@ final otaCheckProvider = FutureProvider<OtaCheckResult?>((ref) async {
   if (ref.mounted && result.status == OtaCheckStatus.imported) {
     ref.invalidate(regionChartsProvider);
     ref.invalidate(catalogMetaProvider);
-    ref.invalidate(userDataProvider);
+    ref.invalidate(regionUserDataProvider);
   }
   return result;
 }, retry: (_, _) => null);

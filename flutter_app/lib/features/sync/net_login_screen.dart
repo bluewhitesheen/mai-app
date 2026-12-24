@@ -13,7 +13,7 @@ import '../../providers/net_session_provider.dart';
 ///
 /// 使用者在官方網頁自己登入；導航到會員首頁 `/maimai-mobile/home/`
 /// 就當作登入完成（[isNetLoggedInUrl]），讀出 cookie 存進
-/// [netSessionProvider]，然後關掉這頁回同步頁。
+/// [region] 的 [netSessionProvider]，然後關掉這頁回同步頁。
 ///
 /// log 只印 host＋path 和 cookie 名稱，不印 query 和 cookie 值。
 class NetLoginScreen extends ConsumerStatefulWidget {
@@ -105,7 +105,7 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
     }
 
     ref
-        .read(netSessionProvider.notifier)
+        .read(netSessionProvider(widget.region).notifier)
         .loggedIn(
           NetSession(
             region: widget.region,

@@ -11,7 +11,6 @@ import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
-import 'package:mai_app/providers/user_data_provider.dart';
 
 import '../support/app_overrides.dart';
 import '../support/catalog_fixture.dart';
@@ -34,9 +33,9 @@ void main() {
       charts.firstWhere((c) => c.id == chartKey(songId, type, diff));
 
   group('regionChartsProvider', () {
-    test('等匯入做完，讀目前地區（預設國際版）的譜面', () async {
+    test('等匯入做完，讀那一區的譜面', () async {
       final c = container();
-      final charts = await c.read(regionChartsProvider.future);
+      final charts = await c.read(regionChartsProvider(NetRegion.intl).future);
       expect(charts, hasLength(sample.charts.where((x) => x.inIntl).length));
       expect(
         c.read(catalogImportProvider).value!.status,
@@ -67,12 +66,11 @@ void main() {
           return fixtureImporter()(db);
         },
       );
-      final sub = c.listen(regionChartsProvider, (_, _) {});
-      addTearDown(sub.close);
-      await c.read(regionChartsProvider.future);
+      final intl = await c.read(regionChartsProvider(NetRegion.intl).future);
+      expect((await readUserData(c)).charts, same(intl));
 
       c.read(netRegionProvider.notifier).select(NetRegion.jp);
-      final jp = await c.read(regionChartsProvider.future);
+      final jp = (await readUserData(c)).charts;
       expect(jp, hasLength(sample.charts.where((x) => x.inJp).length));
       expect(pick(jp, 'Saika', 'dx', 'master').constant, 12.6);
       final loveAdv = pick(jp, 'Love You', 'std', 'advanced');
@@ -82,7 +80,7 @@ void main() {
 
     test('新曲旗標照地區的目前版本', () async {
       final c = container();
-      final intl = await c.read(regionChartsProvider.future);
+      final intl = await c.read(regionChartsProvider(NetRegion.intl).future);
       for (final x in sample.charts.where((x) => x.inIntl)) {
         expect(
           pick(intl, x.songId, x.type, x.difficulty).isNew,
@@ -100,7 +98,10 @@ void main() {
           decode: decodeCatalogInline,
         ),
       );
-      expect(await c.read(regionChartsProvider.future), isEmpty);
+      expect(
+        await c.read(regionChartsProvider(NetRegion.intl).future),
+        isEmpty,
+      );
       final r = c.read(catalogImportProvider).value!;
       expect(r.status, CatalogImportStatus.failed);
       expect(r.hasCatalog, isFalse);
@@ -110,7 +111,7 @@ void main() {
   group('userDataProvider', () {
     test('沒同步過：是空的，沒有假資料；譜面還是這一區的目錄', () async {
       final c = container();
-      final d = await c.read(userDataProvider.future);
+      final d = await readUserData(c);
       expect(d.region, NetRegion.intl);
       expect(d.hasRecords, isFalse);
       expect(d.player, isNull);
@@ -119,7 +120,10 @@ void main() {
       expect(d.recordByChartId, isEmpty);
       expect(d.plays, isEmpty);
       expect(d.ratingSnapshots, isEmpty);
-      expect(d.charts, await c.read(regionChartsProvider.future));
+      expect(
+        d.charts,
+        await c.read(regionChartsProvider(NetRegion.intl).future),
+      );
     });
 
     test('只有對不到歌曲資料的成績：也算同步過', () async {
@@ -132,7 +136,7 @@ void main() {
           rawTitle: 'どこにもない曲',
         ),
       ], region: NetRegion.intl);
-      final d = await container().read(userDataProvider.future);
+      final d = await readUserData(container());
       expect(d.hasRecords, isTrue);
       expect(d.bestRecords, isEmpty);
     });
@@ -197,9 +201,12 @@ void main() {
       );
 
       final c = container();
-      final d = await c.read(userDataProvider.future);
+      final d = await readUserData(c);
       expect(d.hasRecords, isTrue);
-      expect(d.charts, await c.read(regionChartsProvider.future));
+      expect(
+        d.charts,
+        await c.read(regionChartsProvider(NetRegion.intl).future),
+      );
 
       expect(d.bestRecords, hasLength(2));
       final saika = d.recordByChartId[chartKey('Saika', 'dx', 'master')]!;
@@ -241,7 +248,7 @@ void main() {
           rawTitle: 'Saika',
         ),
       ], region: NetRegion.intl);
-      final d = await container().read(userDataProvider.future);
+      final d = await readUserData(container());
       expect(d.hasRecords, isTrue);
       expect(d.bestRecords, hasLength(1));
       expect(d.plays, isEmpty);

@@ -21,6 +21,28 @@ class PickerOption<T> {
   final Color? color;
 }
 
+/// 從下方拉出選單（bottom sheet）選一個。選了回 `(value,)`（值可以是 null，例如
+/// 「全部」）；點外面關掉回 null。[minOptionWidth] 見 [OptionPicker]。
+Future<(T,)?> showOptionSheet<T>(
+  BuildContext context, {
+  required String title,
+  required List<PickerOption<T>> options,
+  required T value,
+  required double minOptionWidth,
+}) => showModalBottomSheet<(T,)>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  backgroundColor: MaiColors.of(context).surface,
+  builder: (context) => _OptionSheet<T>(
+    title: title,
+    options: options,
+    value: value,
+    minOptionWidth: minOptionWidth,
+  ),
+);
+
 /// 膠囊形的選擇按鈕：顯示目前的選項，點了從下方拉出選單（bottom sheet），
 /// 選項排成格子（[minOptionWidth] 決定一列幾格，給 [double.infinity] 就是
 /// 一列一個）。選項很多（例如所有等級）時比 [Segmented] 好按。
@@ -62,20 +84,13 @@ class OptionPicker<T> extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context) async {
-    final picked = await showModalBottomSheet<(T,)>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: MaiColors.of(context).surface,
-      builder: (context) => _OptionSheet<T>(
-        title: title,
-        options: options,
-        value: value,
-        minOptionWidth: minOptionWidth,
-      ),
+    final picked = await showOptionSheet<T>(
+      context,
+      title: title,
+      options: options,
+      value: value,
+      minOptionWidth: minOptionWidth,
     );
-    // 點外面關掉是 null；選了「全部」（值是 null）是 (null,)。
     if (picked != null && picked.$1 != value) onChanged?.call(picked.$1);
   }
 

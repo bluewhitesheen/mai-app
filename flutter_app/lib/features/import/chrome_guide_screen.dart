@@ -58,7 +58,7 @@ class _ChromeGuideScreenState extends ConsumerState<ChromeGuideScreen> {
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     final note = AppText.small.copyWith(color: colors.textSecondary);
-    final NetRegion region = _picked ?? ref.watch(activeNetRegionProvider);
+    final NetRegion region = _picked ?? ref.watch(netRegionProvider);
     final openSite = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,

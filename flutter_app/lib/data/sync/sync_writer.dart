@@ -2,7 +2,7 @@
 ///
 /// 只吃**解析完**的資料，不管資料怎麼來的：A 路線（app 內登入＋dio 抓取）
 /// 和之後 B 路線的匯入檔（T14c）都呼叫這裡。寫完由呼叫端 invalidate
-/// `userDataProvider`。
+/// `regionUserDataProvider`。
 library;
 
 import '../../domain/rating.dart';

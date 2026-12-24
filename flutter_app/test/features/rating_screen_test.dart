@@ -333,7 +333,7 @@ void main() {
       ProviderScope(
         overrides: [
           ...testAppOverrides(),
-          userDataProvider.overrideWith((ref) async => mockUserData()),
+          userDataProvider.overrideWithValue(AsyncData(mockUserData())),
         ],
         child: const MaiApp(),
       ),

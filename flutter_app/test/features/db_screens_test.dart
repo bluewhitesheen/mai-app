@@ -305,7 +305,9 @@ void main() {
       await tester.pumpWidget(_app(const HomeScreen()));
       await tester.pumpAndSettle();
       expect(find.text('還沒有國際版的成績'), findsOneWidget);
-      expect(find.text('去同步'), findsOneWidget);
+      // 兩區的卡片都建好了，日版的在畫面外
+      expect(find.text('去同步').hitTestable(), findsOneWidget);
+      expect(find.text('還沒有日版的成績').hitTestable(), findsNothing);
       expect(find.byType(PlayerCard), findsNothing);
       expect(find.text('最近一次遊玩'), findsNothing);
       expect(find.textContaining('還沒有遊玩紀錄'), findsOneWidget);
@@ -319,7 +321,7 @@ void main() {
     testWidgets('在 app 裡按「去同步」會開同步頁', (tester) async {
       await tester.pumpWidget(withTestProviders(const MaiApp()));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('去同步'));
+      await tester.tap(find.text('去同步').hitTestable());
       await tester.pumpAndSettle();
       expect(find.byType(SyncScreen), findsOneWidget);
     });
@@ -340,7 +342,7 @@ void main() {
       expect(find.text('DX RATING（官方）'), findsOneWidget);
       expect(find.text('12345'), findsOneWidget);
       expect(find.text('還沒同步成績'), findsOneWidget);
-      expect(find.byType(SyncPrompt), findsOneWidget);
+      expect(find.text('還沒有國際版的成績'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -404,7 +406,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('${chartRating(13.1, 100.5)}'), findsWidgets);
       expect(find.text('還沒抓玩家資料'), findsOneWidget);
-      expect(find.byType(SyncPrompt), findsNothing);
+      expect(find.text('還沒有國際版的成績'), findsNothing);
       expect(find.text('最近一次遊玩'), findsNothing);
       expect(tester.takeException(), isNull);
 

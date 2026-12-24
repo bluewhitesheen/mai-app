@@ -124,13 +124,12 @@ void main() {
 
     await settle();
     expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isFalse);
-    expect((await c.read(userDataProvider.future)).hasRecords, isFalse);
+    expect((await readUserData(c)).hasRecords, isFalse);
 
     await notifier(c).confirm();
     final done = c.read(importProvider)! as ImportDone;
     expect(done.result.addedRecords, 1);
-    expect(done.loggedOut, isNull);
-    final data = await c.read(userDataProvider.future);
+    final data = await readUserData(c);
     expect((data.region, data.player!.name), (NetRegion.intl, 'テスト'));
     expect(data.bestRecords.single.achievement, 100);
     expect(data.lastSync!.isAtSameMomentAs(now), isTrue);
@@ -158,7 +157,7 @@ void main() {
     final done = c.read(importProvider)! as ImportDone;
     expect(done.result.records!.savedCount, preview.file.playedCount);
     expect(done.result.plays.inserted, preview.file.plays.length);
-    final data = await c.read(userDataProvider.future);
+    final data = await readUserData(c);
     expect(data.player!.officialRating, preview.file.player.rating);
     expect(dir.listSync(), isEmpty);
   });
@@ -360,8 +359,10 @@ void main() {
     final c = container();
     final preview = await until<ImportPreview>(c);
     expect(preview.plan.player, FileAge.newer);
-    c.read(netSessionProvider.notifier).loggedIn(_session(NetRegion.intl));
-    final sync = c.read(netPlayerProvider.notifier).fetch();
+    c
+        .read(netSessionProvider(NetRegion.intl).notifier)
+        .loggedIn(_session(NetRegion.intl));
+    final sync = c.read(netPlayerProvider(NetRegion.intl).notifier).fetch();
     expect(c.read(syncBusyProvider), isTrue);
     await notifier(c).confirm();
     expect(c.read(importProvider), same(preview));
@@ -388,33 +389,39 @@ void main() {
       },
     );
     await until<ImportPreview>(c);
-    c.read(netSessionProvider.notifier).loggedIn(_session(NetRegion.intl));
+    c
+        .read(netSessionProvider(NetRegion.intl).notifier)
+        .loggedIn(_session(NetRegion.intl));
     final confirm = notifier(c).confirm();
-    await c.read(netPlayerProvider.notifier).fetch();
-    await c.read(netRecordsProvider.notifier).fetch();
+    await c.read(netPlayerProvider(NetRegion.intl).notifier).fetch();
+    await c.read(netRecordsProvider(NetRegion.intl).notifier).fetch();
     expect(player.calls, 0);
-    expect(c.read(netPlayerProvider), isNull);
-    expect(c.read(netRecordsProvider), isNull);
+    expect(c.read(netPlayerProvider(NetRegion.intl)), isNull);
+    expect(c.read(netRecordsProvider(NetRegion.intl)), isNull);
     catalog.complete();
     await confirm;
-    // 登入的就是同一區，不用清除
-    expect(c.read(netSessionProvider), isNotNull);
+    expect(c.read(netSessionProvider(NetRegion.intl)), isNotNull);
   });
 
-  test('切到檔案的那一區並存起來；登入著另一區就清除登入', () async {
+  test('切到檔案的那一區並存起來；登入著另一區也不會登出', () async {
     inbox.item = good('a', exportFile(region: NetRegion.jp, exportedAt: now));
     final c = container();
-    c.read(netSessionProvider.notifier).loggedIn(_session(NetRegion.intl));
+    c
+        .read(netSessionProvider(NetRegion.intl).notifier)
+        .loggedIn(_session(NetRegion.intl));
     await until<ImportPreview>(c);
+    // 日版先讀過（首頁兩張卡都會讀），匯入後要重讀
+    final before = await c.read(regionUserDataProvider(NetRegion.jp).future);
+    expect(before.hasRecords, isFalse);
     // 只是預覽，還沒動
-    expect(c.read(activeNetRegionProvider), NetRegion.intl);
+    expect(c.read(netRegionProvider), NetRegion.intl);
 
     await notifier(c).confirm();
-    expect((c.read(importProvider)! as ImportDone).loggedOut, NetRegion.intl);
-    expect(c.read(netSessionProvider), isNull);
-    expect(c.read(activeNetRegionProvider), NetRegion.jp);
+    expect(c.read(importProvider), isA<ImportDone>());
+    expect(c.read(netSessionProvider(NetRegion.intl)), isNotNull);
+    expect(c.read(netRegionProvider), NetRegion.jp);
     expect(await db.userDao.savedNetRegion(), NetRegion.jp);
-    final data = await c.read(userDataProvider.future);
+    final data = await readUserData(c);
     expect((data.region, data.hasRecords), (NetRegion.jp, true));
   });
 
@@ -444,7 +451,7 @@ void main() {
     expect(preview.plan.records, FileAge.older);
     await notifier(c).confirm();
     expect(c.read(importProvider), isA<ImportDone>());
-    final data = await c.read(userDataProvider.future);
+    final data = await readUserData(c);
     expect(data.bestRecords.single.achievement, 100.5);
     expect(data.ratingSnapshots, hasLength(1));
   });

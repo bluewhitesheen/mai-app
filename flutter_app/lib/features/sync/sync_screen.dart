@@ -17,6 +17,7 @@ import '../../domain/dates.dart';
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
 import '../../providers/net_dump_provider.dart';
+import '../../providers/net_job_provider.dart';
 import '../../providers/net_player_provider.dart';
 import '../../providers/net_records_provider.dart';
 import '../../providers/net_region_provider.dart';
@@ -27,13 +28,14 @@ import '../../widgets/widgets.dart';
 
 /// 同步頁（`/sync`，在分頁 shell 外面，全螢幕推上來）。
 ///
-/// 未登入時先選伺服器（國際版／日版，會存起來），按「登入 maimai DX NET」用
-/// 選到的區域開 WebView（`/sync/login?region=…`），登入完成後回到這裡，顯示
-/// 「已登入」、session 的區域和讀到的 cookie 名稱（不顯示值）。已登入時不能切換
-/// 區域，要換先「清除」；不做同時登入兩區。
+/// 顯示正在看的那一區（[netRegionProvider]，最上面可以切換），登入、同步、清除都只
+/// 影響這一區。未登入時按「登入 maimai DX NET」開這一區的 WebView
+/// （`/sync/login?region=…`），登入完成後回到這裡，顯示「已登入」和讀到的 cookie
+/// 名稱（不顯示值）。兩區可以同時登入。
 ///
 /// 已登入時按「同步」（[netSyncProvider]）依序抓玩家資料、五個難度的成績和最近
-/// 遊玩紀錄，抓完存進資料庫。
+/// 遊玩紀錄，抓完存進資料庫。同步途中可以切到另一區，原本那一區會繼續跑完；兩區不同時
+/// 同步，這時另一區顯示 [_OtherJobNotice]，同步鈕不能按。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
 /// 診斷版（[netDumpEnabledProvider]）多一個 [_DumpSection]。
 ///
@@ -43,8 +45,8 @@ class SyncScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(netSessionProvider);
-    final region = ref.watch(activeNetRegionProvider);
+    final region = ref.watch(netRegionProvider);
+    final session = ref.watch(netSessionProvider(region));
     void openLogin() => context.push(AppRoutes.syncLoginFor(region));
     return Scaffold(
       appBar: AppBar(title: const Text('同步 maimai DX NET')),
@@ -52,17 +54,22 @@ class SyncScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.xl),
           children: [
+            Segmented<NetRegion>(
+              value: region,
+              onChanged: ref.read(netRegionProvider.notifier).select,
+              options: [
+                for (final r in NetRegion.values) SegmentOption(r, r.label),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _OtherJobNotice(region: region),
             if (session == null)
-              _LoggedOutCard(
-                region: region,
-                onRegionChanged: ref.read(netRegionProvider.notifier).select,
-                onLogin: openLogin,
-              )
+              _LoggedOutCard(region: region, onLogin: openLogin)
             else
               _LoggedInCard(
                 session: session,
                 onRelogin: openLogin,
-                onClear: () => ref.read(netSessionProvider.notifier).clear(),
+                onClear: ref.read(netSessionProvider(region).notifier).clear,
               ),
             const _RatingCompareCard(),
             // 分享進來的檔案只有 Android 收得到。
@@ -108,15 +115,43 @@ class _ChromeExportCard extends StatelessWidget {
   }
 }
 
-class _LoggedOutCard extends StatelessWidget {
-  const _LoggedOutCard({
-    required this.region,
-    required this.onRegionChanged,
-    required this.onLogin,
-  });
+/// 正在抓的不是 [region] 畫面上看得到的那個工作時，說明在等什麼：另一區正在同步，或這一區
+/// 清除登入前送出的請求還沒回來。不顯示另一區的進度和結果。
+class _OtherJobNotice extends ConsumerWidget {
+  const _OtherJobNotice({required this.region});
 
   final NetRegion region;
-  final ValueChanged<NetRegion> onRegionChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final job = ref.watch(netJobProvider);
+    if (job == null) return const SizedBox.shrink();
+    final running = switch (job.kind) {
+      NetJobKind.sync => ref.watch(netSyncProvider(job.region)),
+      NetJobKind.dump =>
+        ref.watch(netDumpProvider(job.region))?.running ?? false,
+    };
+    // 這一區自己的進度，卡片裡就有。
+    if (running && job.region == region) return const SizedBox.shrink();
+    final name = job.region.label;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: StatusLine.warning(
+        key: const Key('sync-other-job'),
+        message: switch (job.kind) {
+          _ when !running => '$name上一次的工作正在停止，停下來才能再同步。',
+          NetJobKind.sync => '正在同步$name，完成後才能同步${region.label}。',
+          NetJobKind.dump => '正在存下$name的頁面，完成後才能同步${region.label}。',
+        },
+      ),
+    );
+  }
+}
+
+class _LoggedOutCard extends StatelessWidget {
+  const _LoggedOutCard({required this.region, required this.onLogin});
+
+  final NetRegion region;
   final VoidCallback onLogin;
 
   @override
@@ -130,14 +165,6 @@ class _LoggedOutCard extends StatelessWidget {
           textAlign: TextAlign.center,
           style: AppText.heading.copyWith(color: colors.text),
         ),
-        Text('伺服器', style: AppText.small.copyWith(color: colors.textSecondary)),
-        Segmented<NetRegion>(
-          value: region,
-          onChanged: onRegionChanged,
-          options: [
-            for (final r in NetRegion.values) SegmentOption(r, r.label),
-          ],
-        ),
         Text(
           '在官方網站登入 maimai DX NET（${region.label}）後，'
           'app 會讀取登入資訊。',
@@ -145,7 +172,7 @@ class _LoggedOutCard extends StatelessWidget {
           style: AppText.small.copyWith(color: colors.textSecondary),
         ),
         Text(
-          '兩個伺服器的成績分開存，切換伺服器就會換成那一邊的資料。',
+          '兩個伺服器可以同時登入，成績分開存；切換伺服器就會換成那一邊的資料。',
           textAlign: TextAlign.center,
           style: AppText.small.copyWith(color: colors.textMuted),
         ),
@@ -190,10 +217,8 @@ class _LoggedInCard extends ConsumerWidget {
             Pill(label: session.region.label, tone: PillTone.positive),
           ],
         ),
-        // 登入中的區域固定是 session 的區域；要換區域先清除再選。
         Text(
-          '伺服器 ${session.region.label}（${session.region.host}），'
-          '要換伺服器請先清除。',
+          '伺服器 ${session.region.label}（${session.region.host}）',
           style: detail,
         ),
         Text('登入時間 ${hhmm(session.loggedInAt)}', style: detail),
@@ -207,8 +232,9 @@ class _LoggedInCard extends ConsumerWidget {
           runSpacing: AppSpacing.sm,
           children: [for (final name in names) Pill(label: name)],
         ),
-        const _SyncSection(),
-        if (ref.watch(netDumpEnabledProvider)) const _DumpSection(),
+        _SyncSection(region: session.region),
+        if (ref.watch(netDumpEnabledProvider))
+          _DumpSection(region: session.region),
         Text(
           '會依序抓玩家資料、成績和最近遊玩紀錄，抓完前不要關掉 app。'
           '遊玩紀錄官方只提供最近 $netPlaylogLimit 筆，要定期同步才會完整。'
@@ -240,24 +266,27 @@ class _LoggedInCard extends ConsumerWidget {
 /// 「同步」按鈕、進度（第幾頁／共幾頁）和各段的結果：玩家資料、每個難度的成績、
 /// 最近遊玩紀錄。流程在 [netSyncProvider]。
 class _SyncSection extends ConsumerWidget {
-  const _SyncSection();
+  const _SyncSection({required this.region});
+
+  final NetRegion region;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
-    final running = ref.watch(netSyncProvider);
-    final player = ref.watch(netPlayerProvider);
-    final records = ref.watch(netRecordsProvider);
-    final dumping = ref.watch(netDumpProvider)?.running ?? false;
+    final running = ref.watch(netSyncProvider(region));
+    final player = ref.watch(netPlayerProvider(region));
+    final records = ref.watch(netRecordsProvider(region));
+    // 不管哪一區，有工作在跑就不能再開始（不並行送請求）。
+    final busy = ref.watch(netJobProvider) != null;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          onPressed: running || dumping
+          onPressed: busy
               ? null
-              : () => ref.read(netSyncProvider.notifier).sync(),
+              : ref.read(netSyncProvider(region).notifier).sync,
           icon: running
               ? const SizedBox.square(
                   dimension: 18,
@@ -463,14 +492,16 @@ class _PlaysResult extends StatelessWidget {
 
 /// 診斷版才有：「存下遊玩紀錄頁」按鈕、進度和結果。
 class _DumpSection extends ConsumerWidget {
-  const _DumpSection();
+  const _DumpSection({required this.region});
+
+  final NetRegion region;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
-    final state = ref.watch(netDumpProvider);
+    final state = ref.watch(netDumpProvider(region));
     final running = state?.running ?? false;
-    final syncing = ref.watch(netSyncProvider);
+    final busy = ref.watch(netJobProvider) != null;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
     final index = state?.index;
     final total = state?.total;
@@ -480,9 +511,9 @@ class _DumpSection extends ConsumerWidget {
       spacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          onPressed: running || syncing
+          onPressed: busy
               ? null
-              : () => ref.read(netDumpProvider.notifier).dump(),
+              : ref.read(netDumpProvider(region).notifier).dump,
           icon: running
               ? const SizedBox.square(
                   dimension: 18,
@@ -631,12 +662,7 @@ class _RatingCompareCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(userDataProvider).value;
-    // 換伺服器時 value 會先留著上一區的資料，不要顯示。
-    if (data == null ||
-        !data.hasRecords ||
-        data.region != ref.watch(activeNetRegionProvider)) {
-      return const SizedBox.shrink();
-    }
+    if (data == null || !data.hasRecords) return const SizedBox.shrink();
     final colors = MaiColors.of(context);
     final note = AppText.small.copyWith(color: colors.textMuted);
     final computed = computeB50(data.bestRecords).total;

@@ -24,8 +24,8 @@ enum NetRegion {
   final String home;
 }
 
-/// 預設伺服器：台灣、港澳玩家用國際版。同步頁可以改選日版（T12b，
-/// `netRegionProvider`），已登入時以 session 的區域為準。
+/// 預設伺服器：台灣、港澳玩家用國際版。首頁、同步頁、設定頁可以切換（T22，
+/// `netRegionProvider`）。
 const NetRegion defaultNetRegion = NetRegion.intl;
 
 /// 用 [NetRegion.name]（`intl`／`jp`）找區域；null 或認不得的名稱回 null。

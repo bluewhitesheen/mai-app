@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db/app_database.dart';
 import '../data/db/domain_mapping.dart';
+import '../data/net/net_regions.dart';
 import '../data/songs/catalog_import.dart';
 import '../domain/rating.dart';
 import 'database_provider.dart';
-import 'net_region_provider.dart';
 
 /// 啟動時匯入歌曲資料的做法（widget 測試換成讀 fixture、不開 isolate 的版本）。
 typedef CatalogImporter = Future<CatalogImportResult> Function(AppDatabase db);
@@ -23,12 +23,13 @@ final catalogImportProvider = FutureProvider<CatalogImportResult>((ref) {
   return ref.watch(catalogImporterProvider)(db);
 }, retry: _noRetry);
 
-/// 目前地區（[activeNetRegionProvider]）的全部譜面：該地區可玩、還在目錄裡的，
-/// 等級、定數、新曲旗標都依地區。等啟動匯入做完才讀；資料庫沒有歌曲資料時是空的。
-final regionChartsProvider = FutureProvider<List<Chart>>((ref) async {
+/// 某一區的全部譜面：該地區可玩、還在目錄裡的，等級、定數、新曲旗標都依地區。
+/// 等啟動匯入做完才讀；資料庫沒有歌曲資料時是空的。
+final regionChartsProvider = FutureProvider.family<List<Chart>, NetRegion>((
+  ref,
+  region,
+) async {
   final db = ref.watch(appDatabaseProvider);
-  await ref.watch(netRegionReadyProvider.future);
-  final region = ref.watch(activeNetRegionProvider);
   await ref.watch(catalogImportProvider.future);
   final rows = await db.catalogDao.chartsForRegion(region);
   return List.unmodifiable([for (final r in rows) ?chartOfRegion(r)]);

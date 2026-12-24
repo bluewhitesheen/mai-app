@@ -110,7 +110,8 @@ FileAge _ageOf(DateTime takenAt, DateTime? saved) {
 }
 
 /// 寫入 [file]，全部在一個交易裡：任何一步失敗就整個復原，丟
-/// [SyncWriteException]。寫完由呼叫端 invalidate `userDataProvider`。
+/// [SyncWriteException]。寫完由呼叫端 invalidate
+/// 那一區的 `regionUserDataProvider`。
 ///
 /// 呼叫前歌曲資料要已經匯入。要寫哪些在交易裡重新判斷，不沿用預覽時的
 /// [planImport]，這樣預覽之後才同步的成績也不會被舊檔蓋掉。

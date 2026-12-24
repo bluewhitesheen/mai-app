@@ -8,16 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/import/export_file.dart';
 import '../data/import/import_writer.dart';
 import '../data/import/share_inbox.dart';
-import '../data/net/net_regions.dart';
 import '../data/sync/sync_writer.dart';
 import 'catalog_provider.dart';
 import 'database_provider.dart';
-import 'net_dump_provider.dart';
-import 'net_player_provider.dart';
-import 'net_records_provider.dart';
+import 'net_job_provider.dart';
 import 'net_region_provider.dart';
-import 'net_session_provider.dart';
-import 'net_sync_provider.dart';
 import 'user_data_provider.dart';
 
 /// 收別的 app 分享進來的檔案、打開官網（widget 測試換成假的）。
@@ -43,13 +38,10 @@ final bookmarkletProvider = FutureProvider<String>(
   retry: (_, _) => null,
 );
 
-/// app 內的同步正在跑（整個同步流程、其中一段、診斷版存頁面）。這時候不能匯入。
+/// app 內的同步正在跑（不管哪一區；整個同步流程、其中一段、診斷版存頁面）。這時候
+/// 不能匯入。
 final syncBusyProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(netSyncProvider) ||
-      ref.watch(netPlayerProvider.select((s) => s?.isLoading ?? false)) ||
-      ref.watch(netRecordsProvider.select((s) => s?.running ?? false)) ||
-      ref.watch(netDumpProvider.select((s) => s?.running ?? false)),
+  (ref) => ref.watch(netJobProvider) != null,
 );
 
 /// 匯入正在寫資料庫。這時候不能開始同步。
@@ -145,12 +137,9 @@ final class ImportPreview extends ImportState {
 
 /// 寫好了。
 final class ImportDone extends ImportState {
-  const ImportDone(this.result, {this.loggedOut});
+  const ImportDone(this.result);
 
   final ImportResult result;
-
-  /// 為了切換伺服器而清除的 app 內登入是哪一區；沒清除是 null。
-  final NetRegion? loggedOut;
 }
 
 /// 匯入分享進來的成績檔：null 是沒有檔案。`MaiApp` 一啟動就 listen，變成不是 null
@@ -306,10 +295,11 @@ class ImportNotifier extends Notifier<ImportState?> {
         'plays ${result.plays.inserted} new of ${result.plays.total}',
       );
       if (!ref.mounted) return;
-      final loggedOut = await _showRegion(result.region);
+      ref.invalidate(regionUserDataProvider(result.region));
+      // 切到那一區，首頁才會顯示剛匯入的資料。兩區的登入都不受影響。
+      await ref.read(netRegionProvider.notifier).select(result.region);
       if (!ref.mounted) return;
-      ref.invalidate(userDataProvider);
-      next = ImportDone(result, loggedOut: loggedOut);
+      next = ImportDone(result);
       outcome = '前一個檔案已經匯入完成。';
     } on SyncWriteException catch (e) {
       debugPrint('[import] not saved: $e');
@@ -329,16 +319,6 @@ class ImportNotifier extends Notifier<ImportState?> {
       _next = null;
       _receive(item, previous: outcome);
     }
-  }
-
-  /// 把目前的伺服器切到 [region]，首頁才會顯示剛匯入的資料。app 內登入著另一區時，
-  /// 伺服器跟著登入走，切不過去，所以先清除登入。回傳清除的是哪一區。
-  Future<NetRegion?> _showRegion(NetRegion region) async {
-    final session = ref.read(netSessionProvider)?.region;
-    final other = session == null || session == region ? null : session;
-    if (other != null) ref.read(netSessionProvider.notifier).clear();
-    await ref.read(netRegionProvider.notifier).select(region);
-    return other;
   }
 
   /// 匯入頁關掉了：忘掉這個檔案。正在寫的時候不能關。

@@ -13,6 +13,7 @@ class AppScreen extends StatelessWidget {
   const AppScreen({
     super.key,
     required this.title,
+    this.tag,
     this.trailing,
     required this.children,
     this.itemCount = 0,
@@ -21,6 +22,9 @@ class AppScreen extends StatelessWidget {
   }) : assert(itemCount == 0 || itemBuilder != null);
 
   final String title;
+
+  /// 緊接在標題右邊的小標籤（例如目前區域的 `Pill`）。
+  final Widget? tag;
 
   /// 標題列右側（例如首頁的同步按鈕）。
   final Widget? trailing;
@@ -46,12 +50,20 @@ class AppScreen extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: AppText.title.copyWith(color: colors.text),
-              ),
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: AppText.title.copyWith(color: colors.text),
+                    ),
+                  ),
+                ),
+                ?tag,
+              ],
             ),
           ),
           ?trailing,

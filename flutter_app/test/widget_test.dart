@@ -24,7 +24,8 @@ Finder _tab(String label) =>
 
 /// 直接回傳內容的 client（widget 測試裡不能真的連線）。[gate] 完成前都在等。
 class _FakeOtaClient extends OtaClient {
-  _FakeOtaClient(this.bodies, this.gate) : super(allowUrl: isHttpsOrLoopbackUrl);
+  _FakeOtaClient(this.bodies, this.gate)
+    : super(allowUrl: isHttpsOrLoopbackUrl);
 
   final Uint8List? Function(String path) bodies;
   final Future<void> gate;
@@ -115,7 +116,10 @@ void main() {
 
     final homeList = find.descendant(
       of: find.byType(HomeScreen),
-      matching: find.byType(Scrollable),
+      matching: find.byWidgetPredicate(
+        // 整頁的，不是玩家卡左右滑的那個
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ),
     );
     await tester.drag(homeList, const Offset(0, -600));
     await tester.pumpAndSettle();

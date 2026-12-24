@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/net/net_client.dart';
 import '../data/net/net_player_fetcher.dart';
 import '../data/net/net_player_parser.dart';
+import '../data/net/net_regions.dart';
+import '../data/net/net_session.dart';
 import '../data/sync/sync_writer.dart';
 import 'database_provider.dart';
 import 'import_provider.dart';
-import 'net_dump_provider.dart';
-import 'net_records_provider.dart';
+import 'net_job_provider.dart';
 import 'net_session_provider.dart';
 import 'user_data_provider.dart';
 
@@ -17,29 +18,44 @@ final netPlayerFetcherProvider = Provider<NetPlayerFetcher>(
   (ref) => HttpNetPlayerFetcher(),
 );
 
-/// 同步第一段（玩家資料）的結果，由 `netSyncProvider` 觸發：null 是還沒抓；loading／error／data。
+/// 某一區同步第一段（玩家資料）的結果，由 `netSyncProvider` 觸發：null 是還沒抓；loading／error／data。
 /// 錯誤是 [NetFetchException]（沒抓到）或 [SyncWriteException]（抓到但沒存進去）。
-/// 換 session（清除、重新登入）就回到 null。抓到就存進資料庫，玩家卡從
-/// [userDataProvider] 讀。
+/// 這一區換 session（清除、重新登入）就回到 null。抓到就存進資料庫，玩家卡從
+/// [regionUserDataProvider] 讀。
 final netPlayerProvider =
-    NotifierProvider<NetPlayerNotifier, AsyncValue<NetPlayer>?>(
-      NetPlayerNotifier.new,
-    );
+    NotifierProvider.family<
+      NetPlayerNotifier,
+      AsyncValue<NetPlayer>?,
+      NetRegion
+    >(NetPlayerNotifier.new);
 
 class NetPlayerNotifier extends Notifier<AsyncValue<NetPlayer>?> {
+  NetPlayerNotifier(this.region);
+
+  final NetRegion region;
+
   @override
   AsyncValue<NetPlayer>? build() {
-    ref.watch(netSessionProvider);
+    ref.watch(netSessionProvider(region));
     return null;
   }
 
-  /// 抓一次並存起來。沒登入、正在抓、或正在抓成績就什麼都不做（不重複、不並行送請求）。
-  Future<void> fetch() async {
-    final session = ref.read(netSessionProvider);
-    if (session == null || (state?.isLoading ?? false)) return;
-    if (ref.read(netRecordsProvider)?.running ?? false) return;
-    if (ref.read(netDumpProvider)?.running ?? false) return;
-    if (ref.read(importWritingProvider)) return;
+  /// 抓一次並存起來。沒登入、正在匯入、或哪一區正在抓（不並行送請求）就什麼都不做。
+  /// [job] 是這次抓取所屬的工作（由 `netSyncProvider` 帶進來）；沒給就自己開一件。
+  Future<void> fetch({NetJob? job}) async {
+    final session = ref.read(netSessionProvider(region));
+    if (session == null || ref.read(importWritingProvider)) return;
+    final jobs = ref.read(netJobProvider.notifier);
+    final own = job == null ? jobs.begin(region, NetJobKind.sync) : null;
+    if (job == null && own == null) return;
+    try {
+      await _fetch(session);
+    } finally {
+      if (own != null) jobs.end(own);
+    }
+  }
+
+  Future<void> _fetch(NetSession session) async {
     // 寫入期間換 session 的話 ref 就不能用了，但已經寫進去的還是要讓畫面更新。
     final container = ref.container;
     state = const AsyncLoading();
@@ -60,7 +76,8 @@ class NetPlayerNotifier extends Notifier<AsyncValue<NetPlayer>?> {
       );
     }
     // 抓的期間清除或重新登入了：結果屬於舊的 session，丟掉。
-    if (!ref.mounted || !identical(ref.read(netSessionProvider), session)) {
+    if (!ref.mounted ||
+        !identical(ref.read(netSessionProvider(region)), session)) {
       return;
     }
     if (result case AsyncData(value: final player)) {
@@ -71,7 +88,7 @@ class NetPlayerNotifier extends Notifier<AsyncValue<NetPlayer>?> {
           player: player,
           fetchedAt: DateTime.now(),
         );
-        container.invalidate(userDataProvider);
+        container.invalidate(regionUserDataProvider(session.region));
       } on SyncWriteException catch (e, st) {
         debugPrint('[sync] save player failed: $e');
         result = AsyncError<NetPlayer>(e, st);

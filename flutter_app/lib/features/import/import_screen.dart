@@ -11,7 +11,6 @@ import '../../domain/dates.dart';
 import '../../domain/rating_trend.dart';
 import '../../providers/import_provider.dart';
 import '../../providers/net_region_provider.dart';
-import '../../providers/net_session_provider.dart';
 import '../../widgets/widgets.dart';
 
 /// 匯入頁（`/import`，在分頁 shell 外面，全螢幕推上來）：收到分享進來的成績檔時由
@@ -181,8 +180,7 @@ class _PreviewCard extends ConsumerWidget {
     final file = state.file;
     final region = file.region;
     final busy = ref.watch(syncBusyProvider);
-    final session = ref.watch(netSessionProvider)?.region;
-    final switches = ref.watch(activeNetRegionProvider) != region;
+    final switches = ref.watch(netRegionProvider) != region;
     return AppCard(
       key: const Key('import-preview'),
       children: [
@@ -206,11 +204,7 @@ class _PreviewCard extends ConsumerWidget {
         ),
         for (final w in _warnings(state)) StatusLine.warning(message: w),
         if (switches && !state.writing)
-          Text(
-            '匯入後會切換到${region.label}。'
-            '${session == null ? '' : 'app 裡${session.label}的登入會清除。'}',
-            style: note,
-          ),
+          Text('匯入後會切換到${region.label}。', style: note),
         if (state.error case final error?) ...[
           StatusLine.error(
             key: const Key('import-error'),
@@ -325,11 +319,7 @@ class _DoneCard extends StatelessWidget {
           ),
         if (plays.unmatchedCount > 0)
           Text('有 ${plays.unmatchedCount} 筆遊玩紀錄對不到歌曲資料，照樣存著。', style: note),
-        Text(
-          '現在顯示$region的資料。'
-          '${state.loggedOut == null ? '' : 'app 裡${state.loggedOut!.label}的登入已經清除。'}',
-          style: note,
-        ),
+        Text('現在顯示$region的資料。', style: note),
         FilledButton(onPressed: onHome, child: const Text('看首頁')),
       ],
     );

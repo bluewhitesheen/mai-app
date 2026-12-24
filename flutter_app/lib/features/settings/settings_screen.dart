@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../data/net/net_regions.dart';
 import '../../domain/sessions.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/net_region_provider.dart';
@@ -13,16 +14,15 @@ import 'setting_row.dart';
 
 /// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料三組。
 ///
-/// 目前只有「登入並同步」有作用（進 `/sync`）；「歌曲資料」只顯示日期；其他列是之後的功能，
-/// 點了只顯示「之後加入」。列上的值是 app 現在實際的行為。
+/// 「伺服器」切換正在看的區域（跟首頁滑卡片一樣）；「登入並同步」進 `/sync`；「歌曲資料」
+/// 只顯示日期；其他列是之後的功能，點了只顯示「之後加入」。列上的值是 app 現在實際的行為。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
-    // 伺服器在同步頁選（T12b）；這列先只顯示，之後再決定要不要在這裡也能改。
-    final region = ref.watch(activeNetRegionProvider);
+    final region = ref.watch(netRegionProvider);
     final catalog = ref.watch(catalogMetaProvider);
     return AppScreen(
       title: '設定',
@@ -30,7 +30,11 @@ class SettingsScreen extends ConsumerWidget {
         _Group(
           title: '同步',
           rows: [
-            SettingRow.comingSoon(label: '伺服器', value: region.label),
+            SettingRow(
+              label: '伺服器',
+              value: region.label,
+              onTap: () => _pickRegion(context, ref, region),
+            ),
             SettingRow(
               label: '登入並同步',
               value: '開啟',
@@ -74,6 +78,23 @@ class SettingsScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+Future<void> _pickRegion(
+  BuildContext context,
+  WidgetRef ref,
+  NetRegion region,
+) async {
+  final regions = ref.read(netRegionProvider.notifier);
+  final picked = await showOptionSheet<NetRegion>(
+    context,
+    title: '伺服器',
+    options: [for (final r in NetRegion.values) PickerOption(r, r.label)],
+    value: region,
+    // 一列一個，像清單。
+    minOptionWidth: double.infinity,
+  );
+  if (picked != null) await regions.select(picked.$1);
 }
 
 /// 一組設定：卡片、標題、幾列 [SettingRow]。

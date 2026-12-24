@@ -103,7 +103,7 @@ void main() {
     final c = ProviderScope.containerOf(
       tester.element(find.byType(ChromeGuideScreen)),
     );
-    expect(c.read(activeNetRegionProvider), NetRegion.intl);
+    expect(c.read(netRegionProvider), NetRegion.intl);
   });
 
   testWidgets('360x640、字級 1.3 不溢出', (tester) async {

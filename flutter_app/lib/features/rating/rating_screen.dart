@@ -100,6 +100,7 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
       if (!d.hasRecords) {
         return AppScreen(
           title: 'Rating',
+          tag: Pill(label: d.region.label),
           children: [
             SyncPrompt(
               regionLabel: d.region.label,
@@ -112,8 +113,10 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
     }
     _computeIfChanged(records, snapshots);
     final rows = _view.rows;
+    final region = data?.value?.region;
     return AppScreen(
       title: 'Rating',
+      tag: region == null ? null : Pill(label: region.label),
       itemCount: rows.length,
       itemBuilder: (context, i) {
         final r = rows[i];

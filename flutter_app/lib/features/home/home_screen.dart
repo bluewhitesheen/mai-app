@@ -4,28 +4,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../data/net/net_regions.dart';
 import '../../domain/completion.dart';
 import '../../domain/dates.dart';
 import '../../domain/heatmap.dart';
 import '../../domain/rating.dart';
 import '../../domain/sessions.dart';
+import '../../providers/net_region_provider.dart';
+import '../../providers/net_sync_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'heatmap_card.dart';
 import 'latest_session_card.dart';
 import 'player_card.dart';
+import 'region_pager.dart';
 
-/// 首頁分頁（原型 `app/src/app/(tabs)/index.tsx`）：玩家卡、每日遊玩熱力圖、
-/// 最近一次遊玩。資料從 [userDataProvider] 讀；沒同步過成績時顯示
-/// [SyncPrompt]，引導去同步。
+/// 首頁分頁（原型 `app/src/app/(tabs)/index.tsx`）：每區一張玩家卡（[RegionPager]，
+/// 可以左右滑），下面是正在看的那一區的每日遊玩熱力圖和最近一次遊玩。資料從
+/// [regionUserDataProvider] 讀；沒同步過成績的那一區顯示 [SyncPrompt]，引導去同步。
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key, this.now, this.data});
+  const HomeScreen({super.key, this.now});
 
   /// 「今天」的基準；null 就用 [DateTime.now]。測試用。
   final DateTime? now;
-
-  /// 玩家資料；null 讀 [userDataProvider]。測試用。
-  final UserData? data;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,63 +34,186 @@ class HomeScreen extends ConsumerWidget {
     void openHistory() => context.go(AppRoutes.history);
     final trailing = _SyncIconButton(onPressed: openSync);
 
-    final async = data != null ? AsyncData(data!) : ref.watch(userDataProvider);
-    final d = async.value;
-    if (d == null) {
+    final region = ref.watch(viewedRegionProvider);
+    if (region == null) {
       return AppScreen(
         title: 'mai-app',
         trailing: trailing,
-        children: [
-          LoadingHint(
-            loading: !async.hasError,
-            text: async.hasError ? '讀取資料失敗，請重新開啟 app 再試一次' : '載入中…',
-          ),
-        ],
+        children: const [LoadingHint(loading: true, text: '載入中…')],
       );
     }
 
+    final async = ref.watch(regionUserDataProvider(region));
+    final d = async.value;
+    // 同步途中回到首頁：標明正在同步哪一區，跟正在看哪一區無關。
+    final syncing = NetRegion.values
+        .where((r) => ref.watch(netSyncProvider(r)))
+        .firstOrNull;
     final now = this.now ?? DateTime.now();
-    final sessions = splitSessions(d.plays);
-    final heatmap = buildHeatmap(d.plays, today: now);
-    final todayCount = dailyPlayCounts(d.plays)[dateOnly(now)] ?? 0;
-
     return AppScreen(
       title: 'mai-app',
       trailing: trailing,
       children: [
-        if (d.hasRecords || d.player != null)
-          PlayerCard(
-            player: d.player,
-            stats: d.hasRecords
-                ? PlayerStats(
-                    b50: computeB50(d.bestRecords),
-                    ap: apCompletion(d.bestRecords),
-                    sss: sssCompletion(d.charts, d.bestRecords),
-                  )
-                : null,
-            lastSync: d.lastSync,
-            now: now,
-            onSync: openSync,
-          ),
-        if (!d.hasRecords)
-          SyncPrompt(
-            regionLabel: d.region.label,
-            message: '登入 maimai DX NET 抓取成績後，這裡會顯示 Rating 和完成度。',
-            onSync: openSync,
-          ),
-        HeatmapCard(
-          heatmap: heatmap,
-          todayCount: todayCount,
-          totalCount: d.plays.length,
-          onOpenHistory: openHistory,
+        _PlayerCards(
+          region: region,
+          loading: async.isLoading,
+          now: now,
+          onSync: openSync,
         ),
-        if (sessions.isNotEmpty)
-          LatestSessionCard(
-            session: sessions.first,
-            now: now,
-            onTap: openHistory,
+        if (syncing != null)
+          Text(
+            '正在同步${syncing.label}…',
+            key: const Key('home-syncing'),
+            textAlign: TextAlign.center,
+            style: AppText.small.copyWith(
+              color: MaiColors.of(context).textSecondary,
+            ),
           ),
+        if (d != null) ..._activity(d, now, openSync, openHistory),
       ],
+    );
+  }
+
+  /// 玩家卡下面，[d] 那一區的內容。
+  List<Widget> _activity(
+    UserData d,
+    DateTime now,
+    VoidCallback onSync,
+    VoidCallback onOpenHistory,
+  ) {
+    final sessions = splitSessions(d.plays);
+    return [
+      // 只有玩家資料、沒有成績：卡片上是官方 Rating，這裡再引導去同步。
+      if (d.player != null && !d.hasRecords) _syncPrompt(d.region, onSync),
+      HeatmapCard(
+        heatmap: buildHeatmap(d.plays, today: now),
+        todayCount: dailyPlayCounts(d.plays)[dateOnly(now)] ?? 0,
+        totalCount: d.plays.length,
+        onOpenHistory: onOpenHistory,
+      ),
+      if (sessions.isNotEmpty)
+        LatestSessionCard(
+          session: sessions.first,
+          now: now,
+          onTap: onOpenHistory,
+        ),
+    ];
+  }
+}
+
+SyncPrompt _syncPrompt(NetRegion region, VoidCallback onSync) => SyncPrompt(
+  regionLabel: region.label,
+  message: '登入 maimai DX NET 抓取成績後，這裡會顯示 Rating 和完成度。',
+  onSync: onSync,
+);
+
+/// 兩區的玩家卡。正在看的那一區先讀，讀完才讀另一區，啟動時才不會被拖慢。
+class _PlayerCards extends ConsumerStatefulWidget {
+  const _PlayerCards({
+    required this.region,
+    required this.loading,
+    required this.now,
+    required this.onSync,
+  });
+
+  final NetRegion region;
+
+  /// [region] 的資料還在讀。
+  final bool loading;
+  final DateTime now;
+  final VoidCallback onSync;
+
+  @override
+  ConsumerState<_PlayerCards> createState() => _PlayerCardsState();
+}
+
+class _PlayerCardsState extends ConsumerState<_PlayerCards> {
+  /// 可以讀另一區了；之後就一直是 true。
+  bool _loadAll = false;
+
+  @override
+  Widget build(BuildContext context) {
+    _loadAll = _loadAll || !widget.loading;
+    return RegionPager(
+      region: widget.region,
+      onChanged: ref.read(netRegionProvider.notifier).select,
+      cardBuilder: (context, region) => _RegionCard(
+        region: region,
+        load: _loadAll || region == widget.region,
+        now: widget.now,
+        onSync: widget.onSync,
+      ),
+    );
+  }
+}
+
+/// 一區的卡片：有資料是 [PlayerCard]，沒同步過是 [SyncPrompt]。
+class _RegionCard extends ConsumerStatefulWidget {
+  const _RegionCard({
+    required this.region,
+    required this.load,
+    required this.now,
+    required this.onSync,
+  });
+
+  final NetRegion region;
+
+  /// false 就先不讀資料，顯示載入中。
+  final bool load;
+  final DateTime now;
+  final VoidCallback onSync;
+
+  @override
+  ConsumerState<_RegionCard> createState() => _RegionCardState();
+}
+
+class _RegionCardState extends ConsumerState<_RegionCard> {
+  /// 上次計算用的資料（換了才重算，滑動切換時不重算）。
+  UserData? _data;
+  PlayerStats? _stats;
+
+  PlayerStats? _statsOf(UserData d) {
+    if (identical(d, _data)) return _stats;
+    _data = d;
+    return _stats = d.hasRecords
+        ? PlayerStats(
+            b50: computeB50(d.bestRecords),
+            ap: apCompletion(d.bestRecords),
+            sss: sssCompletion(d.charts, d.bestRecords),
+          )
+        : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final region = widget.region;
+    final async = widget.load
+        ? ref.watch(regionUserDataProvider(region))
+        : const AsyncLoading<UserData>();
+    final d = async.value;
+    if (d == null) {
+      final failed = async.hasError;
+      return AppCard(
+        children: [
+          LoadingHint(
+            loading: !failed,
+            text: failed
+                ? '讀取${region.label}的資料失敗，請重新開啟 app 再試一次'
+                : '載入${region.label}的資料…',
+          ),
+        ],
+      );
+    }
+    if (d.player == null && !d.hasRecords) {
+      return _syncPrompt(region, widget.onSync);
+    }
+    return PlayerCard(
+      region: region,
+      player: d.player,
+      stats: _statsOf(d),
+      lastSync: d.lastSync,
+      now: widget.now,
+      onSync: widget.onSync,
     );
   }
 }

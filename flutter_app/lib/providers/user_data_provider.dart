@@ -56,16 +56,17 @@ class UserData {
       ratingSnapshots.isEmpty ? null : ratingSnapshots.last.takenAt;
 }
 
-/// 從資料庫讀目前地區（[activeNetRegionProvider]）的使用者資料。沒同步過就是
-/// 空的（[UserData.hasRecords] 是 false）。
+/// 從資料庫讀某一區的使用者資料。沒同步過就是空的（[UserData.hasRecords] 是
+/// false）。
 ///
-/// 同步寫完資料庫之後要 invalidate 這個 provider。
-final userDataProvider = FutureProvider<UserData>((ref) async {
+/// 寫進資料庫之後，要 invalidate 寫入的那一區（不一定是正在看的那一區）。
+final regionUserDataProvider = FutureProvider.family<UserData, NetRegion>((
+  ref,
+  region,
+) async {
   final db = ref.watch(appDatabaseProvider);
-  await ref.watch(netRegionReadyProvider.future);
-  final region = ref.watch(activeNetRegionProvider);
   // 成績要 join 目錄才知道定數，等啟動匯入做完（regionChartsProvider 會等）再讀。
-  final charts = await ref.watch(regionChartsProvider.future);
+  final charts = await ref.watch(regionChartsProvider(region).future);
   final byKey = {for (final c in charts) c.id: c};
   final profile = await db.userDao.playerProfile(region);
   final rows = await db.recordsDao.bestRecordsWithCharts(region);
@@ -81,3 +82,14 @@ final userDataProvider = FutureProvider<UserData>((ref) async {
     ratingSnapshots: List.unmodifiable(snapshots.map(ratingSnapshotOf)),
   );
 }, retry: (_, _) => null);
+
+/// 正在看的那一區（[viewedRegionProvider]）的使用者資料。
+///
+/// 不是 `FutureProvider`：那樣換區時 `value` 會先留著前一區的資料。這裡換區就馬上
+/// 換成那一區的狀態，沒讀過就是載入中，不會拿到另一區的。
+final userDataProvider = Provider<AsyncValue<UserData>>((ref) {
+  final region = ref.watch(viewedRegionProvider);
+  return region == null
+      ? const AsyncLoading()
+      : ref.watch(regionUserDataProvider(region));
+});

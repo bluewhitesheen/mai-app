@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/net/net_regions.dart';
@@ -82,7 +83,10 @@ void main() {
         [OtaCheckStatus.failed, OtaCheckStatus.notDue, null][i],
         reason: bad,
       );
-      expect(await c.read(regionChartsProvider.future), isNotEmpty);
+      expect(
+        await c.read(regionChartsProvider(NetRegion.intl).future),
+        isNotEmpty,
+      );
     }
   });
 
@@ -223,8 +227,8 @@ void main() {
 
     final c = container();
     final lostValue = <Object>[];
-    for (final p in [
-      regionChartsProvider,
+    for (final p in <ProviderListenable<AsyncValue<Object?>>>[
+      regionChartsProvider(NetRegion.intl),
       catalogMetaProvider,
       userDataProvider,
     ]) {
@@ -240,16 +244,16 @@ void main() {
       (await c.read(catalogMetaProvider.future))!.dataVersion,
       sample.dataVersion,
     );
-    expect(titleIn(await c.read(userDataProvider.future)), 'Saika');
+    expect(titleIn(await readUserData(c)), 'Saika');
 
     gate.complete();
     expect((await result)!.status, OtaCheckStatus.imported);
     final meta = (await c.read(catalogMetaProvider.future))!;
     expect((meta.dataVersion, meta.sourceDate), ('new', '2026-12-19'));
-    final charts = await c.read(regionChartsProvider.future);
+    final charts = await c.read(regionChartsProvider(NetRegion.intl).future);
     expect(charts.where((x) => x.title == 'saika'), isNotEmpty);
     expect(charts.where((x) => x.title == 'Saika'), isEmpty);
-    final user = await c.read(userDataProvider.future);
+    final user = await readUserData(c);
     expect(titleIn(user), 'saika');
     expect(user.charts, same(charts));
     expect(lostValue, isEmpty);

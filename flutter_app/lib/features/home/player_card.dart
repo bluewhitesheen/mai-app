@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../data/net/net_regions.dart';
 import '../../domain/completion.dart';
 import '../../domain/dates.dart';
 import '../../domain/player.dart';
@@ -16,7 +17,7 @@ class PlayerStats {
   final Completion sss;
 }
 
-/// 首頁的玩家卡：頭像、名稱、稱號、DX Rating（新曲／舊曲）、
+/// 首頁的玩家卡：頭像、名稱、區域、稱號、DX Rating（新曲／舊曲）、
 /// AP 以上與 SSS 以上兩個統計、上次同步時間與「立即同步」。
 ///
 /// 玩家資料和成績是分開抓的，可能只有其中一個：
@@ -26,6 +27,7 @@ class PlayerStats {
 class PlayerCard extends StatelessWidget {
   const PlayerCard({
     super.key,
+    required this.region,
     required this.player,
     required this.stats,
     required this.lastSync,
@@ -33,6 +35,8 @@ class PlayerCard extends StatelessWidget {
     required this.onSync,
   });
 
+  /// 這張卡是哪一區的帳號。
+  final NetRegion region;
   final Player? player;
   final PlayerStats? stats;
 
@@ -72,7 +76,15 @@ class PlayerCard extends StatelessWidget {
                       color: colors.text,
                     ),
                   ),
-                  if (player?.title case final title?) Pill(label: title),
+                  // 稱號太長就換到下一行。
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      Pill(label: region.label),
+                      if (player?.title case final title?) Pill(label: title),
+                    ],
+                  ),
                 ],
               ),
             ),

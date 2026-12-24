@@ -42,6 +42,7 @@ class HistoryScreen extends ConsumerWidget {
 
     return AppScreen(
       title: '紀錄',
+      tag: Pill(label: d.region.label),
       // 場次可能很多（真資料會累積好幾年），用 lazy 清單。
       itemCount: sessions.length,
       itemBuilder: (context, i) => Padding(

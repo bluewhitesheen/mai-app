@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/net/net_client.dart';
 import '../data/net/net_playlog_fetcher.dart';
 import '../data/net/net_records_fetcher.dart';
+import '../data/net/net_regions.dart';
 import '../data/net/net_session.dart';
 import '../data/sync/sync_writer.dart';
 import 'catalog_provider.dart';
 import 'database_provider.dart';
 import 'import_provider.dart';
-import 'net_dump_provider.dart';
+import 'net_job_provider.dart';
 import 'net_player_provider.dart';
 import 'net_session_provider.dart';
 import 'user_data_provider.dart';
@@ -103,33 +104,46 @@ class NetRecordsState {
   );
 }
 
-/// 同步第二段（成績），由 `netSyncProvider` 觸發：null 是還沒抓。五個難度都抓完才寫進資料庫
+/// 某一區同步第二段（成績），由 `netSyncProvider` 觸發：null 是還沒抓。五個難度都抓完才寫進資料庫
 /// （[writeSyncedRecords]），中途出錯或取消就不寫。成績存好之後接著抓最近遊玩紀錄
-/// （[NetRecordsState.plays]），分開寫、分開回報。換 session（清除、重新登入）就回到
-/// null，正在抓的也不再送下一個請求。
+/// （[NetRecordsState.plays]），分開寫、分開回報。這一區換 session（清除、重新登入）
+/// 就回到 null，正在抓的也不再送下一個請求。
 final netRecordsProvider =
-    NotifierProvider<NetRecordsNotifier, NetRecordsState?>(
+    NotifierProvider.family<NetRecordsNotifier, NetRecordsState?, NetRegion>(
       NetRecordsNotifier.new,
     );
 
 class NetRecordsNotifier extends Notifier<NetRecordsState?> {
+  NetRecordsNotifier(this.region);
+
+  final NetRegion region;
+
   @override
   NetRecordsState? build() {
-    ref.watch(netSessionProvider);
+    ref.watch(netSessionProvider(region));
     return null;
   }
 
-  /// 抓一次並存起來。沒登入、正在抓、或正在抓玩家資料（不並行送請求）就什麼都不做。
-  Future<void> fetch() async {
-    final session = ref.read(netSessionProvider);
-    if (session == null || (state?.running ?? false)) return;
-    if (ref.read(netPlayerProvider)?.isLoading ?? false) return;
-    if (ref.read(netDumpProvider)?.running ?? false) return;
-    if (ref.read(importWritingProvider)) return;
+  /// 抓一次並存起來。沒登入、正在匯入、或哪一區正在抓（不並行送請求）就什麼都不做。
+  /// [job] 是這次抓取所屬的工作（由 `netSyncProvider` 帶進來）；沒給就自己開一件。
+  Future<void> fetch({NetJob? job}) async {
+    final session = ref.read(netSessionProvider(region));
+    if (session == null || ref.read(importWritingProvider)) return;
+    final jobs = ref.read(netJobProvider.notifier);
+    final own = job == null ? jobs.begin(region, NetJobKind.sync) : null;
+    if (job == null && own == null) return;
+    try {
+      await _fetch(session);
+    } finally {
+      if (own != null) jobs.end(own);
+    }
+  }
 
+  Future<void> _fetch(NetSession session) async {
     // 抓的期間清除或重新登入了：之後的結果屬於舊的 session，丟掉。
     bool stale() =>
-        !ref.mounted || !identical(ref.read(netSessionProvider), session);
+        !ref.mounted ||
+        !identical(ref.read(netSessionProvider(region)), session);
 
     // 寫入期間換 session 的話 ref 就不能用了，但已經寫進去的還是要讓畫面更新。
     final container = ref.container;
@@ -186,7 +200,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
         pages: result.pages,
         syncedAt: DateTime.now(),
         // 只用這次登入抓到的，不拿資料庫裡以前的。
-        officialRating: ref.read(netPlayerProvider)?.value?.rating,
+        officialRating: ref.read(netPlayerProvider(region))?.value?.rating,
         isCancelled: stale,
       );
       debugPrint(
@@ -201,7 +215,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
       for (final MapEntry(key: category, value: count) in categories.entries) {
         debugPrint('[sync] unmatched category: "$category" x$count');
       }
-      container.invalidate(userDataProvider);
+      container.invalidate(regionUserDataProvider(session.region));
     } on SyncWriteException catch (e) {
       debugPrint('[sync] records: not saved: $e');
       saveError = e;
@@ -252,7 +266,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
         '[sync] playlog: ${saved.inserted} new of ${saved.total}, '
         '${saved.unmatchedCount} unmatched, ${saved.utageCount} utage',
       );
-      container.invalidate(userDataProvider);
+      container.invalidate(regionUserDataProvider(session.region));
       return NetPlaysState(saved: saved);
     } on NetFetchException catch (e) {
       debugPrint('[sync] playlog failed: $e');

@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/net/net_regions.dart';
 import 'database_provider.dart';
-import 'net_session_provider.dart';
 
-/// 同步頁選的伺服器（未登入時，登入頁用這個開）。存在資料庫的
-/// `app_settings`，重開 app 還在；沒存過是 [defaultNetRegion]。
+/// 正在看哪一區的卡片，所有畫面都跟著它。只由使用者的選擇決定（首頁、同步頁、設定頁
+/// 切換，或匯入檔案），登入、清除登入都不會改變它。存在資料庫的 `app_settings`，
+/// 重開 app 還在；沒存過是 [defaultNetRegion]。
 ///
-/// 啟動時先是預設值，讀到存下來的值才換過去。要等讀完再用的地方
-/// （例如讀使用者資料）先等 [netRegionReadyProvider]。
+/// 啟動時先是預設值，讀到存下來的值才換過去。要顯示某一區資料的地方用
+/// [viewedRegionProvider]，才不會先閃出預設那一區。
 final netRegionProvider = NotifierProvider<NetRegionNotifier, NetRegion>(
   NetRegionNotifier.new,
 );
@@ -58,9 +58,9 @@ final netRegionReadyProvider = FutureProvider<void>(
   (ref) => ref.watch(netRegionProvider.notifier).restored,
 );
 
-/// 現在實際用的伺服器：已登入就是 session 的區域（登入中不能切換），
-/// 沒登入就是同步頁選的那個。
-final activeNetRegionProvider = Provider<NetRegion>(
-  (ref) =>
-      ref.watch(netSessionProvider)?.region ?? ref.watch(netRegionProvider),
+/// 正在看的區域；上次選的還沒讀完（剛啟動）是 null。
+final viewedRegionProvider = Provider<NetRegion?>(
+  (ref) => ref.watch(netRegionReadyProvider).isLoading
+      ? null
+      : ref.watch(netRegionProvider),
 );
