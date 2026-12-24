@@ -27,7 +27,7 @@ class RegionPlayStats {
 
 /// 某一區的遊玩次數，單曲頁用。
 ///
-/// 跟 `regionUserDataProvider` 分開：抓遊玩次數時每 2 秒存一頁，不能每頁都重讀全部成績。
+/// 跟 `regionUserDataProvider` 分開：抓遊玩次數時不到 1 秒就存一頁，不能每頁都重讀全部成績。
 /// 第一次讀整區，之後存好一頁就用 [PlayStatsNotifier.pageSaved] 直接換掉那一首，不重讀
 /// 資料庫。只看一個譜面時用 `select`，別首更新才不會重建畫面。
 final playStatsProvider =

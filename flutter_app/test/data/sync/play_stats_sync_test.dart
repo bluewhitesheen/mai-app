@@ -104,13 +104,14 @@ void main() {
 
   const songs = ['Fraq', 'Saika', 'TRUST', 'Trust', '\u3000'];
 
-  test('一次抓完：先抓 MASTER 清單，再依序抓；每個請求間隔 2 秒；最後關連線', () async {
+  test('一次抓完：先抓 MASTER 清單，再依序抓；單曲頁間隔 0.5 秒；最後關連線', () async {
     await played(songs);
     final r = await run();
     expectResult(r, PlayStatsStop.finished, done: 5);
     expect(site.requests.first, 'list 99 3');
     expect(site.details, ['Fraq', 'Saika', 'TRUST', 'Trust', '\u3000']);
-    expect(clock.waits, List.filled(5, netRecordPageInterval));
+    expect(clock.waits, List.filled(5, playStatsPageInterval));
+    expect(playStatsPageInterval, const Duration(milliseconds: 500));
     expect(site.closed, 1);
     expect(await saved(), songs.toSet());
     expect(progress.first.total, 5);
@@ -122,12 +123,12 @@ void main() {
     expect(site.requests, isEmpty);
   });
 
-  test('同步的最後一段：用剛抓到的清單，不再抓；第一頁之前也等 2 秒', () async {
+  test('同步的最後一段：用剛抓到的清單，不再抓；第一頁之前也等', () async {
     final rows = await played(songs);
     final r = await run(listed: rows, timeLimit: playStatsSyncLimit);
     expectResult(r, PlayStatsStop.finished, done: 5);
     expect(site.requests.where((x) => x.startsWith('list')), isEmpty);
-    expect(clock.waits, hasLength(5));
+    expect(clock.waits, List.filled(5, playStatsPageInterval));
   });
 
   test('一首歌列了好幾個難度：只抓一次', () async {
@@ -144,8 +145,11 @@ void main() {
 
   test('時間上限：剛好到就不再送；沒抓到的下次接著抓', () async {
     final rows = await played(songs);
-    // 每首 2 秒間隔、不花時間：第 3 首等完剛好 6 秒
-    final r = await run(listed: rows, timeLimit: const Duration(seconds: 6));
+    // 每首 0.5 秒間隔、不花時間：第 3 首等完剛好 1.5 秒
+    final r = await run(
+      listed: rows,
+      timeLimit: const Duration(milliseconds: 1500),
+    );
     expectResult(r, PlayStatsStop.timeUp, done: 2, remaining: 3);
     expect(site.details, ['Fraq', 'Saika']);
     expect(r.errorMessage, isNull);
@@ -154,7 +158,7 @@ void main() {
     site.requests.clear();
     final next = await run(
       listed: rows,
-      timeLimit: const Duration(seconds: 6, milliseconds: 1),
+      timeLimit: const Duration(milliseconds: 1501),
     );
     expectResult(next, PlayStatsStop.finished, done: 3);
     expect(site.details, ['TRUST', 'Trust', '\u3000']);
@@ -418,16 +422,18 @@ void main() {
 
   test('一份清單最多用 3 分鐘，超過就重抓一份', () async {
     await played(songs);
-    // 每個請求 58 秒＋間隔 2 秒 = 1 分鐘
+    // 每個請求 59.5 秒＋間隔 0.5 秒 = 1 分鐘
     site = FakeMusicDetailSource(
       clock: clock,
-      requestTime: const Duration(seconds: 58),
+      requestTime: const Duration(milliseconds: 59500),
     )..list = site.list;
     expectResult(await run(), PlayStatsStop.finished, done: 5);
     expect(
       [for (final r in site.requests) r.split(' ').first],
       ['list', 'detail', 'detail', 'detail', 'list', 'detail', 'detail'],
     );
+    // 成績清單很大，之前照樣等 2 秒
+    expect(clock.waits[3], netRecordPageInterval);
   });
 
   test('兩區分開：抓國際版不動日版', () async {
@@ -493,7 +499,7 @@ void main() {
       site.list = (_) => [listRow('Saika', category: 'GAME＆VARIETY')];
       await refresh('Saika');
       expect(site.requests, ['list 104 3', 'detail Saika|GAME＆VARIETY|dx']);
-      expect(clock.waits, [netRecordPageInterval]);
+      expect(clock.waits, [playStatsPageInterval]);
       expect(steps, [PlayStatsRefreshStep.list, PlayStatsRefreshStep.detail]);
       expect(await saved(), {'Saika'});
       expect(site.closed, 1);
@@ -573,8 +579,8 @@ void main() {
     });
   });
 
-  test('預估時間：一首約 2.4 秒', () {
-    expect(estimatePlayStatsTime(1500), const Duration(hours: 1));
+  test('預估時間：一首約 0.75 秒', () {
+    expect(estimatePlayStatsTime(1600), const Duration(minutes: 20));
   });
 
   test('idx 不進資料庫', () async {

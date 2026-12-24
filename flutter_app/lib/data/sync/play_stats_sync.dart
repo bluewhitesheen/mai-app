@@ -1,6 +1,7 @@
 /// 抓遊玩次數的流程（T24c）：挑要抓的歌、依序開單曲頁、每頁抓完就存。
 ///
-/// - 依序抓，每個請求之間等 [netRecordPageInterval]，不並行、不重試。
+/// - 依序抓，不並行、不重試。單曲頁之前等 [playStatsPageInterval]，成績清單之前等
+///   [netRecordPageInterval]。
 /// - 每頁抓完就寫進資料庫，隨時停下來都不會白抓，下次從剩下的接著來。
 /// - 登入失效、連不上、伺服器異常就停。單一首讀不懂就記下來跳過（隔
 ///   [playStatsSkipFor] 才再試），連續 [playStatsMaxUnreadable] 首讀不懂就停，當作官方
@@ -27,19 +28,23 @@ import '../songs/catalog.dart';
 import '../songs/song_matcher.dart';
 import 'sync_writer.dart';
 
+/// 抓單曲頁之前等多久（上一個回應收完才開始算）。一頁只有約 25 KB，所以比成績清單的
+/// [netRecordPageInterval] 短。
+const Duration playStatsPageInterval = Duration(milliseconds: 500);
+
 /// 同步最後補遊玩次數，最多花多久。時間到就不再送新的請求。
 const Duration playStatsSyncLimit = Duration(minutes: 3);
 
 /// 一次抓完時，一份成績清單最多用多久，超過就重抓一份。跟 [playStatsSyncLimit] 一樣長，
-/// 這樣兩種抓法對 `idx` 能放多久的假設相同。每首約 2.2 秒，所以一份約用 80 首。
+/// 這樣兩種抓法對 `idx` 能放多久的假設相同。每首約 0.7 秒，所以一份約用 250 首。
 const Duration playStatsListMaxAge = playStatsSyncLimit;
 
 /// 連續幾首讀不懂就停。
 const int playStatsMaxUnreadable = 3;
 
-/// 預估抓 [songs] 首要多久：一頁約 2.2 秒，加上每 80 首左右重抓一次清單。
+/// 預估抓 [songs] 首要多久：一頁約 0.7 秒，加上每 250 首左右重抓一次清單。
 Duration estimatePlayStatsTime(int songs) =>
-    Duration(milliseconds: songs * 2400);
+    Duration(milliseconds: songs * 750);
 
 /// 全部類別的 MASTER 清單。每首歌的每種譜面都有 MASTER，沒玩過的也列出來、也有 `idx`，
 /// 所以抓這一頁就夠開全部的單曲頁。
@@ -227,8 +232,8 @@ Future<PlayStatsRunResult> fetchPlayStats(
   final pace = _Pace(wait, waitFirst: listed != null);
 
   /// 等到可以送下一個請求；不能再送了就回原因。
-  Future<PlayStatsStop?> next() async {
-    await pace.next();
+  Future<PlayStatsStop?> next(Duration interval) async {
+    await pace.next(interval);
     if (stopRequested() || isCancelled()) return PlayStatsStop.stopped;
     if (deadline != null && !now().isBefore(deadline)) {
       return PlayStatsStop.timeUp;
@@ -258,7 +263,9 @@ Future<PlayStatsRunResult> fetchPlayStats(
           (listedAt == null ||
               now().difference(listedAt) >= playStatsListMaxAge)) {
         report(loadingList: true);
-        if (await next() case final stop?) return result(stop);
+        if (await next(netRecordPageInterval) case final stop?) {
+          return result(stop);
+        }
         source ??= await open();
         songs = _listedSongs(await source.fetchList(_masterList), matcher);
         listedAt = now();
@@ -291,7 +298,9 @@ Future<PlayStatsRunResult> fetchPlayStats(
         await skip();
         continue;
       }
-      if (await next() case final stop?) return result(stop);
+      if (await next(playStatsPageInterval) case final stop?) {
+        return result(stop);
+      }
       source ??= await open();
       final detail = await _fetchDetail(
         source,
@@ -392,7 +401,7 @@ Future<void> refreshPlayStats(
     onStep?.call(PlayStatsRefreshStep.list);
     NetRecord? song;
     for (final spec in lists) {
-      await pace.next();
+      await pace.next(netRecordPageInterval);
       if (isCancelled()) return;
       try {
         final records = await source.fetchList(spec);
@@ -412,7 +421,7 @@ Future<void> refreshPlayStats(
     if (song == null) throw const PlayStatsNotListedException();
 
     onStep?.call(PlayStatsRefreshStep.detail);
-    await pace.next();
+    await pace.next(playStatsPageInterval);
     if (isCancelled()) return;
     final detail = await _fetchDetail(
       source,
@@ -442,15 +451,15 @@ Future<void> refreshPlayStats(
   }
 }
 
-/// 每個請求之間等 [netRecordPageInterval]，第一個之前不等（除非 [waitFirst]）。
+/// 每個請求之前等一下，第一個之前不等（除非 [waitFirst]）。
 class _Pace {
   _Pace(this._wait, {bool waitFirst = false}) : _needsWait = waitFirst;
 
   final Future<void> Function(Duration) _wait;
   bool _needsWait;
 
-  Future<void> next() async {
-    if (_needsWait) await _wait(netRecordPageInterval);
+  Future<void> next(Duration interval) async {
+    if (_needsWait) await _wait(interval);
     _needsWait = true;
   }
 }
