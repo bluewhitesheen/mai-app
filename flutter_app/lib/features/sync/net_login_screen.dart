@@ -48,6 +48,28 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
   /// 網址，`getUrl()` 卻是 null（實機實測），所以 [_retry] 先用這個。
   WebUri? _lastStopUrl;
 
+  /// 該關了，但上面蓋著別的頁，等回到最上面再關（見 [_close]）。
+  bool _closing = false;
+
+  /// 關掉這一頁。`context.pop()` 關的是最上面那一頁，而登入完成時上面可能蓋著
+  /// 匯入頁（收到分享時 `MaiApp` 推上來的），所以不在最上面就先記著，等
+  /// [didChangeDependencies] 看到這一頁回到最上面再關。
+  void _close() {
+    _closing = !(ModalRoute.isCurrentOf(context) ?? true);
+    if (!_closing) context.pop();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (!_closing || !current) return;
+    // 正在 build，不能馬上換頁。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _closing) _close();
+    });
+  }
+
   Future<void> _onLoadStop(
     InAppWebViewController controller,
     WebUri? url,
@@ -94,7 +116,7 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
             loggedInAt: DateTime.now(),
           ),
         );
-    context.pop();
+    _close();
   }
 
   void _onReceivedError(
@@ -157,7 +179,7 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
       await controller.goBack();
       return;
     }
-    if (mounted) context.pop();
+    if (mounted) _close();
   }
 
   /// 錯誤畫面的「重試」和右上的重新整理。
@@ -193,7 +215,7 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
           leading: IconButton(
             icon: const Icon(Icons.close),
             tooltip: '取消',
-            onPressed: () => context.pop(),
+            onPressed: _close,
           ),
           // 標題放不下伺服器名稱，同步頁已經寫了是哪一版。
           title: const Text('登入 maimai DX NET'),

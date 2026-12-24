@@ -1,5 +1,6 @@
 /// App 的路由：5 個分頁（[StatefulShellRoute.indexedStack]，各分頁的
-/// Navigator 和捲動位置會保留），外加 shell 外面、全螢幕推上去的 `/sync`。
+/// Navigator 和捲動位置會保留），外加 shell 外面、全螢幕推上去的 `/sync` 和
+/// `/import`。
 ///
 /// 從 Expo 原型的 `app/src/app/_layout.tsx`、`(tabs)/_layout.tsx` 移植。
 library;
@@ -11,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/net/net_regions.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/import/chrome_guide_screen.dart';
+import '../features/import/import_screen.dart';
 import '../features/rating/rating_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/songs/songs_screen.dart';
@@ -32,6 +35,13 @@ abstract final class AppRoutes {
   /// 同步頁裡開的 WebView 登入頁（[NetLoginScreen]）。要指定伺服器用
   /// [syncLoginFor]；沒帶 `region` 就是 [defaultNetRegion]。
   static const syncLogin = '/sync/login';
+
+  /// 用 Chrome 書籤匯出的教學頁（[ChromeGuideScreen]）。
+  static const syncChrome = '/sync/chrome';
+
+  /// 確認並匯入分享進來的成績檔（[ImportScreen]），在分頁 shell 外面。收到檔案時由
+  /// `MaiApp` 自動打開，其他地方不要開。
+  static const importFile = '/import';
 
   /// [syncLogin] 的 query 參數名稱，值是 [NetRegion.name]。
   static const regionParam = 'region';
@@ -88,7 +98,21 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
             builder: (context, state) =>
                 NetLoginScreen(region: AppRoutes.regionOf(state.uri)),
           ),
+          GoRoute(
+            path: 'chrome',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const ChromeGuideScreen(),
+          ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.importFile,
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) => MaterialPage(
+          key: state.pageKey,
+          fullscreenDialog: true,
+          child: const ImportScreen(),
+        ),
       ),
     ],
   );

@@ -8,6 +8,7 @@ import '../data/net/net_session.dart';
 import '../data/sync/sync_writer.dart';
 import 'catalog_provider.dart';
 import 'database_provider.dart';
+import 'import_provider.dart';
 import 'net_dump_provider.dart';
 import 'net_player_provider.dart';
 import 'net_session_provider.dart';
@@ -124,6 +125,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
     if (session == null || (state?.running ?? false)) return;
     if (ref.read(netPlayerProvider)?.isLoading ?? false) return;
     if (ref.read(netDumpProvider)?.running ?? false) return;
+    if (ref.read(importWritingProvider)) return;
 
     // 抓的期間清除或重新登入了：之後的結果屬於舊的 session，丟掉。
     bool stale() =>

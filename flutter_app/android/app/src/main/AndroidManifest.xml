@@ -10,7 +10,7 @@
          其他網域照預設。原因、指紋、到期日和移除時機見 res/xml/network_security_config.xml。 -->
 
     <application
-        android:label="mai_app"
+        android:label="mai-app"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true"
@@ -39,6 +39,32 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- 接收 Chrome 匯出書籤分享來的檔案，放進收件匣後打開 MainActivity，自己沒有畫面。
+             分享選單的主要名稱用上面 application 的 label，這裡的 label 是副標題。書籤的
+             面板叫玩家選「mai-app」，都要一致。
+
+             documentLaunchMode="always"：每次分享都是自己的一個 task，跟 Chrome 給的
+             NEW_DOCUMENT＋MULTIPLE_TASK 一樣，其他 app 分享時也不會塞進它們的 task。
+             不要改成 "never"：會去找現有的 task，前一次還沒收完時，後一次會被丟掉。
+             taskAffinity 空字串：MainActivity 不會被放進這個 task。
+             excludeFromRecents、autoRemoveFromRecents：最近使用的 app 清單不會多一個空白項目。
+             configChanges：複製到一半轉向時不用重來。 -->
+        <activity
+            android:name=".ShareReceiverActivity"
+            android:exported="true"
+            android:label="mai-app"
+            android:documentLaunchMode="always"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

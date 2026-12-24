@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'providers/catalog_provider.dart';
+import 'providers/import_provider.dart';
 import 'providers/ota_provider.dart';
 
 Future<void> main() async {
@@ -31,6 +32,13 @@ class MaiApp extends ConsumerWidget {
     ref.listen(catalogImportProvider, (_, _) {});
     // 內建的匯入完再看有沒有更新的歌曲資料（每天最多一次，也在背景）。
     ref.listen(otaCheckProvider, (_, _) {});
+    // 收到分享進來的成績檔就打開匯入頁（app 可能就是被分享打開的）。匯入頁開著時
+    // 狀態不會是 null，又收到新檔只換內容，不會再開一頁。
+    ref.listen(importProvider, (previous, next) {
+      if (previous == null && next != null) {
+        ref.read(routerProvider).push(AppRoutes.importFile);
+      }
+    });
     return MaterialApp.router(
       title: 'mai-app',
       debugShowCheckedModeBanner: false,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,8 @@ import '../../widgets/widgets.dart';
 /// （[netRecordsProvider]，成績存好後接著抓最近遊玩紀錄），抓完存進資料庫。兩個按鈕不會同時送請求。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
 /// 診斷版（[netDumpEnabledProvider]）多一個 [_DumpSection]。
+///
+/// 最下面是「在 Chrome 匯出」（[_ChromeExportCard]），給不能在 app 裡登入的玩家用。
 class SyncScreen extends ConsumerWidget {
   const SyncScreen({super.key});
 
@@ -61,8 +64,44 @@ class SyncScreen extends ConsumerWidget {
                 onClear: () => ref.read(netSessionProvider.notifier).clear(),
               ),
             const _RatingCompareCard(),
+            // 分享進來的檔案只有 Android 收得到。
+            if (defaultTargetPlatform == TargetPlatform.android)
+              const _ChromeExportCard(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 開教學頁（`/sync/chrome`）的入口。app 裡的 WebView 不能用 LINE、X、passkey
+/// 登入，這些玩家改從 Chrome 匯出。
+class _ChromeExportCard extends StatelessWidget {
+  const _ChromeExportCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: AppCard(
+        key: const Key('sync-chrome-export'),
+        children: [
+          Text(
+            '用 LINE、X 或 passkey 登入？',
+            style: AppText.heading.copyWith(color: colors.text),
+          ),
+          Text(
+            '這些方式不能在 app 裡登入。請改用手機的 Chrome 登入官網，'
+            '匯出成績後傳給 mai-app。',
+            style: AppText.small.copyWith(color: colors.textSecondary),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => context.push(AppRoutes.syncChrome),
+            icon: const Icon(Icons.ios_share),
+            label: const Text('在 Chrome 匯出'),
+          ),
+        ],
       ),
     );
   }
@@ -228,7 +267,7 @@ class _PlayerSection extends ConsumerWidget {
         switch (result) {
           null || AsyncLoading() => const SizedBox.shrink(),
           AsyncData(:final value) => _PlayerResult(player: value),
-          AsyncError(:final error) => _ErrorLine(
+          AsyncError(:final error) => StatusLine.error(
             key: const Key('sync-player-error'),
             message: switch (error) {
               NetFetchException(:final message) => message,
@@ -294,30 +333,6 @@ class _PlayerResult extends StatelessWidget {
   }
 }
 
-class _ErrorLine extends StatelessWidget {
-  const _ErrorLine({super.key, required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpacing.sm,
-      children: [
-        Icon(Icons.error_outline, size: 20, color: colors.negative),
-        Expanded(
-          child: Text(
-            message,
-            style: AppText.small.copyWith(color: colors.negative),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// 「抓取成績」按鈕、進度（第幾頁／共幾頁）、錯誤和每個難度抓到幾筆；
 /// 接著抓的最近遊玩紀錄另外顯示（[_PlaysResult]）。
 class _RecordsSection extends ConsumerWidget {
@@ -366,14 +381,14 @@ class _RecordsSection extends ConsumerWidget {
           ),
         ],
         if (state?.error case final error?)
-          _ErrorLine(
+          StatusLine.error(
             key: const Key('sync-records-error'),
             message:
                 '${error.message}'
                 '${state!.pages.isEmpty ? '' : '（已抓到 ${state.pages.length}／${state.total} 頁）'}',
           ),
         if (state?.saveError case final error?)
-          _ErrorLine(
+          StatusLine.error(
             key: const Key('sync-records-save-error'),
             message: error.message,
           ),
@@ -406,7 +421,7 @@ class _PlaysResult extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.sm,
         children: [
-          _ErrorLine(
+          StatusLine.error(
             key: const Key('sync-plays-error'),
             message:
                 '遊玩紀錄：'
@@ -495,7 +510,10 @@ class _DumpSection extends ConsumerWidget {
         ],
         if (result != null) ...[
           if (result.savedFiles.isEmpty)
-            const _ErrorLine(key: Key('sync-dump-empty'), message: '一頁都沒有存下來。')
+            const StatusLine.error(
+              key: Key('sync-dump-empty'),
+              message: '一頁都沒有存下來。',
+            )
           else
             Text(
               key: const Key('sync-dump-saved'),
@@ -504,7 +522,7 @@ class _DumpSection extends ConsumerWidget {
               style: detail.copyWith(color: colors.positive),
             ),
           for (final f in result.failures)
-            _ErrorLine(message: '${f.label}：${f.message}'),
+            StatusLine.error(message: '${f.label}：${f.message}'),
           if (result.stopped) Text('已停止，後面的頁沒有抓。', style: detail),
         ],
       ],
@@ -639,13 +657,13 @@ class _RatingCompareCard extends ConsumerWidget {
             'Rating 核對（${data.region.label}）',
             style: AppText.heading.copyWith(color: colors.text),
           ),
-          _CompareRow(label: '算出的 Rating', value: '$computed'),
-          _CompareRow(
+          ValueRow(label: '算出的 Rating', value: '$computed'),
+          ValueRow(
             label: '官方 Rating',
             value: player == null ? '還沒抓' : '${player.officialRating}',
           ),
           if (player != null)
-            _CompareRow(
+            ValueRow(
               label: '差值（算出 − 官方）',
               value: formatSignedDelta(computed - player.officialRating),
               color: computed == player.officialRating
@@ -665,36 +683,6 @@ class _RatingCompareCard extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _CompareRow extends StatelessWidget {
-  const _CompareRow({required this.label, required this.value, this.color});
-
-  final String label;
-  final String value;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    return Row(
-      spacing: AppSpacing.sm,
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: AppText.small.copyWith(color: colors.textSecondary),
-          ),
-        ),
-        Text(
-          value,
-          style: AppText.heading
-              .merge(AppText.number)
-              .copyWith(color: color ?? colors.text),
-        ),
-      ],
     );
   }
 }

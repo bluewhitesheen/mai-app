@@ -79,6 +79,8 @@ flutter:
     # 日版 maimaidx.jp 沒送的中繼憑證，dio 連日版時多信任這張
     # （lib/data/net/net_tls.dart）。跟 android/app/src/main/res/raw/ 那份逐位元組相同。
     - assets/certs/globalsign_gcc_r46_ov_tls_ca_2025.pem
+    # 匯出書籤，教學頁的「複製書籤程式碼」用（tool/bookmarklet/build.mjs 產生）。
+    - assets/bookmarklet.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

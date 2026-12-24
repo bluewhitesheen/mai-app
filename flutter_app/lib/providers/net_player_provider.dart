@@ -6,6 +6,7 @@ import '../data/net/net_player_fetcher.dart';
 import '../data/net/net_player_parser.dart';
 import '../data/sync/sync_writer.dart';
 import 'database_provider.dart';
+import 'import_provider.dart';
 import 'net_dump_provider.dart';
 import 'net_records_provider.dart';
 import 'net_session_provider.dart';
@@ -38,6 +39,7 @@ class NetPlayerNotifier extends Notifier<AsyncValue<NetPlayer>?> {
     if (session == null || (state?.isLoading ?? false)) return;
     if (ref.read(netRecordsProvider)?.running ?? false) return;
     if (ref.read(netDumpProvider)?.running ?? false) return;
+    if (ref.read(importWritingProvider)) return;
     // 寫入期間換 session 的話 ref 就不能用了，但已經寫進去的還是要讓畫面更新。
     final container = ref.container;
     state = const AsyncLoading();
