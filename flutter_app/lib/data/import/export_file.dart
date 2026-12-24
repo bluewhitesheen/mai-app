@@ -45,10 +45,10 @@ const int exportFileMaxJsonTokens = 1000;
 /// 8 萬個（一個譜面約 46 個）。
 const int exportFileMaxPageTags = 300 * 1000;
 
-/// 檔案裡 7 個頁面的 `path`，順序也要一樣。
+/// 檔案裡 8 個頁面的 `path`，順序也要一樣。
 final List<String> exportFilePaths = List.unmodifiable([
   netHomePagePath,
-  for (final spec in netRecordPages)
+  for (final spec in netAllRecordPages)
     '${Uri(path: netRecordListPath, queryParameters: spec.query)}',
   netPlaylogPath,
 ]);
@@ -96,7 +96,7 @@ class ExportFileException implements Exception {
       '這個 app 不支援這個匯出檔的版本。請更新 app，或重新複製書籤後再匯出一次。',
     ExportFileErrorKind.wrongSite => '這個檔案不是從 maimai DX NET 官網匯出的。',
     ExportFileErrorKind.missingPages =>
-      '檔案裡的頁面不完整。請回 Chrome 重新執行書籤，等 7 頁都抓完再傳。',
+      '檔案裡的頁面不完整。請回 Chrome 重新執行書籤，等 8 頁都抓完再傳。',
     ExportFileErrorKind.parse => '讀不懂${page?.label ?? '官方網頁的內容'}，官方網頁可能改版了。',
   };
 
@@ -114,20 +114,22 @@ class ExportFile {
     required this.player,
     required this.pages,
     required this.plays,
+    this.utageFailed = false,
   });
 
   final NetRegion region;
 
-  /// 7 頁都抓完的時間（UTC）。用玩家手機的時鐘，可能比現在晚。
+  /// 全部抓完的時間（UTC）。用玩家手機的時鐘，可能比現在晚。
   final DateTime exportedAt;
 
   final NetPlayer player;
 
-  /// 五個難度的成績，順序同 [netRecordPages]。
+  /// 一般難度和選填的宴，順序同 [netAllRecordPages]。
   final List<NetRecordPageResult> pages;
 
   /// 最近遊玩紀錄，新的在前；沒玩過是空的。
   final List<NetPlay> plays;
+  final bool utageFailed;
 
   /// 有成績（玩過）的筆數。
   int get playedCount => pages.fold(0, (n, p) => n + p.playedCount);
@@ -190,12 +192,29 @@ ExportFile _parse(Uint8List bytes) {
     paths.add(_field<String>(page, 'path'));
     html.add(_field<String>(page, 'html'));
   }
-  if (!listEquals(paths, exportFilePaths)) {
+  final legacy = [...exportFilePaths]..removeAt(exportFilePaths.length - 2);
+  if (!listEquals(paths, exportFilePaths) && !listEquals(paths, legacy)) {
     throw const ExportFileException(ExportFileErrorKind.missingPages);
   }
   html.forEach(_checkPageTags);
 
+  NetRecordPageResult? utage;
+  final hasUtage = paths.length == exportFilePaths.length;
+  if (hasUtage) {
+    try {
+      utage = NetRecordPageResult(
+        spec: netUtagePage,
+        records: parseNetRecordPage(
+          html[html.length - 2],
+          difficulty: netUtagePage.difficulty,
+        ).records,
+      );
+    } on FormatException {
+      debugPrint('[import] $utagePageWarning');
+    }
+  }
   return ExportFile(
+    utageFailed: hasUtage && utage == null,
     region: region,
     exportedAt: exportedAt,
     player: _parsePage(NetPageKind.player, () => parseNetPlayer(html.first)),
@@ -211,6 +230,7 @@ ExportFile _parse(Uint8List bytes) {
             ).records,
           ),
         ),
+      ?utage,
     ]),
     plays: _parsePage(NetPageKind.playlog, () => parseNetPlaylog(html.last)),
   );

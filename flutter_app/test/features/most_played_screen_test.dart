@@ -104,6 +104,32 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('最常玩只顯示一個宴徽章，另標 Buddy', (tester) async {
+    await _pump(
+      tester,
+      _counts,
+      charts: const [
+        Chart(
+          id: 'e',
+          songId: 'e',
+          title: '[協]ラグトレイン',
+          type: ChartType.utage,
+          difficulty: Difficulty.utage,
+          level: '13?',
+          constant: null,
+          isNew: false,
+          isBuddy: true,
+        ),
+      ],
+    );
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    expect(find.text('宴 13?'), findsOneWidget);
+    expect(find.text('宴'), findsNothing);
+    expect(find.text('Buddy'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('按次數、時間、譜面 id 排序，同歌跨類型與難度加總，略過未知譜面', () {
     for (final catalog in [_charts, _charts.reversed]) {
       final result = mostPlayed(catalog, _counts);

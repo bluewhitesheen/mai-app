@@ -144,7 +144,7 @@ class _ChromeGuideScreenState extends ConsumerState<ChromeGuideScreen> {
                     '它排在搜尋建議後面，大約第 7 筆。',
                     child: AddressBarSketch(name: bookmarkName),
                   ),
-                  const _Step('等 7 頁都抓完，大約 30 秒。這時不要切換 app 或關螢幕。'),
+                  const _Step('等 8 頁都抓完，大約 30 秒。這時不要切換 app 或關螢幕。'),
                   const _Step(
                     '按「傳到 mai-app」，在分享選單選 mai-app。'
                     '第一次可能找不到，把 app 那一列滑到最後，點「更多」再往下找。',

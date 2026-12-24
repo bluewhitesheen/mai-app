@@ -1,12 +1,12 @@
 /// 用登入 session 抓各難度的最佳成績（T14）。
 ///
 /// 抓的頁面：成績清單「依類別」的全部類別（`genre=99`），每個難度一頁，
-/// BASIC～Re:MASTER 共 5 頁（[netRecordPages]），**不抓宴**（`diff=10`）。
+/// BASIC～Re:MASTER 共 5 頁，最後抓宴（`diff=10`）。
 ///
 /// 規則：
 /// - 依序一頁一頁抓，**不並行、不重試**；兩個請求之間至少等
 ///   [netRecordPageInterval]（上一頁的回應收完才開始算）。
-/// - 中途登入失效或任何錯誤就停，回傳已抓到的頁面和錯誤
+/// - 宴解析失敗就略過，其他錯誤或登入失效就停，回傳已抓到的頁面和錯誤
 ///   （[NetRecordsResult.error]），不丟例外。
 /// - [NetRecordsFetcher.fetchRecords] 的 `isCancelled` 回 true（例如使用者清除
 ///   登入）就不再送下一個請求。
@@ -61,7 +61,15 @@ class NetRecordPageSpec {
   String toString() => 'NetRecordPageSpec($difficulty)';
 }
 
-/// 要抓的頁面，照這個順序。
+/// 宴放在五個必要難度之後，解析失敗時保留原有成績。
+const netUtagePage = NetRecordPageSpec(
+  difficulty: DifficultyCode.utage,
+  diffParam: '10',
+  label: '宴',
+);
+const netAllRecordPages = [...netRecordPages, netUtagePage];
+const utagePageWarning = '宴的成績頁讀不懂，這次沒有更新';
+
 const List<NetRecordPageSpec> netRecordPages = [
   NetRecordPageSpec(
     difficulty: DifficultyCode.basic,
@@ -146,7 +154,7 @@ class HttpNetRecordsFetcher implements NetRecordsFetcher {
     this.bundle,
     NetClient Function(NetSession session, List<int>? extraPem)? clientFor,
     Future<void> Function(Duration)? wait,
-    this.pages = netRecordPages,
+    this.pages = netAllRecordPages,
   }) : _clientFor = clientFor ?? _defaultClient,
        _wait = wait ?? Future<void>.delayed;
 
@@ -194,7 +202,16 @@ class HttpNetRecordsFetcher implements NetRecordsFetcher {
         debugPrint(
           '[sync] records: page ${i + 1}/${pages.length} ${spec.difficulty}',
         );
-        final pageResult = await fetchNetRecordPage(client, spec);
+        final NetRecordPageResult pageResult;
+        try {
+          pageResult = await fetchNetRecordPage(client, spec);
+        } on NetFetchException catch (e) {
+          if (spec.difficulty == DifficultyCode.utage &&
+              e.kind == NetFetchErrorKind.parse) {
+            continue;
+          }
+          rethrow;
+        }
         done.add(pageResult);
         onPageDone?.call(pageResult);
       }
@@ -269,6 +286,7 @@ List<NetRecord> unmatchedNetRecords(
     for (final r in page.records)
       if (matcher.match(
             rawTitle: r.title,
+            rawLevel: r.level,
             type: r.type,
             difficulty: r.difficulty,
             rawCategory: r.category,

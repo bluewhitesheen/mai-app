@@ -14,7 +14,8 @@ import '../support/catalog_fixture.dart';
 
 /// 本機 JP-maimai-Net clone 的 songs.json（工作目錄是 flutter_app/）
 final File _realSongsJson = File(
-  '../../maimai-net/JP-maimai-Net/data/songs.json',
+  Platform.environment['SONGS_JSON'] ??
+      '../../maimai-net/JP-maimai-Net/data/songs.json',
 );
 
 Map<String, Object?> _sampleInput() =>
@@ -55,7 +56,7 @@ void main() {
         .singleOrNull
         ?.id;
 
-    test('數量、宴不收、目前版本', () {
+    test('數量、略過無前綴的舊宴、目前版本', () {
       expect(built.songCount, 16);
       expect(built.skippedUtageSongs, 1);
       expect(built.chartCount, catalog.charts.length);
@@ -170,6 +171,44 @@ void main() {
     });
   });
 
+  test('一般歌曲 id 和譜面與 2026-12-11 內建資料相同', () {
+    final doc = jsonDecode(bundledCatalogFile.readAsStringSync()) as Map;
+    final normal = [
+      for (final s in doc['songs'] as List)
+        if (s['category'] != utageCategoryName) [s['id'], s['charts']],
+    ];
+    expect(
+      sha256.convert(utf8.encode(jsonEncode(normal))).toString(),
+      'd27cc6170c7f3f19a0214988c7a25755f9cbf16e992a43b2628100ccf297e113',
+    );
+  });
+  test('宴必須只有一張譜面，仍收錄須有前綴，同名每首都加等級', () {
+    final input = _sampleInput();
+    final songs = _songsOf(input);
+    final old = songs.cast<List>().singleWhere((s) => s[2] == 6);
+    final ch = (old[10] as List).single as List;
+    ch[7] = 2;
+    void fails() => expect(
+      () => buildCatalog(input),
+      throwsA(isA<CatalogBuildException>()),
+    );
+    fails();
+    old[0] = '[宴]測試';
+    ch[2] = '12?';
+    ch[4] = 0;
+    final copy = jsonDecode(jsonEncode(old)) as List;
+    songs.add(copy);
+    fails();
+    copy[10][0][2] = '13+?';
+    final c = parseCatalog(jsonDecode(buildCatalog(input).json));
+    expect(c.songs.where((s) => s.isUtage).map((s) => s.id), [
+      '[宴]測試（12?）',
+      '[宴]測試（13+?）',
+    ]);
+    expect(c.charts.last.constantJp, isNull);
+    (copy[10] as List).add(ch);
+    fails();
+  });
   group('歌曲 id 規則', () {
     test('之後再出同名歌，舊的 id 不變', () {
       final input = _sampleInput();
@@ -329,17 +368,18 @@ void main() {
       final input = jsonDecode(_realSongsJson.readAsStringSync()) as Map;
       final built = buildCatalog(input);
 
-      // 直接數 songs.json：類別不是宴会場的歌、類型不是宴（2）的譜面
+      // 直接數 songs.json：排除無前綴的舊宴
       final cats = input['cats'] as List;
       var songs = 0, charts = 0, utageSongs = 0;
       for (final s in input['songs'] as List) {
         final row = s as List;
-        if (cats[row[2] as int] == utageCategoryName) {
+        if (cats[row[2] as int] == utageCategoryName &&
+            !(row.first as String).startsWith('[')) {
           utageSongs++;
           continue;
         }
         songs++;
-        charts += (row[10] as List).where((c) => (c as List)[0] != 2).length;
+        charts += (row[10] as List).length;
       }
       expect(built.songCount, songs);
       expect(built.chartCount, charts);

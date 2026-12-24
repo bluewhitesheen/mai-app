@@ -14,7 +14,6 @@ import '../net/net_playlog_parser.dart';
 import '../net/net_record_parser.dart';
 import '../net/net_records_fetcher.dart';
 import '../net/net_regions.dart';
-import '../songs/catalog.dart';
 import '../songs/song_matcher.dart';
 
 enum SyncWriteErrorKind {
@@ -71,7 +70,7 @@ class SyncWriteResult {
   int get unmatchedSavedCount => unmatched.where((r) => r.played).length;
 }
 
-/// 寫入一次完整的成績（五個難度）和一筆 Rating 快照，全部在一個交易裡：
+/// 寫入一次完整的成績（一般五個難度必填，宴選填）和一筆 Rating 快照，全部在一個交易裡：
 /// 任何一步失敗就整個復原，丟 [SyncWriteException]。跟原本不同的成績會記下來，之後
 /// 重抓那首的遊玩次數（`PlayStatsDao.markChangedScores`）。
 ///
@@ -86,7 +85,11 @@ Future<SyncWriteResult> writeSyncedRecords(
   bool Function()? isCancelled,
 }) async {
   final difficulties = {for (final p in pages) p.spec.difficulty};
-  if (pages.length != netRecordPages.length ||
+  if (pages.length != difficulties.length ||
+      !netAllRecordPages
+          .map((p) => p.difficulty)
+          .toSet()
+          .containsAll(difficulties) ||
       !netRecordPages.every((s) => difficulties.contains(s.difficulty))) {
     throw const SyncWriteException(SyncWriteErrorKind.incomplete);
   }
@@ -113,6 +116,7 @@ Future<SyncWriteResult> writeSyncedRecords(
           BestRecordInput(
             songId: matcher.match(
               rawTitle: r.title,
+              rawLevel: r.level,
               type: r.type,
               difficulty: r.difficulty,
               rawCategory: r.category,
@@ -165,7 +169,6 @@ class SyncPlaysResult {
     required this.total,
     required this.inserted,
     required this.unmatchedCount,
-    required this.utageCount,
   });
 
   /// 頁面上有幾筆。
@@ -174,11 +177,8 @@ class SyncPlaysResult {
   /// 其中幾筆是新的（之前沒存過）。
   final int inserted;
 
-  /// [total] 裡對不到歌曲資料的筆數（不含宴）。照樣存，換歌曲資料後會再對一次。
+  /// [total] 裡對不到歌曲資料的筆數。照樣存，換歌曲資料後會再對一次。
   final int unmatchedCount;
-
-  /// [total] 裡宴的筆數。歌曲資料不收宴，所以一定對不到。
-  final int utageCount;
 }
 
 /// 寫入最近遊玩紀錄頁上的 [plays]，全部在一個交易裡，失敗就整個復原，丟
@@ -212,9 +212,10 @@ Future<SyncPlaysResult> writeSyncedPlays(
             track: p.track,
             songId: matcher.match(
               rawTitle: p.title,
+              rawLevel: p.level,
               type: p.type,
               difficulty: p.difficulty,
-              // 這一頁沒有類別，同名歌靠封面區分。
+              // 這一頁沒有類別，同名歌比封面，宴再比等級。
               imageName: catalogImageName(p.imageName),
             ),
             type: p.type,
@@ -236,12 +237,11 @@ Future<SyncPlaysResult> writeSyncedPlays(
         now: syncedAt,
       );
       checkCancelled();
-      final utage = inputs.where((p) => p.type == ChartTypeCode.utage).length;
+
       return SyncPlaysResult(
         total: inputs.length,
         inserted: inserted,
-        unmatchedCount: inputs.where((p) => p.songId == null).length - utage,
-        utageCount: utage,
+        unmatchedCount: inputs.where((p) => p.songId == null).length,
       );
     }),
   );

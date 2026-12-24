@@ -170,7 +170,7 @@ void main() {
       await _setSize(tester, const Size(400, 3000));
       final db = openTestDatabase();
       addTearDown(db.close);
-      await db.catalogDao.replaceCatalog(sample, source: 'bundled');
+      await db.catalogDao.replaceCatalog(sample);
       await tester.pumpWidget(
         _app(
           const SongsScreen(),

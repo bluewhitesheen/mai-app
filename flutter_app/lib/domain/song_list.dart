@@ -21,7 +21,7 @@ enum RankBucket {
 /// 最佳成績屬於哪一組；沒有成績（null）是 [RankBucket.unplayed]。
 RankBucket rankBucketOf(BestRecord? record) {
   if (record == null) return RankBucket.unplayed;
-  return switch (rankOf(record.achievement)) {
+  return switch (rankOf(record.achievement, chart: record.chart)) {
     'SSS+' => RankBucket.sssPlus,
     'SSS' => RankBucket.sss,
     'SS+' => RankBucket.ssPlus,
@@ -85,7 +85,7 @@ const Difficulty defaultSongDifficulty = Difficulty.master;
 /// 歌曲頁一開始看的等級（T8 起的預設）；資料裡沒有這個等級就是全部。
 const String preferredSongLevel = '13+';
 
-final RegExp _levelPattern = RegExp(r'^(\d+)(\+?)$');
+final RegExp _levelPattern = RegExp(r'^(\d+)(\+?)\??$');
 
 /// 等級由低到高比較：`1` < `2` < … < `13` < `13+` < `14`。認不得的等級
 /// （例如沒有等級也沒有定數的 `?`）排在最後，彼此照字串排。
@@ -195,7 +195,9 @@ SongList buildSongList(
   // Dart 的 sort 不穩定，同定數時比原始索引。
   matched.sort((a, b) {
     final x = a.$2, y = b.$2;
-    final byConstant = y.ratingConstant.compareTo(x.ratingConstant);
+    final byConstant = x.isUtage && y.isUtage
+        ? compareLevels(y.level, x.level)
+        : y.ratingConstant.compareTo(x.ratingConstant);
     final primary = switch (sort) {
       SongSort.constantDesc => byConstant,
       SongSort.constantAsc => -byConstant,
@@ -227,7 +229,7 @@ String recordDetail(BestRecord? record) =>
 String? recordGrade(BestRecord? record) {
   if (record == null) return null;
   return [
-    rankOf(record.achievement),
+    rankOf(record.achievement, chart: record.chart),
     if (record.combo != ComboMark.none) record.combo.label,
   ].join(' · ');
 }

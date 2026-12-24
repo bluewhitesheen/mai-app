@@ -23,7 +23,6 @@ void main() {
     expect(catalog.sourceDate, fromFile.sourceDate);
     expect(catalog.songs, hasLength(fromFile.songs.length));
     expect(catalog.charts, hasLength(fromFile.charts.length));
-    expect(catalog.songs, hasLength(1714));
   });
 
   test('loadBundledCatalog 可以傳別的 AssetBundle', () async {
@@ -35,16 +34,13 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final catalog = await loadBundledCatalog();
-    final r = await db.catalogDao.replaceCatalog(
-      catalog,
-      source: CatalogSource.bundled,
-    );
+    final r = await db.catalogDao.replaceCatalog(catalog);
     expect(r.songs, catalog.songs.length);
     expect(r.charts, catalog.charts.length);
     expect(r.removedSongs, 0);
 
     final meta = (await db.catalogDao.currentMeta())!;
-    expect(meta.source, CatalogSource.bundled);
+    expect(meta.source, 'bundled');
     expect(meta.dataVersion, catalog.dataVersion);
     expect(meta.formatVersion, catalogFormatVersion);
     expect(meta.sourceDate, catalog.sourceDate);

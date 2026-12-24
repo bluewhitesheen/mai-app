@@ -443,7 +443,7 @@ void main() {
       expect(fetcher.calls, [same(_jpSession)]);
       expect(find.text('同步中…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('第 1／7 頁（玩家資料），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 1／8 頁（玩家資料），每頁間隔 2 秒'), findsOneWidget);
 
       // loading 時再按不會重複送
       await tester.tap(find.text('同步中…'), warnIfMissed: false);
@@ -600,7 +600,7 @@ void main() {
       expect(find.text('同步中…'), findsOneWidget);
       // 玩家資料抓完了，成績第一頁還沒回報進度
       expect(find.text('Rating 283'), findsOneWidget);
-      expect(find.text('第 2／7 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 2／8 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
 
       // 抓成績中再按不會重複送
       await tester.tap(find.text('同步中…'), warnIfMissed: false);
@@ -609,11 +609,11 @@ void main() {
 
       call.onPageStart!(0, specs[0]);
       await tester.pump();
-      expect(find.text('第 2／7 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 2／8 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
       call.onPageDone!(_recordPage(specs[0], played: 3, unplayed: 2));
       call.onPageStart!(1, specs[1]);
       await tester.pump();
-      expect(find.text('第 3／7 頁（ADVANCED），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 3／8 頁（ADVANCED），每頁間隔 2 秒'), findsOneWidget);
       // 抓完的頁面先顯示出來
       expect(find.text('BASIC：5 首，有成績 3 筆'), findsOneWidget);
 
@@ -634,6 +634,7 @@ void main() {
       expect(find.text('MASTER：2 首，有成績 1 筆'), findsOneWidget);
       expect(find.text('Re:MASTER：1 首，有成績 0 筆'), findsOneWidget);
       expect(find.text('共 15 首，有成績 10 筆'), findsOneWidget);
+      expect(find.text('宴的成績頁讀不懂，這次沒有更新'), findsOneWidget);
       // 對曲名：只有 MASTER 的 Song 0～2 對得到
       expect(find.byKey(const Key('sync-records-unmatched')), findsOneWidget);
       expect(find.text('對不到歌曲資料 13 筆（5 首）：'), findsOneWidget);
@@ -699,7 +700,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('sync-records-error')), findsOneWidget);
       expect(find.textContaining('登入已失效'), findsOneWidget);
-      expect(find.textContaining('成績抓到 2／5 頁'), findsOneWidget);
+      expect(find.textContaining('成績抓到 2／6 頁'), findsOneWidget);
       expect(find.text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
       expect(find.text('BASIC：2 首，有成績 2 筆'), findsOneWidget);
       expect(find.text('共 3 首，有成績 3 筆'), findsOneWidget);
@@ -910,7 +911,7 @@ void main() {
       // 切回日版看得到進度，再切走
       await show(tester, NetRegion.jp);
       expect(notice, findsNothing);
-      expect(find.text('第 2／7 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 2／8 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
       await show(tester, NetRegion.intl);
 
       records.calls.single.completer.complete(_fullResult());
@@ -1171,7 +1172,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
       expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
-      expect(find.text('第 7／7 頁（最近遊玩紀錄），每頁間隔 2 秒'), findsOneWidget);
+      expect(find.text('第 8／8 頁（最近遊玩紀錄），每頁間隔 2 秒'), findsOneWidget);
       expect(find.byKey(const Key('sync-plays-result')), findsNothing);
       expect(button, findsNothing);
 

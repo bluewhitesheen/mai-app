@@ -340,7 +340,7 @@ class DbSong extends DataClass implements Insertable<DbSong> {
   final String? releaseDate;
   final bool isLocked;
 
-  /// 宴的歌（目前不匯入）
+  /// 宴的歌
   final bool isUtage;
   final String? comment;
 
@@ -1106,10 +1106,10 @@ class $ChartsTable extends Charts with TableInfo<$ChartsTable, DbChart> {
 class DbChart extends DataClass implements Insertable<DbChart> {
   final String songId;
 
-  /// `dx`／`std`（之後可能有 `utage`）
+  /// `dx`／`std`／`utage`
   final String type;
 
-  /// `basic`…`remaster`（宴是原始字串）
+  /// `basic`…`remaster`／`utage`
   final String difficulty;
 
   /// 日版顯示等級，例如 `13+`
@@ -2155,7 +2155,7 @@ class DbCatalogMeta extends DataClass implements Insertable<DbCatalogMeta> {
   /// 上游資料日期（精簡格式的 `sourceDate`），給設定頁顯示
   final String? sourceDate;
 
-  /// `bundled`（內建在 app）或 `ota`
+  /// 歌曲資料來源，固定為 `bundled`（內建在 app）
   final String source;
   final DateTime importedAt;
   final int songCount;

@@ -53,7 +53,7 @@ void main() {
           },
         ],
       });
-      await db.catalogDao.replaceCatalog(catalog, source: 'bundled');
+      await db.catalogDao.replaceCatalog(catalog);
       await db.recordsDao.addRatingSnapshot(
         takenAt: DateTime.now(),
         total: 15000,

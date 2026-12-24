@@ -15,7 +15,7 @@ import 'screen_provider.dart';
 export 'net_job_provider.dart' show netSyncWaitProvider;
 
 /// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。最後補的遊玩次數不算。
-final int netSyncPageCount = netRecordPages.length + 2;
+final int netSyncPageCount = netAllRecordPages.length + 2;
 
 /// 某一區的「同步」：整個流程還在跑就是 true。
 ///

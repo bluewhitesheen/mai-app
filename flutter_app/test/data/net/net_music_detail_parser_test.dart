@@ -7,6 +7,14 @@ String _fixture(String name) =>
     File('test/fixtures/music_detail_$name.html').readAsStringSync();
 
 void main() {
+  test('宴的類別不含漢字與 Buddy', () {
+    final d = parseNetMusicDetail(_fixture('intl_utage'));
+    expect(
+      (d.type, d.title, d.category, d.level),
+      ('utage', '[協]ラグトレイン', '宴会場', '13?'),
+    );
+    expect(d.charts['utage']!.playCount, 12);
+  });
   final html = _fixture('intl');
 
   Matcher throwsFormat(String message) =>

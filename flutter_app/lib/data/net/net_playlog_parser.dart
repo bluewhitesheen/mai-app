@@ -180,7 +180,7 @@ NetPlay _play(Element top) {
     RegExp(r'/diff_([a-z]+)\.png'),
     top.querySelector('img.playlog_diff')?.attributes['src'],
   );
-  final isUtage = difficulty == ChartTypeCode.utage;
+  final isUtage = difficulty == DifficultyCode.utage;
   if (difficulty == null ||
       !(isUtage || DifficultyCode.all.contains(difficulty))) {
     throw const FormatException('認不得的難度');

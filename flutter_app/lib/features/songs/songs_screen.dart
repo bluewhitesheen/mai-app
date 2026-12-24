@@ -335,7 +335,7 @@ class _FilterPickers extends StatelessWidget {
             key: songsDifficultyPickerKey,
             title: '難度',
             value: difficulty,
-            // 5 個難度一列一個，像清單。
+            // 難度一列一個，像清單。
             minOptionWidth: double.infinity,
             options: [
               for (final d in Difficulty.values)

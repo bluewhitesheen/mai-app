@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../net/net_regions.dart';
 import '../songs/song_matcher.dart';
+import '../songs/catalog.dart';
 import 'app_database.dart';
 import 'catalog_dao.dart';
 
@@ -93,7 +94,7 @@ class PlayInput {
 typedef _ChartKey = (String, String, String);
 
 /// `(raw_title, raw_category, type, difficulty)`
-typedef _RawKey = (String, String?, String, String);
+typedef _RawKey = (String, String?, String, String, String?);
 
 /// 最佳成績 join 譜面與歌曲。未對應、或目錄裡找不到譜面時 [chart]／[song] 是 null
 class BestRecordWithChart {
@@ -120,7 +121,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
   ///
   /// - 已對應（songId 不是 null）：用 `(song_id, type, difficulty)` 找舊資料，
   ///   有就更新；同一首的「未對應」舊資料（原始曲名、類別、類型、難度都一樣）會刪掉。
-  /// - 未對應：用 `(raw_title, raw_category, type, difficulty)` 找未對應的舊資料。
+  /// - 未對應：用 `(raw_title, raw_category, type, difficulty)` 找未對應的舊資料。宴另比對等級。
   ///
   /// 一次同步有幾千筆，所以先把這一區讀進來比對，再用一個 batch 寫，不逐筆查詢。
   Future<void> upsertBestRecords(
@@ -139,7 +140,13 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
         if (b.songId case final songId?) {
           matchedIds[(songId, b.type, b.difficulty)] = b.id;
         } else {
-          final key = (b.rawTitle, b.rawCategory, b.type, b.difficulty);
+          final key = (
+            b.rawTitle,
+            b.rawCategory,
+            b.type,
+            b.difficulty,
+            b.type == ChartTypeCode.utage ? b.rawLevel : null,
+          );
           (unmatchedIds[key] ??= []).add(b.id);
         }
       }
@@ -151,7 +158,13 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
       final deletes = <int>{};
       for (final r in inputs) {
         final row = _bestCompanion(r, region, at);
-        final raw = (r.rawTitle, r.rawCategory, r.type, r.difficulty);
+        final raw = (
+          r.rawTitle,
+          r.rawCategory,
+          r.type,
+          r.difficulty,
+          r.type == ChartTypeCode.utage ? r.rawLevel : null,
+        );
         if (r.songId case final songId?) {
           final key = (songId, r.type, r.difficulty);
           if (matchedIds[key] case final id?) {
@@ -379,6 +392,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
       for (final b in bestTargets) {
         final id = matcher.match(
           rawTitle: b.rawTitle,
+          rawLevel: b.rawLevel,
           type: b.type,
           difficulty: b.difficulty,
           rawCategory: b.rawCategory,
@@ -427,6 +441,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
       for (final p in playTargets) {
         final id = matcher.match(
           rawTitle: p.rawTitle,
+          rawLevel: p.rawLevel,
           type: p.type,
           difficulty: p.difficulty,
           rawCategory: p.rawCategory,
@@ -442,12 +457,16 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     });
   }
 
-  /// 用目前目錄（不含宴）建立 [SongMatcher]（重新對應成績、同步頁對曲名用）
+  /// 用目前目錄建立 [SongMatcher]（重新對應成績、同步頁對曲名用）
   Future<SongMatcher> buildSongMatcher() async {
-    final songRows = await (select(songs)..where((s) => s.isUtage.not())).get();
+    final songRows = await select(songs).get();
+    final levels = <String, Set<String>>{};
     final keys = <String, Set<(String, String)>>{};
     final chartRows = await select(charts).get();
     for (final c in chartRows) {
+      if (c.type == ChartTypeCode.utage) {
+        levels[c.songId] = {c.levelJp, c.levelIntl};
+      }
       (keys[c.songId] ??= {}).add((c.type, c.difficulty));
     }
     return SongMatcher([
@@ -458,6 +477,7 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
           category: s.category,
           imageName: s.imageName,
           removed: s.removed,
+          levels: levels[s.id] ?? const {},
           charts: keys[s.id] ?? const {},
         ),
     ]);

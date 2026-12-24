@@ -167,7 +167,7 @@ void main() {
 
     test('認不得的難度代碼是 ArgumentError', () {
       expect(
-        () => parseNetRecordPage(master, difficulty: 'utage'),
+        () => parseNetRecordPage(master, difficulty: 'unknown'),
         throwsArgumentError,
       );
     });
@@ -187,10 +187,7 @@ void main() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    await db.catalogDao.replaceCatalog(
-      await loadBundledCatalog(),
-      source: CatalogSource.bundled,
-    );
+    await db.catalogDao.replaceCatalog(await loadBundledCatalog());
     final matcher = await db.recordsDao.buildSongMatcher();
 
     final pages = [

@@ -239,17 +239,28 @@ void main() {
     final catalog = loadBundledCatalogFile();
 
     expect(catalog.formatVersion, catalogFormatVersion);
-    expect(catalog.dataVersion, '2026-12-11+b2f5ecf34b94');
-    expect(catalog.sourceDate, '2026-12-11');
+    expect(catalog.dataVersion, '2026-12-19+3910ae50f412');
+    expect(catalog.sourceDate, '2026-12-19');
 
-    // songs.json 2026-12-11：不含宴 1714 首、7364 譜面
-    expect(catalog.songs, hasLength(1714));
-    expect(catalog.charts, hasLength(7364));
+    // songs.json 2026-12-19：含宴 1821 首、7471 譜面
+    expect(catalog.songs, hasLength(1821));
+    expect(catalog.charts, hasLength(7471));
     expect(
       catalog.charts.map((c) => (c.songId, c.type, c.difficulty)).toSet(),
       hasLength(catalog.charts.length),
     );
-    expect(catalog.songs.any((s) => s.isUtage), isFalse);
+    final utage = catalog.charts.where((c) => c.type == ChartTypeCode.utage);
+    final buddies = catalog.songs
+        .where((s) => s.isUtage && (s.comment?.contains('バディ') ?? false))
+        .map((s) => s.id)
+        .toSet();
+    expect(catalog.songs.where((s) => s.isUtage), hasLength(107));
+    expect(utage.where((c) => c.inJp), hasLength(98));
+    expect(utage.where((c) => c.inIntl), hasLength(91));
+    expect(
+      utage.where((c) => c.inIntl && buddies.contains(c.songId)),
+      hasLength(22),
+    );
     expect(
       catalog.songs.where((s) => s.title == 'Link').map((s) => s.id),
       unorderedEquals(['Link', 'Link（niconico＆ボーカロイド）']),
@@ -268,16 +279,23 @@ void main() {
     );
 
     final intl = catalog.charts.where((c) => c.inIntl).toList();
-    expect(intl, hasLength(6120));
+    expect(intl, hasLength(6211));
     expect(intl.where((c) => c.isNewIntl), hasLength(554));
     final jp = catalog.charts.where((c) => c.inJp).toList();
-    expect(jp, hasLength(6544));
+    expect(jp, hasLength(6642));
     expect(jp.where((c) => c.isNewJp), hasLength(488));
 
     // 可玩的 Lv7 以上譜面都有定數
     double levelValue(String l) =>
         double.parse(l.replaceAll('+', '')) + (l.endsWith('+') ? 0.6 : 0);
     for (final c in catalog.charts) {
+      if (c.type == ChartTypeCode.utage) {
+        expect(
+          (c.difficulty, c.constantJp, c.constantIntl, c.isNewIntl, c.isNewJp),
+          ('utage', null, null, false, false),
+        );
+        continue;
+      }
       if (c.inJp && levelValue(c.levelJp) >= 7) {
         expect(c.constantJp, isNotNull, reason: '${c.songId} ${c.difficulty}');
       }

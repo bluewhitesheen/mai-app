@@ -79,6 +79,24 @@ void main() {
     }
   });
 
+  test('宴排在最後，讀不懂只略過宴', () async {
+    for (final valid in [true, false]) {
+      final result = await fetcher([
+        ..._allPages(),
+        FakeNetResponse(
+          200,
+          body: valid
+              ? File('test/fixtures/record_intl_utage.html').readAsStringSync()
+              : '<html></html>',
+        ),
+      ], pages: netAllRecordPages).fetchRecords(_session(NetRegion.jp));
+      expect(diffsRequested(), ['0', '1', '2', '3', '4', '10']);
+      expect(events.last, 'wait 2s after 5');
+      expect(result.error, isNull);
+      expect(result.pages, hasLength(valid ? 6 : 5));
+      expect(result.playedCount, valid ? 48 : 45);
+    }
+  });
   test('依序抓 5 頁，每兩個請求之間等 2 秒，不重試', () async {
     final f = fetcher(_allPages());
     final started = <int>[];

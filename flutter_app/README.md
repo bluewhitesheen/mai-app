@@ -83,10 +83,10 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 
 ## 歌曲資料格式
 
-app 只讀我們自己的精簡格式（`assets/catalog.json`，之後 OTA 也是同一個格式）。來源是 [JP-maimai-Net](https://github.com/KJLavender/JP-maimai-Net) 的 `data/songs.json`，由發佈端用轉檔工具轉出來：
+app 只讀我們自己的精簡格式（`assets/catalog.json`）。來源是 [JP-maimai-Net](https://github.com/KJLavender/JP-maimai-Net) 的 `data/songs.json`，由發佈端用轉檔工具轉出來：
 
 ```bash
-dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json] [--allow-missing-ids]
+dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json] [--covers <來源資料夾>] [--allow-missing-ids]
 ```
 
 - 同樣的輸入一定產生一模一樣的檔案。
@@ -96,22 +96,15 @@ dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
 - 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/songs_sample.json --out test/fixtures/catalog_sample.json`。
 - 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 songs.json 獨立數出來，不要抄測試的實際輸出。
 
-### 線上更新（OTA）
+### 更新歌曲資料與封面
 
-版本檔網址在建置時設定，沒設定就完全不連線：
+在 `flutter_app/` 執行，將 `<JP-maimai-Net>` 換成來源專案的路徑：
 
 ```bash
-flutter build apk --dart-define=MAI_CATALOG_MANIFEST_URL=https://<專案ID>.web.app/v1/manifest.json
+dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --covers <JP-maimai-Net>/data/covers
 ```
 
-啟動時匯入內建資料後在背景檢查，24 小時最多一次，失敗也算（`lib/data/ota/ota_updater.dart`）。
-
-封面用到才下載，之後一直留著（`lib/data/ota/cover_store.dart`）。存在 `getApplicationSupportDirectory()/covers/`，兩份 Android 備份規則都排除；版本檔的 `covers` 變成 `null` 時整個刪掉。
-
-- 成績和歌曲資料都不用等線上更新：連不上、檔案有問題就沿用手機裡的，隔天再試。
-- 封面由 `Jacket`（`lib/widgets/jacket.dart`）顯示。還沒下載到、沒有圖、圖壞掉或封面停用時，是同樣大小的色塊加曲名首字。
-- 同時最多下載 4 張，畫面上最新要的先抓；輪到時已經捲過去或換分頁的不抓。
-- 沒有圖（404）7 天後再問；其他失敗同一張停 10 分鐘，連不上時全部先停 1 分鐘。時間到之後，等那一列重新出現在畫面上才會再試。
+轉檔會更新 `assets/catalog.json` 和 `assets/covers/`。來源缺圖時會列出檔名，目的地已有的同名封面會保留。之後重建 app 並發佈新版。約 1700 張封面（約 16 MB）會隨 APK 一起打包。
 
 ### 檔案格式
 
@@ -122,9 +115,9 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | `formatVersion` | 目前是 `1`。只在**不相容**的改動時加一；app 讀到不是 1 就拒絕（`UnsupportedCatalogFormatException`）。新增欄位不用加，app 會忽略不認得的欄位 |
 | `dataVersion` | `<songs.json 的 updated>+<sha256 前 12 碼>`，例如 `2026-12-11+b2f5ecf34b94`。sha256 算的是「`dataVersion` 填空字串時」的整份輸出，可以重現。只拿來比對一不一樣，不要比大小 |
 | `sourceDate` | 上游資料日期（songs.json 的 `updated`），給畫面顯示 |
-| `currentVersion` | `{"jp": 版本索引, "intl": 版本索引}`，兩區的目前版本。新曲枠＝版本 ≥ 目前版本 − 1 |
+| `currentVersion` | `{"jp": 版本索引, "intl": 版本索引}`，兩區的目前版本。新曲枠＝版本 ≥ 目前版本 − 1。兩者都排除宴 |
 | `versions` | `[{"name", "abbr", "releaseDate"}]`，陣列位置就是版本索引，只能往後加 |
-| `songs` | 歌曲陣列，見下表。不收宴 |
+| `songs` | 歌曲陣列，含有 `[…]` 前綴的宴（含已下架） |
 
 歌曲：
 
@@ -136,21 +129,23 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | `bpm` | 整數，可能是 null |
 | `version` | 歌曲的版本索引 |
 | `releaseDate` | `YYYY-MM-DD` |
-| `imageName` | 封面檔名（sha256 + `.png`，內容可能是 WebP），下載封面、對應官方封面用 |
+| `imageName` | 封面檔名（sha256 + `.png`，內容可能是 WebP），載入內建封面、對應官方封面用 |
 | `locked` | 未解禁，只在 true 時出現 |
 | `comment` | 備註，非空才出現 |
-| `charts` | `[{"type", "difficulty", "jp", "intl"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |
+| `charts` | `[{"type", "difficulty", "jp", "intl"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`。宴的兩個代碼都是 `utage`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |
 
-- 定數是 null：上游只有用等級估的值（估計旗標是 1），沒有真正的定數。
+- 每首宴只有一張譜面，保留原等級（如 `13+?`），定數固定為 null。宴可查成績，不計 Rating、B50 和首頁 AP 統計。備註含「バディ」的宴是 Buddy，顯示合計達成率，評價按一半計算。
+- 一般譜面定數是 null：上游只有用等級估的值（估計旗標是 1），沒有真正的定數。
 - 國際版沒有覆寫時，`intl` 的等級、定數、版本等於日版；是否收錄看地區位元。
 - 兩區都下架的譜面照樣收（`[…, false]`），成績才對得回去。
 
 ### 歌曲 id
 
 - 曲名不重複：id＝曲名（原樣）。
-- 曲名重複：**最舊的那首**（版本索引 → 發行日 → 在輸入裡的順序）用曲名，其他的用 `曲名（類別）`（全形括號）。之後再出同名歌，舊的 id 不會變。
-- 目前只有 `Link`（maimai）與 `Link（niconico＆ボーカロイド）`。
-- 加了類別還是撞號就轉檔失敗，要在 `assignSongIds` 加特例。
+- 一般歌曲和宴分開判斷重名。宴同名時每一首都用 `曲名（日版等級）`，例如 `[宴]Wonderland Wars　オープニング（12?）`。沒有前綴的舊宴略過，任一區仍可玩就轉檔失敗。
+- 一般歌曲曲名重複：**最舊的那首**（版本索引 → 發行日 → 在輸入裡的順序）用曲名，其他的用 `曲名（類別）`（全形括號）。之後再出同名歌，舊的 id 不會變。
+- 一般歌曲目前只有 `Link`（maimai）與 `Link（niconico＆ボーカロイド）`。
+- 最後所有 id 一起檢查，撞號就轉檔失敗。
 
 ## 目錄
 

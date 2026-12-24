@@ -121,7 +121,8 @@ NetRecordPageParse parseNetRecordPage(
   String html, {
   required String difficulty,
 }) {
-  if (!DifficultyCode.all.contains(difficulty)) {
+  if (difficulty != DifficultyCode.utage &&
+      !DifficultyCode.all.contains(difficulty)) {
     throw ArgumentError.value(difficulty, 'difficulty');
   }
   final doc = html_parser.parse(html);
@@ -160,13 +161,22 @@ NetRecord _record(
   final level = _text(scoreBack.querySelector('.music_lv_block'));
   if (level == null) throw const FormatException('找不到等級');
 
-  final kindSrc =
-      block.querySelector('img.music_kind_icon')?.attributes['src'] ?? '';
-  final type = kindSrc.contains('music_dx.')
-      ? ChartTypeCode.dx
-      : kindSrc.contains('music_standard.')
-      ? ChartTypeCode.std
-      : throw const FormatException('找不到譜面類型');
+  final String type;
+  if (difficulty == DifficultyCode.utage) {
+    const icon = '.music_kind_icon_utage img[src*="music_utage.png"]';
+    if (scoreBack.querySelector(icon) == null) {
+      throw const FormatException('找不到宴的圖示');
+    }
+    type = ChartTypeCode.utage;
+  } else {
+    final kindSrc =
+        block.querySelector('img.music_kind_icon')?.attributes['src'] ?? '';
+    type = kindSrc.contains('music_dx.')
+        ? ChartTypeCode.dx
+        : kindSrc.contains('music_standard.')
+        ? ChartTypeCode.std
+        : throw const FormatException('找不到譜面類型');
+  }
 
   final scores = scoreBack.querySelectorAll('.music_score_block');
   int? achievement;

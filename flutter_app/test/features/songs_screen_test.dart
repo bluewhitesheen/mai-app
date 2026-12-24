@@ -320,7 +320,7 @@ void main() {
     expect(find.text('Lv.13+ · MASTER'), findsOneWidget);
   });
 
-  testWidgets('難度選單：5 個難度；換難度時等級選項跟著變，不存在的等級回到全部', (tester) async {
+  testWidgets('難度選單：6 個難度；換難度時等級選項跟著變，不存在的等級回到全部', (tester) async {
     await _setSize(tester, const Size(400, 3000));
     await tester.pumpWidget(
       _wrap(SongsScreen(charts: _multi, records: const {})),
@@ -336,6 +336,7 @@ void main() {
       'EXPERT',
       'MASTER',
       'Re:MASTER',
+      '宴',
     ]);
     await tapSheetOption(tester, 'BASIC');
     expect(_pickedDifficulty(tester), Difficulty.basic);

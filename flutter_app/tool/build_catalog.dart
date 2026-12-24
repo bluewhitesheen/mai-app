@@ -2,12 +2,14 @@
 //
 // 在 flutter_app/ 執行：
 //   dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
-//       [--allow-missing-ids]
+//       [--covers <來源資料夾>] [--allow-missing-ids]
 //
 // - 同樣的輸入一定產生一模一樣的檔案（資料版本是上游日期＋內容 hash）。
 // - 輸出檔已經存在時，會比對舊檔的歌曲 id：舊檔有、新檔沒有的 id 會列出來並停下，
 //   確認是故意的（例如上游真的刪了歌）再加 --allow-missing-ids。
 // - 寫檔前會用 app 的 parseCatalog 讀一次，確定 app 讀得懂。
+//
+// - 有給 --covers 時，寫完歌曲資料後同步封面到輸出檔旁的 covers/，缺圖只警告。
 //
 // 格式說明見 README.md「歌曲資料格式」。
 import 'dart:convert';
@@ -16,19 +18,23 @@ import 'dart:io';
 import 'package:mai_app/data/songs/catalog.dart';
 
 import 'src/catalog_builder.dart';
+import 'src/cover_sync.dart';
 
 const _usage =
     '用法：dart run tool/build_catalog.dart <songs.json> '
-    '[--out assets/catalog.json] [--allow-missing-ids]';
+    '[--out assets/catalog.json] [--covers <來源資料夾>] [--allow-missing-ids]';
 
 void main(List<String> args) {
   String? input;
+  Directory? coverSource;
   var out = 'assets/catalog.json';
   var allowMissingIds = false;
   for (var i = 0; i < args.length; i++) {
     switch (args[i]) {
       case '--out' when i + 1 < args.length:
         out = args[++i];
+      case '--covers' when i + 1 < args.length && !args[i + 1].startsWith('--'):
+        coverSource = Directory(args[++i]);
       case '--allow-missing-ids':
         allowMissingIds = true;
       case '-h' || '--help':
@@ -45,6 +51,12 @@ void main(List<String> args) {
   if (input == null) {
     stderr.writeln(_usage);
     exitCode = 64;
+    return;
+  }
+
+  if (coverSource != null && !coverSource.existsSync()) {
+    stderr.writeln('找不到封面來源資料夾');
+    exitCode = 1;
     return;
   }
 
@@ -92,10 +104,25 @@ void main(List<String> args) {
     ..writeln('  資料版本 ${built.dataVersion}')
     ..writeln(
       '  歌曲 ${built.songCount} 首、譜面 ${built.chartCount} 個'
-      '（略過宴 ${built.skippedUtageSongs} 首）',
+      '（略過無前綴的舊宴 ${built.skippedUtageSongs} 首）',
     )
     ..writeln(
       '  目前版本：日版 ${built.currentVersionJp}、'
       '國際版 ${built.currentVersionIntl}',
     );
+
+  if (coverSource != null) {
+    final result = syncCovers(
+      source: coverSource,
+      destination: Directory.fromUri(outFile.parent.uri.resolve('covers/')),
+      imageNames: parsed.songs.map((song) => song.imageName),
+    );
+    for (final name in result.missing) {
+      stderr.writeln('警告：來源缺少封面 $name');
+    }
+    stdout.writeln(
+      '封面：新增 ${result.added}、更新 ${result.updated}、'
+      '刪除 ${result.removed}、缺少 ${result.missing.length} 張',
+    );
+  }
 }

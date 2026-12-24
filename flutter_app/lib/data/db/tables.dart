@@ -12,7 +12,7 @@
 /// 兩邊之間不設外鍵（更不設連帶刪除），用文字的自然鍵
 /// `(song_id, type, difficulty)` 關聯。`type`／`difficulty` 存精簡格式的代碼
 /// （見 `lib/data/songs/catalog.dart` 的 `ChartTypeCode`／`DifficultyCode`），
-/// 宴的難度（`【協】` 之類）也放得進來。
+/// 宴的類型和難度都用 `utage`。
 ///
 /// 改了這個檔案要照 `flutter_app/README.md` 的「資料庫 migration」步驟做。
 library;
@@ -46,7 +46,7 @@ class Songs extends Table {
   TextColumn get releaseDate => text().nullable()();
   BoolColumn get isLocked => boolean().withDefault(const Constant(false))();
 
-  /// 宴的歌（目前不匯入）
+  /// 宴的歌
   BoolColumn get isUtage => boolean().withDefault(const Constant(false))();
   TextColumn get comment => text().nullable()();
 
@@ -62,10 +62,10 @@ class Songs extends Table {
 class Charts extends Table {
   TextColumn get songId => text()();
 
-  /// `dx`／`std`（之後可能有 `utage`）
+  /// `dx`／`std`／`utage`
   TextColumn get type => text()();
 
-  /// `basic`…`remaster`（宴是原始字串）
+  /// `basic`…`remaster`／`utage`
   TextColumn get difficulty => text()();
 
   /// 日版顯示等級，例如 `13+`
@@ -123,7 +123,7 @@ class CatalogMeta extends Table {
   /// 上游資料日期（精簡格式的 `sourceDate`），給設定頁顯示
   TextColumn get sourceDate => text().nullable()();
 
-  /// `bundled`（內建在 app）或 `ota`
+  /// 歌曲資料來源，固定為 `bundled`（內建在 app）
   TextColumn get source => text()();
   DateTimeColumn get importedAt => dateTime()();
   IntColumn get songCount => integer()();

@@ -32,25 +32,28 @@ class BestRecordCard extends StatelessWidget {
           runSpacing: AppSpacing.xs,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            MaiBadge(
-              label: chart.type.label,
-              color: colors.chartType(chart.type),
-            ),
+            if (!chart.isUtage)
+              MaiBadge(
+                label: chart.type.label,
+                color: colors.chartType(chart.type),
+              ),
             MaiBadge(
               label: chart.difficulty.label,
               color: colors.difficulty(chart.difficulty),
             ),
+            if (chart.isBuddy) MaiBadge(label: 'Buddy', color: colors.utage),
             Text(
               'Lv.${chart.level}',
               style: small.copyWith(color: colors.textSecondary),
             ),
-            Text(
-              chart.isConstantEstimated
-                  ? '定數 $estimatedConstantMark '
-                        '${chart.ratingConstant.toStringAsFixed(1)}'
-                  : '定數 ${chart.constantLabel}',
-              style: small.copyWith(color: colors.textSecondary),
-            ),
+            if (!chart.isUtage)
+              Text(
+                chart.isConstantEstimated
+                    ? '定數 $estimatedConstantMark '
+                          '${chart.ratingConstant.toStringAsFixed(1)}'
+                    : '定數 ${chart.constantLabel}',
+                style: small.copyWith(color: colors.textSecondary),
+              ),
           ],
         ),
         if (!detail.song.isListed)
@@ -98,18 +101,20 @@ class BestRecordCard extends StatelessWidget {
       Column(
         spacing: AppSpacing.xs,
         children: [
-          ValueRow(
-            label: record.chart.isConstantEstimated
-                ? '單曲 Rating（$estimatedConstantMark）'
-                : '單曲 Rating',
-            value: '${record.rating}',
-          ),
-          ValueRow(
-            label: 'B50',
-            value: place == null
-                ? '不在 B50'
-                : '${place.isNew ? '新曲' : '舊曲'}第 ${place.number} 名',
-          ),
+          if (!record.chart.isUtage)
+            ValueRow(
+              label: record.chart.isConstantEstimated
+                  ? '單曲 Rating（$estimatedConstantMark）'
+                  : '單曲 Rating',
+              value: '${record.rating}',
+            ),
+          if (!record.chart.isUtage)
+            ValueRow(
+              label: 'B50',
+              value: place == null
+                  ? '不在 B50'
+                  : '${place.isNew ? '新曲' : '舊曲'}第 ${place.number} 名',
+            ),
           ValueRow(
             label: 'DX Score',
             value: switch ((record.dxScore, record.dxScoreMax)) {

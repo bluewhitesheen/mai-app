@@ -156,6 +156,42 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('宴單曲頁顯示 Buddy 合計達成率與評價，不顯示定數或 Rating', (tester) async {
+    _setSize(tester, const Size(360, 640));
+    const id = '[協]ラグトレイン';
+    await db.recordsDao.upsertBestRecords([
+      _best(id, type: 'utage', difficulty: 'utage', achievement: 2009999),
+    ], region: NetRegion.intl);
+    await db.recordsDao.insertPlays([
+      _play(
+        id,
+        DateTime(2026, 12, 22),
+        type: 'utage',
+        difficulty: 'utage',
+        achievement: 1975000,
+      ),
+    ], region: NetRegion.intl);
+    await tester.pumpWidget(
+      page(
+        id,
+        type: ChartType.utage,
+        difficulty: Difficulty.utage,
+        importer: fixtureImporter('assets/catalog.json'),
+        textScale: 1.3,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Buddy'), findsOneWidget);
+    expect(find.text('200.9999%'), findsOneWidget);
+    expect(find.text('SSS'), findsOneWidget);
+    for (final label in ['定數', '暫定', '單曲 Rating', 'B50']) {
+      expect(find.textContaining(label), findsNothing);
+    }
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('S+'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   group('內容', () {
     testWidgets('沒玩過、只有 STD：未遊玩，不顯示 0%；沒有類型切換', (tester) async {
       _setSize(tester, const Size(400, 2000));
@@ -278,7 +314,7 @@ void main() {
       ], region: NetRegion.intl);
       await tester.pumpWidget(page('Link', difficulty: Difficulty.reMaster));
       await tester.pumpAndSettle();
-      expect(tabs(tester), Difficulty.values);
+      expect(tabs(tester), Difficulty.values.take(5));
       expect(shown(tester).difficulty, Difficulty.reMaster);
       expect(find.text('99.1111%'), findsOneWidget);
       expect(find.text('maimai'), findsOneWidget);
@@ -410,7 +446,7 @@ void main() {
       ],
       ['SYNC', 'FS', 'FS+', 'FDX', 'FDX+', '', ''],
     );
-    await db.catalogDao.replaceCatalog(loadCatalogSample(), source: 'bundled');
+    await db.catalogDao.replaceCatalog(loadCatalogSample());
     await db.recordsDao.upsertBestRecords([
       _best('TRUST', fs: 'fsp', dxScore: 12, dxScoreMax: 34),
     ], region: NetRegion.intl);

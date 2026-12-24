@@ -20,6 +20,7 @@ String chartKey(String songId, String type, String difficulty) =>
 /// 譜面類型代碼（[ChartTypeCode]）→ [ChartType]；認不得的是 null。
 ChartType? chartTypeOf(String code) => switch (code) {
   ChartTypeCode.dx => ChartType.dx,
+  ChartTypeCode.utage => ChartType.utage,
   ChartTypeCode.std => ChartType.std,
   _ => null,
 };
@@ -30,6 +31,7 @@ Difficulty? difficultyOf(String code) => switch (code) {
   DifficultyCode.advanced => Difficulty.advanced,
   DifficultyCode.expert => Difficulty.expert,
   DifficultyCode.master => Difficulty.master,
+  DifficultyCode.utage => Difficulty.utage,
   DifficultyCode.remaster => Difficulty.reMaster,
   _ => null,
 };
@@ -56,7 +58,7 @@ SyncMark syncOf(String? fs) => switch (fs) {
 };
 
 /// 某地區看到的譜面 → [Chart]（等級、定數、新曲旗標都依地區）。
-/// 類型或難度認不得（宴、資料壞掉）時是 null。
+/// 類型或難度認不得（資料壞掉）時是 null。
 Chart? chartOfRegion(
   RegionChart rc, {
   Map<int, String> versionNames = const {},
@@ -68,6 +70,7 @@ Chart? chartOfRegion(
     id: chartKey(rc.chart.songId, rc.chart.type, rc.chart.difficulty),
     songId: rc.chart.songId,
     title: rc.song.title,
+    isBuddy: rc.song.isUtage && (rc.song.comment?.contains('バディ') ?? false),
     type: type,
     difficulty: difficulty,
     constant: rc.constant,
@@ -124,7 +127,7 @@ SongInfo songInfoOf(SongWithCharts s) => SongInfo(
 ///
 /// 對不到目錄的紀錄還是要顯示：用原始曲名、等級組一個沒有定數的 [Chart]
 /// （id 以 `raw:` 開頭，不會和目錄的撞）。歌曲對得到、只是這個譜面不在 [charts]
-/// 裡（例如已經下架）時還是有 `songId`。類型或難度認不得的（宴）沒有 [Chart]，
+/// 裡（例如已經下架）時還是有 `songId`。類型或難度認不得的沒有 [Chart]，
 /// 但還是一次遊玩，不能丟掉。
 Play playOf(DbPlay p, Map<String, Chart> charts) {
   final known = p.songId == null

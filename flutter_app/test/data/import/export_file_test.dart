@@ -45,10 +45,29 @@ void main() {
       '/maimai-mobile/home/',
       for (var diff = 0; diff < 5; diff++)
         '/maimai-mobile/record/musicGenre/search/?genre=99&diff=$diff',
+      '/maimai-mobile/record/musicGenre/search/?genre=99&diff=10',
       '/maimai-mobile/record/',
     ]);
   });
 
+  test('新版 8 頁，宴讀不懂仍保留一般成績', () async {
+    for (final valid in [true, false]) {
+      final file = await readExportBytes(
+        _edited(
+          (d) => _pages(d).insert(6, {
+            'path': exportFilePaths[6],
+            'html': valid
+                ? File('test/fixtures/record_intl_utage.html')
+                      .readAsStringSync()
+                : '<html></html>',
+          }),
+        ),
+      );
+      expect(file.utageFailed, !valid);
+      expect(file.pages, hasLength(valid ? 6 : 5));
+      if (valid) expect(file.pages.last.playedCount, 3);
+    }
+  });
   group('讀得懂的檔案', () {
     test('從路徑讀，內容跟直接解析每一頁一樣', () async {
       final data = _json();

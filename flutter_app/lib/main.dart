@@ -6,7 +6,6 @@ import 'app/router.dart';
 import 'app/theme.dart';
 import 'providers/catalog_provider.dart';
 import 'providers/import_provider.dart';
-import 'providers/ota_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,8 +22,6 @@ class MaiApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // 一啟動就在背景匯入內建歌曲資料（不擋畫面；要歌曲資料的頁面自己顯示載入中）。
     ref.listen(catalogImportProvider, (_, _) {});
-    // 內建的匯入完再看有沒有更新的歌曲資料（每天最多一次，也在背景）。
-    ref.listen(otaCheckProvider, (_, _) {});
     // 收到分享進來的成績檔就打開匯入頁（app 可能就是被分享打開的）。匯入頁開著時
     // 狀態不會是 null，又收到新檔只換內容，不會再開一頁。
     ref.listen(importProvider, (previous, next) {

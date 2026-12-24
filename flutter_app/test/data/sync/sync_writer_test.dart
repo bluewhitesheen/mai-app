@@ -26,13 +26,97 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    await db.catalogDao.replaceCatalog(sample, source: 'bundled');
+    await db.catalogDao.replaceCatalog(sample);
   });
   tearDown(() => db.close());
 
   Matcher throwsKind(SyncWriteErrorKind kind) =>
       throwsA(isA<SyncWriteException>().having((e) => e.kind, 'kind', kind));
 
+  test('宴清單依等級對應，換目錄補對遊玩紀錄，缺宴頁保留舊成績', () async {
+    const region = NetRegion.intl;
+    final rows = parseNetRecordPage(
+      File('test/fixtures/record_intl_utage.html').readAsStringSync(),
+      difficulty: 'utage',
+    ).records;
+    expect(rows, hasLength(9));
+    expect(rows[2].achievement, 1999999);
+    final wars = rows.where((r) => r.title.contains('Wonderland')).toList();
+    expect(wars, hasLength(5));
+    final play = wars.first;
+    final first = await writeSyncedPlays(
+      db,
+      region: region,
+      syncedAt: t0,
+      plays: [
+        NetPlay(
+          playedAt: t0,
+          track: 1,
+          title: play.title,
+          type: play.type,
+          difficulty: play.difficulty,
+          level: play.level,
+          achievement: 999999,
+        ),
+      ],
+    );
+    expect(first.unmatchedCount, 1);
+    await db.recordsDao.upsertBestRecords([
+      for (final r in wars)
+        BestRecordInput(
+          songId: null,
+          type: r.type,
+          difficulty: r.difficulty,
+          achievement: 500000,
+          rawTitle: r.title,
+          rawLevel: r.level,
+        ),
+    ], region: region);
+    await db.catalogDao.replaceCatalog(loadBundledCatalogFile());
+    final rematched = await db.select(db.bestRecords).get();
+    expect(rematched.map((r) => r.songId).toSet(), {
+      for (final r in wars) '${r.title}（${r.level}）',
+    });
+    expect(
+      (await db.select(db.plays).getSingle()).songId,
+      '${play.title}（${play.level}）',
+    );
+    final matcher = await db.recordsDao.buildSongMatcher();
+    for (final r in wars) {
+      expect(
+        matcher.match(
+          rawTitle: r.title,
+          type: r.type,
+          difficulty: r.difficulty,
+          rawLevel: r.level,
+          rawCategory: r.category,
+        ),
+        '${r.title}（${r.level}）',
+      );
+    }
+    final result = await writeSyncedRecords(
+      db,
+      region: region,
+      syncedAt: t0,
+      pages: [
+        ...netPages([]),
+        NetRecordPageResult(spec: netUtagePage, records: rows),
+      ],
+    );
+    expect(result.unmatched, isEmpty);
+    expect(result.b50.old, isEmpty);
+    final next = await writeSyncedRecords(
+      db,
+      region: region,
+      syncedAt: t0.add(const Duration(hours: 1)),
+      pages: netPages([netRecord('Fraq', achievement: 999999)]),
+    );
+    expect(next.savedCount, 1);
+    expect(
+      (await db.select(db.bestRecords).get()).where((r) => r.type == 'utage'),
+      hasLength(7),
+    );
+  });
   group('遊玩紀錄', () {
     final page = parseNetPlaylog(
       File('test/fixtures/playlog_intl.html').readAsStringSync(),
@@ -55,7 +139,7 @@ void main() {
       final first = await write(page);
       expect((first.total, first.inserted), (8, 8));
       // 兩首 Link（假封面，分不出來）、不在 sample 目錄的、不存在的曲
-      expect((first.unmatchedCount, first.utageCount), (4, 0));
+      expect(first.unmatchedCount, 4);
       final again = await write(page);
       expect((again.total, again.inserted), (8, 0));
 
@@ -109,11 +193,11 @@ void main() {
       expect((again.inserted, again.unmatchedCount), (0, 0));
     });
 
-    test('宴照樣存，另外算筆數', () async {
+    test('對不到的宴也算進未對應', () async {
       final r = await write([
         netPlay('[宴]テスト', type: 'utage', difficulty: 'utage', playedAt: t),
       ]);
-      expect((r.inserted, r.unmatchedCount, r.utageCount), (1, 0, 1));
+      expect((r.inserted, r.unmatchedCount), (1, 1));
     });
 
     test('取消、沒有歌曲資料：什麼都沒寫', () async {

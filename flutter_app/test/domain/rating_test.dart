@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/domain/rating.dart';
+import 'package:mai_app/domain/completion.dart';
+import 'package:mai_app/domain/song_list.dart';
 
 Chart _chart(String id, double constant, {bool isNew = false}) => Chart(
   id: id,
@@ -11,6 +13,38 @@ Chart _chart(String id, double constant, {bool isNew = false}) => Chart(
 );
 
 void main() {
+  test('宴不影響 B50 和 AP，Buddy 評價用合計的一半無條件捨去', () {
+    const chart = Chart(
+      id: '宴',
+      title: '宴',
+      type: ChartType.utage,
+      difficulty: Difficulty.utage,
+      constant: null,
+      isNew: false,
+      isBuddy: true,
+      level: '13?',
+    );
+    final normal = BestRecord(chart: _chart('A', 13), achievement: 100);
+    for (final (ach, rank) in [
+      (200.9999, 'SSS'),
+      (201.0, 'SSS+'),
+      (201.5, 'SSS+'),
+      (197.5, 'S+'),
+    ]) {
+      final r = BestRecord(chart: chart, achievement: ach, combo: ComboMark.ap);
+      expect(rate(r).rank, rank);
+      expect(rankBucketOf(r).label, rank);
+      expect(rate(r).rating, 0);
+      final b = computeB50([normal, r]);
+      expect(b.total, computeB50([normal]).total);
+      expect(b.old.single.chart, normal.chart);
+      expect(b.fresh, isEmpty);
+      final ap = apCompletion([normal, r]);
+      expect((ap.value, ap.total), (0, 1));
+    }
+    expect(compareLevels('12?', '12+?'), isNegative);
+    expect(compareLevels('12+?', '13?'), isNegative);
+  });
   group('chartRating', () {
     // 使用者截圖驗證過的成績（Expo 版 rating.ts 同一組）
     const cases = <(double, double, int)>[

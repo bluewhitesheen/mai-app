@@ -36,6 +36,7 @@ abstract final class _P {
   static const expert = Color(0xFFFF7B8F);
   static const master = Color(0xFFB58CFF);
   static const remaster = Color(0xFFE3C8FF);
+  static const utage = Color(0xFF58DCEB);
   static const jacketText = Color(0xD0FFFFFF);
   static const avatar = Color(0xFF34387A);
 }
@@ -65,6 +66,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     required this.expert,
     required this.master,
     required this.remaster,
+    required this.utage,
     required this.heat,
     required this.jacket,
     required this.jacketText,
@@ -96,6 +98,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     expert: _P.expert,
     master: _P.master,
     remaster: _P.remaster,
+    utage: _P.utage,
     heat: [
       Color(0xFF2A2D63),
       Color(0xFF1F6B45),
@@ -162,6 +165,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
   final Color expert;
   final Color master;
   final Color remaster;
+  final Color utage;
 
   /// 熱力圖 0..4 級，固定 5 個顏色。
   final List<Color> heat;
@@ -185,6 +189,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
   Color chartType(ChartType type) => switch (type) {
     ChartType.dx => dx,
     ChartType.std => std,
+    ChartType.utage => utage,
   };
 
   /// 難度的顏色。
@@ -194,6 +199,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     Difficulty.expert => expert,
     Difficulty.master => master,
     Difficulty.reMaster => remaster,
+    Difficulty.utage => utage,
   };
 
   /// 熱力圖第 [level] 級的顏色；超出範圍會夾到 0..4。
@@ -228,6 +234,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     Color? expert,
     Color? master,
     Color? remaster,
+    Color? utage,
     List<Color>? heat,
     List<Color>? jacket,
     Color? jacketText,
@@ -256,6 +263,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
       expert: expert ?? this.expert,
       master: master ?? this.master,
       remaster: remaster ?? this.remaster,
+      utage: utage ?? this.utage,
       heat: heat ?? this.heat,
       jacket: jacket ?? this.jacket,
       jacketText: jacketText ?? this.jacketText,
@@ -290,6 +298,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
       expert: l(expert, other.expert),
       master: l(master, other.master),
       remaster: l(remaster, other.remaster),
+      utage: l(utage, other.utage),
       heat: other.heat.length == heat.length
           ? [for (var i = 0; i < heat.length; i++) l(heat[i], other.heat[i])]
           : (t < 0.5 ? heat : other.heat),

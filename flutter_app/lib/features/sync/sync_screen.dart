@@ -35,7 +35,7 @@ import 'play_stats_status.dart';
 /// （`/sync/login?region=…`），登入完成後回到這裡，顯示「已登入」和讀到的 cookie
 /// 名稱（不顯示值）。兩區可以同時登入。
 ///
-/// 已登入時按「同步」（[netSyncProvider]）依序抓玩家資料、五個難度的成績和最近
+/// 已登入時按「同步」（[netSyncProvider]）依序抓玩家資料、一般和宴的成績和最近
 /// 遊玩紀錄，抓完存進資料庫，最後補遊玩次數（最多 3 分鐘，可以停）。同步途中可以切到另一區，原本那一區會繼續跑完；兩區不同時
 /// 同步，這時另一區顯示 [_OtherJobNotice]，同步鈕不能按。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
@@ -500,8 +500,7 @@ class _PlaysResult extends StatelessWidget {
             Text('最近遊玩紀錄 ${saved.total} 筆', style: detail),
             if (saved.unmatchedCount > 0)
               Text('對不到歌曲資料 ${saved.unmatchedCount} 筆，照樣存著。', style: detail),
-            if (saved.utageCount > 0)
-              Text('宴 ${saved.utageCount} 筆，不算進 Rating。', style: detail),
+
             Text(
               saved.inserted == 0
                   ? '已存進 app：沒有新的遊玩紀錄'
@@ -610,6 +609,11 @@ class _RecordsResult extends StatelessWidget {
               '有成績 ${page.playedCount} 筆',
               style: row,
             ),
+          if (state.saved != null &&
+              state.pages.every(
+                (p) => p.spec.difficulty != netUtagePage.difficulty,
+              ))
+            Text(utagePageWarning, style: row),
           Text(
             '共 ${state.recordCount} 首，有成績 ${state.playedCount} 筆',
             style: AppText.body

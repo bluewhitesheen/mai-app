@@ -7,7 +7,8 @@ library;
 
 enum ChartType {
   dx('DX'),
-  std('STD');
+  std('STD'),
+  utage('宴');
 
   const ChartType(this.label);
   final String label;
@@ -18,7 +19,8 @@ enum Difficulty {
   advanced('ADVANCED'),
   expert('EXPERT'),
   master('MASTER'),
-  reMaster('Re:MASTER');
+  reMaster('Re:MASTER'),
+  utage('宴');
 
   const Difficulty(this.label);
   final String label;
@@ -61,6 +63,7 @@ class Chart {
     required this.constant,
     required this.isNew,
     this._level,
+    this.isBuddy = false,
     this.imageName,
     this.version,
   });
@@ -75,6 +78,8 @@ class Chart {
   final String? imageName;
   final ChartVersion? version;
   final ChartType type;
+  bool get isUtage => type == ChartType.utage;
+  final bool isBuddy;
   final Difficulty difficulty;
 
   /// 譜面定數，例如 13.9；null 表示資料裡沒有真正的定數（上游還沒給、
@@ -93,13 +98,15 @@ class Chart {
       _level ?? (constant == null ? '?' : levelLabel(constant!));
 
   /// 沒有真正的定數，rating 是用等級換算的（畫面標「暫定」）。
-  bool get isConstantEstimated => constant == null;
+  bool get isConstantEstimated => !isUtage && constant == null;
 
   /// 算 rating 用的定數：有定數用定數，沒有就用 [estimatedConstant]。
-  double get ratingConstant => constant ?? estimatedConstant(level);
+  double get ratingConstant =>
+      isUtage ? 0 : constant ?? estimatedConstant(level);
 
   /// 畫面上顯示的定數：`13.7`；沒有定數時顯示等級（例如 `13+`）。
-  String get constantLabel => constant?.toStringAsFixed(1) ?? level;
+  String get constantLabel =>
+      isUtage ? level : constant?.toStringAsFixed(1) ?? level;
 }
 
 /// 沒有定數時用等級換算：`13` → 13.0、`13+` → 13.6（該等級範圍的下限，
@@ -173,21 +180,21 @@ const List<(int, int, String)> _rankTable = [
 
 int _toAch(double achievement) => (achievement * 10000).round();
 
-(int, int, String) _lookup(double achievement) {
-  final a = _toAch(achievement);
+(int, int, String) _lookup(int a) {
   return _rankTable.firstWhere(
     (row) => a >= row.$1,
     orElse: () => _rankTable.last,
   );
 }
 
-String rankOf(double achievement) => _lookup(achievement).$3;
+String rankOf(double achievement, {Chart? chart}) =>
+    _lookup(_toAch(achievement) ~/ (chart?.isBuddy == true ? 2 : 1)).$3;
 
 int chartRating(double constant, double achievement) {
   final c = (constant * 10).round();
   final rawA = _toAch(achievement);
   final a = rawA < 1005000 ? rawA : 1005000;
-  final f = _lookup(achievement).$2;
+  final f = _lookup(rawA).$2;
   // 皆為非負整數，~/ 即 floor
   return (c * a * f) ~/ 100000000;
 }
@@ -223,14 +230,15 @@ RatedRecord rate(BestRecord record) => RatedRecord(
   dxScore: record.dxScore,
   dxScoreMax: record.dxScoreMax,
   rating: chartRating(record.chart.ratingConstant, record.achievement),
-  rank: rankOf(record.achievement),
+  rank: rankOf(record.achievement, chart: record.chart),
 );
 
 B50 computeB50(List<BestRecord> records) {
   // Dart 的 List.sort 不保證穩定，加上原始索引當最後的比較依據，
   // 讓同分時的順序和 Expo 版（JS 穩定排序）一致。
   final indexed = [
-    for (var i = 0; i < records.length; i++) (i, rate(records[i])),
+    for (var i = 0; i < records.length; i++)
+      if (!records[i].chart.isUtage) (i, rate(records[i])),
   ];
   indexed.sort((x, y) {
     final a = x.$2, b = y.$2;

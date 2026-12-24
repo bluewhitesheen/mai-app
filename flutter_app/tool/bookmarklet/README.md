@@ -1,6 +1,6 @@
 # 匯出書籤
 
-給不能在 app 裡登入的玩家用。玩家在手機 Chrome 登入 maimai DX NET，從網址列執行書籤，書籤抓 7 個頁面、壓成一個檔案，再用分享選單傳給 mai-app。書籤只抓不解析，解析在 app 裡，所以官網改版通常只要改 app。
+給不能在 app 裡登入的玩家用。玩家在手機 Chrome 登入 maimai DX NET，從網址列執行書籤，書籤抓 8 個頁面、壓成一個檔案，再用分享選單傳給 mai-app。書籤只抓不解析，解析在 app 裡，所以官網改版通常只要改 app。
 
 | 檔案 | 內容 |
 |---|---|
@@ -23,7 +23,7 @@ flutter test test/tool/bookmarklet_test.dart      # 產物跟原始碼一致、�
 
 - Chrome 不在預設位置時，設環境變數 `CHROME_PATH`。
 - 只跑一部分：後面加情境名稱，例如 `verify.mjs 成功 登入失效`。加 `--shots <資料夾>` 會存截圖。
-- 改了 `test/fixtures/` 的官網頁面或檔案格式後，用 `verify.mjs --write-fixture` 重新產生 `test/fixtures/export_intl.txt`。這是真的書籤抓假官網做出來的檔案，內容只來自去個資的 fixture（BASIC～MASTER 沒有國際版的，用日版的代替）。
+- 保留 `test/fixtures/export_intl.txt` 驗證舊版 7 頁格式。新版匯入測試在遊玩紀錄前插入宴清單。
 
 ## 檔案格式（版本 1）
 
@@ -38,8 +38,8 @@ flutter test test/tool/bookmarklet_test.dart      # 產物跟原始碼一致、�
 | `format` | 固定是 `mai-app-export` |
 | `version` | 目前是 `1`。不相容的改動才加一；app 讀到不認得的版本要拒絕 |
 | `host` | `maimaidx-eng.com`（國際版）或 `maimaidx.jp`（日版） |
-| `exportedAt` | 7 頁都抓完的時間，UTC，用手機的時鐘 |
-| `pages` | 一定是 7 頁，照下面的順序 |
+| `exportedAt` | 8 頁都抓完的時間，UTC，用手機的時鐘 |
+| `pages` | 新版 8 頁，舊版 7 頁（少宴清單），照下面的順序 |
 | `pages[].path` | 路徑，含 query |
 | `pages[].html` | 官網回的 HTML，只有 token 和很長的 `idx` 被清空（見「規則」） |
 
@@ -47,14 +47,15 @@ flutter test test/tool/bookmarklet_test.dart      # 產物跟原始碼一致、�
 
 1. `/maimai-mobile/home/`
 2. `/maimai-mobile/record/musicGenre/search/?genre=99&diff=0`，到 `diff=4` 共 5 頁（BASIC～Re:MASTER）
-3. `/maimai-mobile/record/`
+3. `/maimai-mobile/record/musicGenre/search/?genre=99&diff=10`（宴）
+4. `/maimai-mobile/record/`
 
 檔名是 `mai-app-2026-12-24-16-00-00.txt`，用手機當地的時間。app 不要靠檔名判斷。
 
 檔案來自別的 app，app 讀的時候要當成不可信的資料：
 
 - 解壓縮設上限 32 MB，超過就停。解析前也先數 JSON 的物件、陣列、逗號（合計上限 1000 個）和每頁的 `<`（上限 30 萬個），不然很小的惡意檔也能吃掉幾 GB 記憶體。
-- `format`、`version`、`host` 不對，或 7 個 `path` 跟上面的清單和順序不完全一樣，就整份拒絕。
+- `format`、`version`、`host` 不對，或 `path` 和順序不符合任一版本，就整份拒絕。只有宴清單讀不懂時，仍匯入其他成績，保留原本的宴成績。
 - 不認得的欄位忽略，同一個版本以後可能會多欄位。
 
 大小還沒有真的整份匯出量過。用真實頁面的內容推估，1584 個譜面全打過的帳號，解開約 9 MB，壓縮後約 0.3～0.5 MB。
@@ -65,7 +66,7 @@ flutter test test/tool/bookmarklet_test.dart      # 產物跟原始碼一致、�
 
 - 只在 `https://maimaidx-eng.com` 和 `https://maimaidx.jp` 執行，其他網站只跳提示、不發請求。
 - 一次抓一頁，不自動重試。上一個請求結束後至少等 2 秒才送下一個，取消、重新開始、關掉再執行也一樣。一頁最多等 60 秒。
-- 7 頁都成功才有檔案。頁面裡沒有 `</html>` 就當成沒收完整，會停下來。
+- 8 頁都成功才有檔案。頁面裡沒有 `</html>` 就當成沒收完整，會停下來。
 - 做好的檔案留在那個分頁的面板裡。再執行書籤不會重抓，畫面會寫是什麼時候抓的；要抓新的成績，先按「關閉」再執行。
 - 抓取時請瀏覽器不要讓螢幕自動關掉（Wake Lock）。玩家自己關螢幕或切到別的 app 就擋不住，可能要重新開始。
 - 不跟隨轉址。這幾頁登入中都直接回 200，所以只要被轉址就當成登入過期；回來的是登入頁或 `ERROR CODE` 頁也一樣。瀏覽器不讓程式看到轉去哪裡，所以分不出官網維護時的轉址，訊息裡有提到這個可能。

@@ -119,17 +119,24 @@ class _PlayRow extends StatelessWidget {
         child: Row(
           spacing: AppSpacing.sm,
           children: [
-            if (chart != null)
+            if (chart != null && !chart.isUtage)
               MaiBadge(
                 label: difficultyShortLabel(chart.difficulty),
                 color: colors.difficulty(chart.difficulty),
               ),
             Expanded(
-              child: Text(
-                play.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small.copyWith(color: colors.textSecondary),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    play.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small.copyWith(color: colors.textSecondary),
+                  ),
+                  if (chart != null && chart.isUtage)
+                    MaiBadge(label: '宴 ${chart.level}', color: colors.utage),
+                ],
               ),
             ),
             if (marked)

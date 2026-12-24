@@ -104,7 +104,7 @@ class NetRecordsState {
   );
 }
 
-/// 某一區同步第二段（成績），由 `netSyncProvider` 觸發：null 是還沒抓。五個難度都抓完才寫進資料庫
+/// 某一區同步第二段（成績），由 `netSyncProvider` 觸發：null 是還沒抓。五個一般難度都抓完才寫進資料庫
 /// （[writeSyncedRecords]），中途出錯或取消就不寫。成績存好之後接著抓最近遊玩紀錄
 /// （[NetRecordsState.plays]），分開寫、分開回報。這一區換 session（清除、重新登入）
 /// 就回到 null，正在抓的也不再送下一個請求。
@@ -148,7 +148,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
     // 寫入期間換 session 的話 ref 就不能用了，但已經寫進去的還是要讓畫面更新。
     final container = ref.container;
     final fetcher = ref.read(netRecordsFetcherProvider);
-    final total = netRecordPages.length;
+    final total = netAllRecordPages.length;
     state = NetRecordsState(total: total, running: true);
 
     NetRecordsResult result;
@@ -182,7 +182,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
       return;
     }
 
-    // 五個難度都抓完才寫；寫入失敗會整個復原，資料庫維持原狀。
+    // 五個一般難度都抓完才寫；寫入失敗會整個復原，資料庫維持原狀。
     state = NetRecordsState(
       total: total,
       running: true,
@@ -264,7 +264,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
       );
       debugPrint(
         '[sync] playlog: ${saved.inserted} new of ${saved.total}, '
-        '${saved.unmatchedCount} unmatched, ${saved.utageCount} utage',
+        '${saved.unmatchedCount} unmatched',
       );
       container.invalidate(regionUserDataProvider(session.region));
       return NetPlaysState(saved: saved);

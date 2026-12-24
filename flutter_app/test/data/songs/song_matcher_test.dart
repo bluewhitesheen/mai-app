@@ -49,6 +49,7 @@ void main() {
       for (final (i, id) in ['A', 'B'].indexed)
         MatchableSong(
           id: id,
+          levels: {'$i'},
           title: 'Link',
           category: id,
           imageName: catalogImageName('000000000000000${i + 2}.png')!,
@@ -61,6 +62,7 @@ void main() {
       type: 'std',
       difficulty: 'expert',
       imageName: catalogImageName(file),
+      rawLevel: '0',
     );
     expect(match('0000000000000002.png'), 'A');
     expect(match('0000000000000003.png'), 'B');

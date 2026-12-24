@@ -1,12 +1,12 @@
 /// 把官方成績頁上的曲名對應到目錄的 songId（`notes/T15_data_sources.md` §5.3）。
 ///
 /// 目前做的步驟：
-/// 1. 用完全相同的標題找一般歌曲（不含宴），而且要有這個（類型, 難度）的譜面。
+/// 1. 用完全相同的標題找歌曲，而且要有這個（類型, 難度）的譜面。
 ///    優先找還在目錄裡的歌，找不到才找已移除（`removed`）的歌。
-/// 2. 找到多首（目前只有 `Link`／`Link（niconico＆ボーカロイド）`）時，用類別區分；
+/// 2. 找到多首時，用類別區分；
 ///    國際版頁面的英文類別名稱會先換成日文，兩邊都用 [normalizeCategory] 忽略寫法
 ///    差異後再比。再不行就用封面檔名。
-/// 3. 還是無法唯一決定就回傳 null（未對應）。
+/// 3. 宴再比對日版或國際版等級。還是無法唯一決定就回傳 null（未對應）。
 ///
 /// 遊玩紀錄頁沒有類別，但有封面，用 [catalogImageName] 換成目錄的檔名再比。
 ///
@@ -16,6 +16,8 @@ library;
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+
+import 'catalog.dart';
 
 /// 官方封面檔名（`img/Music/` 底下的 `<16 位十六進位>.png`）→ 目錄的 `imageName`：
 /// 日版封面網址的 sha256 加 `.png`（上游 arcade-songs 的命名法）。null 回 null。
@@ -64,6 +66,7 @@ class MatchableSong {
     required this.imageName,
     required this.removed,
     required this.charts,
+    this.levels = const {},
   });
 
   final String id;
@@ -74,6 +77,7 @@ class MatchableSong {
 
   /// 這首歌有的（類型, 難度）
   final Set<(String, String)> charts;
+  final Set<String> levels;
 }
 
 class SongMatcher {
@@ -94,13 +98,19 @@ class SongMatcher {
     required String difficulty,
     String? rawCategory,
     String? imageName,
+    String? rawLevel,
   }) {
     final all = (_byTitle[rawTitle] ?? const <MatchableSong>[])
         .where((s) => s.charts.contains((type, difficulty)))
         .toList();
     final active = all.where((s) => !s.removed).toList();
-    return _pick(active, rawCategory, imageName) ??
-        (active.isEmpty ? _pick(all, rawCategory, imageName) : null);
+    final candidates = active.isEmpty ? all : active;
+    final id = _pick(candidates, rawCategory, imageName);
+    if (id != null || type != ChartTypeCode.utage || rawLevel == null) {
+      return id;
+    }
+    final byLevel = candidates.where((s) => s.levels.contains(rawLevel));
+    return byLevel.length == 1 ? byLevel.single.id : null;
   }
 
   String? _pick(

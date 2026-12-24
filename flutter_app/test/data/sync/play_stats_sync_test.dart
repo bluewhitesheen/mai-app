@@ -1,4 +1,7 @@
 // 抓遊玩次數的流程：順序、間隔、時間上限、停止、接續、各種錯誤、兩區分開。
+import 'dart:io';
+
+import 'package:mai_app/data/net/net_music_detail_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/db/app_database.dart';
@@ -23,7 +26,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    await db.catalogDao.replaceCatalog(loadCatalogSample(), source: 'bundled');
+    await db.catalogDao.replaceCatalog(loadCatalogSample());
     clock = FakeClock(DateTime.utc(2026, 12, 24, 12));
     site = FakeMusicDetailSource(clock: clock);
   });
@@ -101,6 +104,56 @@ void main() {
     (r.stop, r.progress.done, r.progress.skipped, r.progress.remaining),
     (stop, done, skipped, remaining),
   );
+
+  test('沒抓宴時不標跳過，單獨補抓從宴清單取 idx', () async {
+    await db.catalogDao.replaceCatalog(loadBundledCatalogFile());
+    const title = '[協]ラグトレイン';
+    await db.recordsDao.upsertBestRecords([
+      const BestRecordInput(
+        songId: title,
+        type: 'utage',
+        difficulty: 'utage',
+        achievement: 1999999,
+        rawTitle: title,
+      ),
+    ], region: NetRegion.intl);
+    site.list = (_) => [listRow(title, type: 'utage', difficulty: 'utage')];
+    site.detail = (_) async => parseNetMusicDetail(
+      File('test/fixtures/music_detail_intl_utage.html').readAsStringSync(),
+    );
+    expectResult(await run(listed: []), PlayStatsStop.finished);
+    expect(site.requests, isEmpty);
+    expectResult(await run(), PlayStatsStop.finished, done: 1);
+    expect(site.requests.first, 'list 99 10');
+    expect(await saved(), {title});
+  });
+
+  for (final broken in ['讀不懂', '沒有 idx']) {
+    test('宴的清單$broken：一般歌曲照抓，宴不標跳過，最後回報錯誤', () async {
+      await db.catalogDao.replaceCatalog(loadBundledCatalogFile());
+      const utage = ['[協]ラグトレイン', '[宴]Oshama Scramble!'];
+      final rows = await played(['Fraq', 'Saika']);
+      await db.recordsDao.upsertBestRecords([
+        for (final title in utage)
+          BestRecordInput(
+            songId: title,
+            type: 'utage',
+            difficulty: 'utage',
+            achievement: 1005000,
+            rawTitle: title,
+          ),
+      ], region: NetRegion.intl);
+      site.list = (spec) => spec != netUtagePage
+          ? rows
+          : broken == '讀不懂'
+          ? throw const NetFetchException(NetFetchErrorKind.parse)
+          : [];
+      final r = await run();
+      expectResult(r, PlayStatsStop.error, done: 2, remaining: utage.length);
+      expect(site.requests.where((x) => x == 'list 99 10'), hasLength(1));
+      expect(await saved(), {'Fraq', 'Saika'});
+    });
+  }
 
   const songs = ['Fraq', 'Saika', 'TRUST', 'Trust', '\u3000'];
 
@@ -580,7 +633,10 @@ void main() {
   });
 
   test('預估時間：一首約 0.75 秒', () {
-    expect(estimatePlayStatsTime(1600), const Duration(minutes: 25, seconds: 20));
+    expect(
+      estimatePlayStatsTime(1600),
+      const Duration(minutes: 25, seconds: 20),
+    );
   });
 
   test('idx 不進資料庫', () async {

@@ -11,9 +11,6 @@
   maimai DX NET（SEGA）的登入 cookie，拿到的人能直接登入，不能上傳雲端或帶到別台裝置。
   WebView 的 HTTP 快取在 cache/WebView/，cache 本來就不會備份。
 
-  files/covers/：下載的歌曲封面（lib/data/ota/cover_store.dart）。全部約 15.6 MB，會擠壓雲端
-  備份 25 MB 的上限，而且隨時可以重抓。
-
   資料庫：實際位置是 files/mai_app.sqlite（getApplicationSupportDirectory，
   /data/user/0/<package>/files/，domain 是 file）。使用者 2026-12-22 決定跟著備份：
   遊玩紀錄與 Rating 走勢是 app 自己累積的，丟了重抓不回來；裡面沒有登入資料。
@@ -23,10 +20,8 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_webview/" />
-        <exclude domain="file" path="covers/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview/" />
-        <exclude domain="file" path="covers/" />
     </device-transfer>
 </data-extraction-rules>

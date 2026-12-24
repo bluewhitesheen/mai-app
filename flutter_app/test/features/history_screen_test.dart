@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/domain/dates.dart';
 import 'package:mai_app/domain/history.dart';
+import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/domain/sessions.dart';
 import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/history/session_card.dart';
@@ -184,6 +185,41 @@ void main() {
     );
   });
 
+  testWidgets('宴遊玩紀錄顯示等級和合計達成率，不溢出', (tester) async {
+    await _setSize(tester, const Size(360, 640));
+    const chart = Chart(
+      id: '宴',
+      title: '[協]ラグトレイン',
+      type: ChartType.utage,
+      difficulty: Difficulty.utage,
+      level: '13+?',
+      constant: null,
+      isNew: false,
+      isBuddy: true,
+    );
+    final session = splitSessions([
+      Play(playedAt: now, chart: chart, achievement: 197.5, isNewBest: true),
+    ]).single;
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SessionCard(
+              session: session,
+              region: null,
+              startHour: 4,
+              expanded: true,
+            ),
+          ),
+        ),
+        textScale: 1.3,
+      ),
+    );
+    expect(find.text('197.5000%'), findsOneWidget);
+    expect(find.text('宴 13+?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   for (final scale in [1.0, 1.3]) {
     testWidgets('360x640、字級 $scale 倍不溢出（捲到底）', (tester) async {
       await _setSize(tester, const Size(360, 640));

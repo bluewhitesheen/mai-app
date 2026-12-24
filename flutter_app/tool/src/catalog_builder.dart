@@ -84,7 +84,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
     for (final (i, n) in _list(root['new'], 'new').indexed) _str(n, 'new[$i]'),
   ];
 
-  // ---- 讀歌曲（不含宴）
+  // ---- 讀歌曲
   final songs = <_Song>[];
   var skippedUtage = 0;
   for (final (i, s) in _list(root['songs'], 'songs').indexed) {
@@ -103,10 +103,11 @@ CatalogBuild buildCatalog(Object? songsJson) {
     final isUtage =
         category == utageCategoryName ||
         (rawCharts.isNotEmpty &&
-            rawCharts.every((c) => c is List && c[0] == _utageTypeCode));
-    if (isUtage) {
-      skippedUtage++;
-      continue;
+            rawCharts.every(
+              (c) => c is List && c.isNotEmpty && c[0] == _utageTypeCode,
+            ));
+    if (isUtage && rawCharts.length != 1) {
+      throw CatalogBuildException('$where 的宴譜面必須剛好一個');
     }
 
     final bpm = row[4];
@@ -125,15 +126,18 @@ CatalogBuild buildCatalog(Object? songsJson) {
       if (ch.length != 10) {
         throw CatalogBuildException('songs.json：$cw 不是 10 個欄位');
       }
-      if (ch[0] == _utageTypeCode) continue;
-      final type = _typeCodes[ch[0]];
+      if ((ch[0] == _utageTypeCode) != isUtage) {
+        throw CatalogBuildException('$where 的譜面類型不一致');
+      }
+      final type = isUtage ? ChartTypeCode.utage : _typeCodes[ch[0]];
       if (type == null) {
         throw CatalogBuildException('songs.json：$cw 的類型不認得：${ch[0]}');
       }
       final diffIndex = ch[1];
-      if (diffIndex is! int ||
-          diffIndex < 0 ||
-          diffIndex >= DifficultyCode.all.length) {
+      if (!isUtage &&
+          (diffIndex is! int ||
+              diffIndex < 0 ||
+              diffIndex >= DifficultyCode.all.length)) {
         throw CatalogBuildException('songs.json：$cw 的難度不認得：$diffIndex');
       }
       final regions = ch[7];
@@ -142,7 +146,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
       }
       final jp = _RegionValues(
         level: _str(ch[2], '$cw 的等級'),
-        constant: _constant(ch[3], ch[4], cw),
+        constant: isUtage ? null : _constant(ch[3], ch[4], cw),
         version: versionIndex(ch[8], '$cw 的版本'),
         available: regions & _regionJp != 0,
       );
@@ -153,7 +157,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
       } else if (ovr is List && ovr.length == 4) {
         intl = _RegionValues(
           level: _str(ovr[0], '$cw 的國際版等級'),
-          constant: _constant(ovr[1], ovr[2], '$cw 的國際版'),
+          constant: isUtage ? null : _constant(ovr[1], ovr[2], '$cw 的國際版'),
           version: versionIndex(ovr[3], '$cw 的國際版版本'),
           available: regions & _regionIntl != 0,
         );
@@ -163,13 +167,22 @@ CatalogBuild buildCatalog(Object? songsJson) {
       charts.add(
         _Chart(
           type: type,
-          difficulty: DifficultyCode.all[diffIndex],
+          difficulty: isUtage
+              ? DifficultyCode.utage
+              : DifficultyCode.all[diffIndex as int],
           jp: jp,
           intl: intl,
         ),
       );
     }
 
+    if (isUtage && !RegExp(r'^\[[^\]]+\]').hasMatch(title)) {
+      if (charts.single.jp.available || charts.single.intl.available) {
+        throw CatalogBuildException('$where 仍在收錄，但缺少宴的曲名前綴');
+      }
+      skippedUtage++;
+      continue;
+    }
     final comment = row[9];
     songs.add(
       _Song(
@@ -188,8 +201,12 @@ CatalogBuild buildCatalog(Object? songsJson) {
   }
 
   // ---- 歌曲 id
-  final ids = assignSongIds([
-    for (final s in songs)
+  final counts = <String, int>{};
+  for (final s in songs.where((s) => s.isUtage)) {
+    counts.update(s.title, (n) => n + 1, ifAbsent: () => 1);
+  }
+  final normalIds = assignSongIds([
+    for (final s in songs.where((s) => !s.isUtage))
       (
         title: s.title,
         category: s.category,
@@ -198,6 +215,19 @@ CatalogBuild buildCatalog(Object? songsJson) {
       ),
   ]);
 
+  var normalIndex = 0;
+  final ids = [
+    for (final s in songs)
+      if (!s.isUtage)
+        normalIds[normalIndex++]
+      else if (counts[s.title] == 1)
+        s.title
+      else
+        '${s.title}（${s.charts.single.jp.level}）',
+  ];
+  if (ids.toSet().length != ids.length) {
+    throw const CatalogBuildException('歌曲 id 重複');
+  }
   // ---- 檢查譜面不重複，順便算兩邊的目前版本
   final flat = <CatalogChart>[];
   for (final (i, s) in songs.indexed) {
@@ -385,6 +415,8 @@ String encodeCatalogJson(Map<String, Object?> doc) {
 // ------------------------------------------------------------ 內部
 
 class _Song {
+  bool get isUtage => charts.firstOrNull?.type == ChartTypeCode.utage;
+
   const _Song({
     required this.title,
     required this.artist,

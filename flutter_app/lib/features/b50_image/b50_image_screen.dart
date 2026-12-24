@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +9,6 @@ import '../../app/theme.dart';
 import '../../data/share/image_export.dart';
 import '../../domain/rating.dart';
 import '../../providers/image_export_provider.dart';
-import '../../providers/ota_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'b50_painter.dart';
@@ -19,17 +19,10 @@ import 'b50_renderer.dart';
 ///
 /// 成績只在打開時讀一次，之後切換區域或同步完成都不會改變這張圖。
 class B50ImageScreen extends ConsumerStatefulWidget {
-  const B50ImageScreen({
-    super.key,
-    this.now,
-    this.coverTimeout = b50CoverTimeout,
-  });
+  const B50ImageScreen({super.key, this.now});
 
   /// 產生日期；null 就用 [DateTime.now]。測試用。
   final DateTime? now;
-
-  /// 測試用。
-  final Duration coverTimeout;
 
   @override
   ConsumerState<B50ImageScreen> createState() => _B50ImageScreenState();
@@ -43,11 +36,12 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
   late final B50 _b50;
 
   bool _showName = true;
+  bool _loadingStarted = false;
 
   /// 解碼好的封面；null 是還在等。
   Map<String, ui.Image>? _covers;
 
-  /// 沒拿到、改用色塊的封面數；封面停用時是 0。
+  /// 沒拿到、改用色塊的封面數。
   int _missingCovers = 0;
 
   /// 目前的圖。重畫時先留著舊的墊在後面，[_rendering] 期間不能拿去分享。
@@ -68,21 +62,24 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     final user = ref.read(userDataProvider).value;
     _b50 = computeB50(user?.bestRecords ?? const []);
     _user = _b50.old.isEmpty && _b50.fresh.isEmpty ? null : user;
-    if (_user != null) _start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_user == null || _loadingStarted) return;
+    _loadingStarted = true;
+    _start(DefaultAssetBundle.of(context));
   }
 
   @override
   void dispose() {
-    _disposeCovers();
-    // 一張約 35 MB，不要留在快取裡
-    _image?.evict();
-    super.dispose();
-  }
-
-  void _disposeCovers() {
     for (final image in _covers?.values ?? const <ui.Image>[]) {
       image.dispose();
     }
+    // 一張約 35 MB，不要留在快取裡
+    _image?.evict();
+    super.dispose();
   }
 
   B50ImageData _dataOf(UserData user) => B50ImageData(
@@ -92,25 +89,17 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     createdAt: _createdAt,
   );
 
-  Future<void> _start() async {
+  Future<void> _start(AssetBundle bundle) async {
     final names = _dataOf(_user!).imageNames;
-    // 封面設定還沒讀好時，CoverStore 會回答沒有，所以要先等它
-    final enabled = await ref.read(otaCoversProvider.future) != null;
-    if (!mounted) return;
-    final covers = enabled
-        ? await loadB50Covers(
-            ref.read(coverStoreProvider),
-            names,
-            timeout: widget.coverTimeout,
-            isWanted: () => mounted,
-          )
-        : <String, ui.Image>{};
-    _covers = covers;
+    final covers = await loadB50Covers(names, bundle: bundle);
     if (!mounted) {
-      _disposeCovers();
+      for (final image in covers.values) {
+        image.dispose();
+      }
       return;
     }
-    if (enabled) _missingCovers = names.length - covers.length;
+    _covers = covers;
+    _missingCovers = names.length - covers.length;
     await _render();
   }
 

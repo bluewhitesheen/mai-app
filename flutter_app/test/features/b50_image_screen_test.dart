@@ -1,18 +1,16 @@
 // B50 圖片的入口和預覽頁：載入、隱藏名稱、分享、存檔、失敗、換區。
 // 產圖換成假的（真的在 b50_painter_test.dart 測）。
 import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/net/net_regions.dart';
-import 'package:mai_app/data/ota/cover_store.dart';
-import 'package:mai_app/data/ota/ota_client.dart';
-import 'package:mai_app/data/ota/ota_manifest.dart';
 import 'package:mai_app/data/share/image_export.dart';
+import 'package:mai_app/data/songs/bundled_covers.dart';
 import 'package:mai_app/domain/player.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/b50_image/b50_image_screen.dart';
@@ -20,32 +18,12 @@ import 'package:mai_app/features/b50_image/b50_painter.dart';
 import 'package:mai_app/features/b50_image/b50_renderer.dart';
 import 'package:mai_app/providers/image_export_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
-import 'package:mai_app/providers/ota_provider.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_overrides.dart';
 import '../support/b50_fixture.dart';
-import '../support/ota_support.dart';
-
-/// 前兩張回答沒有，其他一直不回答
-class _SlowCovers extends CoverStore {
-  _SlowCovers() : super(client: OtaClient());
-
-  final asked = <String>[];
-
-  @override
-  Future<File?> fileOf(String imageName, {bool Function()? isWanted}) {
-    asked.add(imageName);
-    return asked.length <= 2 ? Future.value() : Completer<File?>().future;
-  }
-}
-
-class _CoversOn extends OtaCoversNotifier {
-  @override
-  Future<OtaCovers?> build() async =>
-      OtaCovers(baseUrl: Uri.parse('https://a.example/covers/'));
-}
+import '../support/image_fixture.dart';
 
 class _FakeExporter implements ImageExporter {
   ImageExportSupport supported = (share: true, save: true);
@@ -114,7 +92,8 @@ void main() {
     String location = AppRoutes.rating,
     Size size = const Size(360, 640),
     double textScale = 1.3,
-    CoverStore? covers,
+    AssetBundle? coverBundle,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -127,10 +106,6 @@ void main() {
         netRegionReadyProvider.overrideWithValue(const AsyncData(null)),
         regionUserDataProvider.overrideWith((ref, region) => user(region)),
         imageExporterProvider.overrideWithValue(exporter),
-        if (covers != null) ...[
-          coverStoreProvider.overrideWithValue(covers),
-          otaCoversProvider.overrideWith(_CoversOn.new),
-        ],
         b50RendererProvider.overrideWithValue((data, covers) {
           rendered.add(data);
           return respond(rendered.length - 1);
@@ -143,10 +118,18 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(theme: buildMaiTheme(), routerConfig: router),
+        child: MaterialApp.router(
+          theme: buildMaiTheme(),
+          routerConfig: router,
+          builder: (_, child) => DefaultAssetBundle(
+            bundle:
+                coverBundle ?? TestImageBundle((_) => throw StateError('缺圖')),
+            child: child!,
+          ),
+        ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   final entry = find.byTooltip('產生 B50 圖片');
@@ -193,25 +176,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('封面一直沒來：逾時就用色塊產生，並說明少了幾張', (tester) async {
-    final covers = _SlowCovers();
-    await open(tester, covers: covers);
-    // Rating 頁的清單也會要封面
-    covers.asked.clear();
+  testWidgets('缺少封面時用色塊並顯示張數', (tester) async {
+    await open(tester);
     await openPreview(tester);
-    expect(covers.asked, hasLength(5));
-    expect(find.text('準備封面…'), findsOneWidget);
-    expect(rendered, isEmpty);
-    // 等封面時切換名稱，不會先畫
-    await tester.tap(find.text('顯示玩家名稱'));
-    await tester.pump();
-    expect(rendered, isEmpty);
-
-    await tester.pump(b50CoverTimeout);
-    await tester.pumpAndSettle();
-    expect(rendered.single.playerName, isNull);
     expect(find.text('有 5 張封面沒拿到，用色塊代替。'), findsOneWidget);
     expect(enabled(tester, '分享'), isTrue);
+  });
+
+  testWidgets('載入封面時離開，完成解碼的圖片會釋放', (tester) async {
+    final gate = Completer<ByteData>();
+    final disposed = Completer<void>();
+    final oldDispose = ui.Image.onDispose;
+    ui.Image.onDispose = (image) {
+      oldDispose?.call(image);
+      if (image.width == 1 && !disposed.isCompleted) disposed.complete();
+    };
+    addTearDown(() => ui.Image.onDispose = oldDispose);
+    final bundle = TestImageBundle((key) {
+      if (key == coverAsset(b50CoverName(0))) return gate.future;
+      throw StateError('缺圖');
+    });
+    await open(
+      tester,
+      location: AppRoutes.b50Image,
+      coverBundle: bundle,
+      settle: false,
+    );
+    await tester.pump();
+    expect(find.text('準備封面…'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    gate.complete(ByteData.sublistView(sampleWebp()));
+    await tester.pump();
+    for (var i = 0; i < 100 && !disposed.isCompleted; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(disposed.isCompleted, isTrue);
+    expect(rendered, isEmpty);
     expect(tester.takeException(), isNull);
   });
 

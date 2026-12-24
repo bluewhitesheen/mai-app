@@ -120,8 +120,8 @@ String? netCookieHeader(Iterable<NetCookie> cookies) {
 /// 可以帶 query 的頁面，和各自允許的參數名稱、值的格式（白名單，[netPageUrl]
 /// 會檢查）。不在這裡的頁面一律不能帶 query。
 ///
-/// - 成績清單（T14）：`record/musicGenre/search/?genre=99&diff=<0～4>`，
-///   genre 99 是全部類別，diff 是難度（BASIC 0～Re:MASTER 4）。
+/// - 成績清單（T14）：`record/musicGenre/search/?genre=99&diff=<0～4 或 10>`，
+///   genre 99 是全部類別，diff 是難度（BASIC 0～Re:MASTER 4、宴 10）。
 /// - 遊玩紀錄明細（T18）：`record/playlogDetail/?idx=<編號>,<unix 秒>`，
 ///   值從清單頁的表單來。
 /// - 單曲頁（T24）：`record/musicDetail/?idx=<base64>`，值從成績清單頁的表單來，

@@ -20,7 +20,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    await db.catalogDao.replaceCatalog(loadCatalogSample(), source: 'bundled');
+    await db.catalogDao.replaceCatalog(loadCatalogSample());
   });
   tearDown(() => db.close());
 

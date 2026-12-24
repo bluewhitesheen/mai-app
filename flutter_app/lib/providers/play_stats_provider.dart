@@ -77,8 +77,10 @@ class PlayStatsNotifier extends AsyncNotifier<RegionPlayStats> {
       RegionPlayStats(
         charts: {...value.charts}
           ..removeWhere(
-            (key, _) =>
-                DifficultyCode.all.any((d) => key == chartKey(songId, type, d)),
+            (key, _) => const [
+              ...DifficultyCode.all,
+              DifficultyCode.utage,
+            ].any((d) => key == chartKey(songId, type, d)),
           )
           ..addAll({
             for (final MapEntry(key: d, value: s) in charts.entries)

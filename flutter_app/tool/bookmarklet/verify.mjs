@@ -1,5 +1,5 @@
 // 用電腦版 Chrome（headless）跑真的書籤，官網是假的：
-//   node tool/bookmarklet/verify.mjs [--write-fixture] [--shots <資料夾>] [情境名稱…]
+//   node tool/bookmarklet/verify.mjs [--shots <資料夾>] [情境名稱…]
 //
 // 不會連到任何網站：請求全部由 CDP 攔下來回假頁面，另外也擋掉 DNS 和代理伺服器。
 // Chrome 的位置可以用環境變數 CHROME_PATH 指定。說明見 README.md。
@@ -11,7 +11,6 @@ import { gunzipSync } from 'node:zlib';
 
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); if (i >= 0) args.splice(i, 1); return i; };
-const writeFixture = flag('--write-fixture') >= 0;
 const shotsAt = flag('--shots');
 const shots = shotsAt >= 0 ? args.splice(shotsAt, 1)[0] : null;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -30,8 +29,8 @@ const HOME = `${ORIGIN}/maimai-mobile/home/`;
 // 書籤要抓的頁面，照順序；內容是去個資的 fixture（BASIC～MASTER 只有日版的）。
 const PAGES = [
   ['/maimai-mobile/home/', fixture('player_intl')],
-  ...['jp_basic', 'jp_advanced', 'jp_expert', 'jp_master', 'intl_remaster']
-    .map((n, i) => [`/maimai-mobile/record/musicGenre/search/?genre=99&diff=${i}`, fixture(`record_${n}`)]),
+  ...['jp_basic', 'jp_advanced', 'jp_expert', 'jp_master', 'intl_remaster', 'intl_utage']
+    .map((n, i) => [`/maimai-mobile/record/musicGenre/search/?genre=99&diff=${i === 5 ? 10 : i}`, fixture(`record_${n}`)]),
   ['/maimai-mobile/record/', fixture('playlog_intl')],
 ];
 
@@ -65,6 +64,8 @@ async function launch() {
   const profile = mkdtempSync(join(tmpdir(), 'mai-bookmarklet-'));
   profiles.push(profile);
   chrome = spawn(chromePath, [
+    // 受限環境的 Headless Shell 無法另開 GPU 和渲染程序。
+    ...(/headless_shell(\.exe)?$/i.test(chromePath) ? ['--disable-gpu', '--single-process'] : []),
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
     '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
@@ -218,9 +219,9 @@ const scenarios = {
     await withTab({ doc: documentHtml({ extra: HOSTILE }), answer: (i, html) => (i === 0 ? { body: html, delay: 1500 } : undefined) }, async (t) => {
       await t.run();
       let p = await t.panel();
-      check('成功：進度顯示第幾頁、抓什麼、提醒停在這頁', p.text.includes('第 1 頁／共 7 頁：玩家資料') && p.text.includes('抓取時請停在這一頁') && p.main === null && p.side === '取消', p);
+      check('成功：進度顯示第幾頁、抓什麼、提醒停在這頁', p.text.includes('第 1 頁／共 8 頁：玩家資料') && p.text.includes('抓取時請停在這一頁') && p.main === null && p.side === '取消', p);
       check('抓取時不讓螢幕關掉', await t.eval('JSON.stringify(locks)') === '[{"type":"screen","held":true}]', await t.eval('locks'));
-      await t.says('第 3 頁／共 7 頁：ADVANCED 成績');
+      await t.says('第 3 頁／共 8 頁：ADVANCED 成績');
       await t.shot('running');
       await t.run();
       p = await t.panel();
@@ -229,8 +230,8 @@ const scenarios = {
       p = await t.panel();
       check('成功：出現「傳到 mai-app」，寫出抓取時間', p.main === '傳到 mai-app' && !p.disabled && p.side === '關閉' && /這是 20\d\d\/\d+\/\d+ .+ 的成績/.test(p.text), p);
       check('成功：做完就放開螢幕', await t.eval('locks.length === 1 && !locks[0].held'), await t.eval('locks'));
-      check('成功：只發 7 個請求，順序正確，都是 GET，沒有第三方', JSON.stringify(t.requests.map((r) => `${r.method} ${r.url}`)) === JSON.stringify(PAGES.map(([path]) => `GET ${ORIGIN}${path}`)), paths(t));
-      check('成功：上一頁收完到下一個請求至少 2 秒', gaps(t).length === 6 && slowEnough(t), gaps(t));
+      check('成功：只發 8 個請求，順序正確，都是 GET，沒有第三方', JSON.stringify(t.requests.map((r) => `${r.method} ${r.url}`)) === JSON.stringify(PAGES.map(([path]) => `GET ${ORIGIN}${path}`)), paths(t));
+      check('成功：上一頁收完到下一個請求至少 2 秒', gaps(t).length === 7 && slowEnough(t), gaps(t));
       await t.shot('done');
       const box = await t.eval(`(() => { const r = document.querySelector('#mai-app-export').shadowRoot, d = r.querySelector('div').getBoundingClientRect(), b = [...r.querySelectorAll('button')].map((x) => x.getBoundingClientRect().height); return { left: d.left, right: d.right, top: d.top, bottom: d.bottom, buttons: b, page: document.documentElement.scrollWidth, font: getComputedStyle(r.querySelector('p')).fontSize, color: getComputedStyle(r.querySelector('p')).color }; })()`);
       check('360px 寬：不溢出、按鈕至少 48px、不受頁面 CSS 影響', box.left >= 0 && box.right <= 360 && box.top >= 0 && box.bottom <= 740 && box.page <= 360 && box.buttons.every((h) => h >= 48) && box.font === '16px' && box.color === 'rgb(26, 26, 26)', box);
@@ -262,20 +263,16 @@ const scenarios = {
       check('分享失敗：顯示原因，可以再按', (await t.panel()).text.includes('NotAllowedError') && !(await t.panel()).disabled);
       await t.run();
       p = await t.panel();
-      check('完成後再執行：檔案還在，不重抓，看得到抓取時間和怎麼重抓', p.count === 1 && p.main === '傳到 mai-app' && t.requests.length === 7 && p.text.includes('的成績。要抓新的，請先按「關閉」'), p);
+      check('完成後再執行：檔案還在，不重抓，看得到抓取時間和怎麼重抓', p.count === 1 && p.main === '傳到 mai-app' && t.requests.length === 8 && p.text.includes('的成績。要抓新的，請先按「關閉」'), p);
       check('沒碰 cookie 和網站儲存空間、頁面沒被取代、沒有 alert', await t.eval('cookieUse + localStorage.length + sessionStorage.length') === 0 && await t.intact() && !t.alerts.length, t.alerts);
 
       // 檔案格式
       const text = gunzipSync(f.body).toString('utf8'), data = JSON.parse(text);
       check('檔案：欄位和順序', Object.keys(data).join() === 'format,version,host,exportedAt,pages' && data.format === 'mai-app-export' && data.version === 1 && data.host === 'maimaidx-eng.com' && new Date(data.exportedAt).toISOString() === data.exportedAt, Object.keys(data));
-      check('檔案：7 頁，內容跟官網回的一字不差', JSON.stringify(data.pages) === JSON.stringify(PAGES.map(([path, html]) => ({ path, html }))));
-      if (writeFixture) {
-        writeFileSync(exportFile, f.body);
-        console.log(`已寫入 test/fixtures/export_intl.txt（${f.body.length} bytes）`);
-      } else {
-        const saved = JSON.parse(gunzipSync(readFileSync(exportFile)));
-        check('test/fixtures/export_intl.txt 是最新的（不是就加 --write-fixture）', JSON.stringify({ ...saved, exportedAt: '' }) === JSON.stringify({ ...data, exportedAt: '' }));
-      }
+      check('檔案：8 頁，內容跟官網回的一字不差', JSON.stringify(data.pages) === JSON.stringify(PAGES.map(([path, html]) => ({ path, html }))));
+      const saved = JSON.parse(gunzipSync(readFileSync(exportFile)));
+      const legacy = data.pages.filter((p) => !p.path.endsWith('diff=10'));
+      check('舊版 7 頁的內容不變', JSON.stringify({ ...saved, exportedAt: '' }) === JSON.stringify({ ...data, pages: legacy, exportedAt: '' }));
     });
   },
   async 日版與token() {
@@ -288,7 +285,7 @@ const scenarios = {
       await t.says('抓好了');
       await t.click(0);
       const text = gunzipSync((await t.sharedFile(0)).body).toString('utf8'), data = JSON.parse(text);
-      check('日版：host 正確、7 頁都抓日版網址', data.host === 'maimaidx.jp' && t.requests.length === 7 && t.requests.every((r) => r.url.startsWith('https://maimaidx.jp/maimai-mobile/')), t.requests.map((r) => r.url));
+      check('日版：host 正確、8 頁都抓日版網址', data.host === 'maimaidx.jp' && t.requests.length === 8 && t.requests.every((r) => r.url.startsWith('https://maimaidx.jp/maimai-mobile/')), t.requests.map((r) => r.url));
       check('token 和長的 idx：值全部清空，其他內容不變', !text.includes('SECRET') && data.pages.every((p, i) => p.html === PAGES[i][1].replace('</body>', `${clean}</body>`)));
     });
   },
@@ -346,7 +343,7 @@ const scenarios = {
       check('離線：有說明，可以重新開始', (await t.panel()).main === '重新開始');
       await t.click(0);
       await t.says('抓好了');
-      check('重新開始：從第 1 頁抓起，間隔也守住', t.requests.length === 9 && paths(t)[2] === PAGES[0][0] && slowEnough(t), [paths(t), gaps(t)]);
+      check('重新開始：從第 1 頁抓起，間隔也守住', t.requests.length === PAGES.length + 2 && paths(t)[2] === PAGES[0][0] && slowEnough(t), [paths(t), gaps(t)]);
     });
   },
   async 逾時() {
@@ -393,7 +390,7 @@ const scenarios = {
       await t.run();
       await t.says('抓好了');
       const p = await t.panel();
-      check('關閉後重開：只有一個面板、重抓 7 頁、第一個請求也等 2 秒', p.count === 1 && t.requests.length === 8 && t.requests[1].start - at >= 2000 && gaps(t).slice(1).every((g) => g >= 2000), [p, paths(t), t.requests[1].start - at]);
+      check('關閉後重開：只有一個面板、重抓 8 頁、第一個請求也等 2 秒', p.count === 1 && t.requests.length === PAGES.length + 1 && t.requests[1].start - at >= 2000 && gaps(t).slice(1).every((g) => g >= 2000), [p, paths(t), t.requests[1].start - at]);
     });
   },
   async 其他網站() {

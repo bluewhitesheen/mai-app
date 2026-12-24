@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/import/import_writer.dart';
+import '../../data/net/net_records_fetcher.dart';
 import '../../domain/dates.dart';
 import '../../providers/import_provider.dart';
 import '../../providers/net_region_provider.dart';
@@ -195,6 +196,8 @@ class _PreviewCard extends ConsumerWidget {
             ValueRow(label: '最近遊玩紀錄', value: '${file.plays.length} 筆'),
           ],
         ),
+        if (file.utageFailed)
+          const StatusLine.warning(message: utagePageWarning),
         for (final w in _warnings(state)) StatusLine.warning(message: w),
         if (switches && !state.writing)
           Text('匯入後會切換到${region.label}。', style: note),

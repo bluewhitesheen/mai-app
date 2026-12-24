@@ -15,7 +15,7 @@ class Play {
 
   final DateTime playedAt;
 
-  /// null 是不能算 rating 的譜面（宴）；照樣算進場次和每日首數。
+  /// null 是無法辨識的譜面；照樣算進場次和每日首數。
   final Chart? chart;
   final String title;
   final double achievement;

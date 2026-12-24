@@ -7,7 +7,7 @@
 /// - 每個譜面有日版、國際版各一組值（等級、定數、版本、是否收錄），
 ///   已由發佈端算好；app 不處理地區覆寫。
 /// - 兩邊的「目前版本」也由檔案提供，新曲旗標照它算（[newChartFlags]）。
-/// - 不含宴。
+/// - 宴的類型和難度都是 utage。
 /// - 標題原樣保留，不 trim（有一首歌的標題就是一個全形空白）。
 library;
 
@@ -20,7 +20,7 @@ abstract final class ChartTypeCode {
   static const dx = 'dx';
   static const std = 'std';
 
-  /// 宴。精簡格式不收，只留著給資料表的說明與判斷用
+  /// 宴另列，不在一般類型清單中
   static const utage = 'utage';
 
   static const all = [dx, std];
@@ -28,6 +28,7 @@ abstract final class ChartTypeCode {
 
 /// 難度代碼
 abstract final class DifficultyCode {
+  static const utage = 'utage';
   static const basic = 'basic';
   static const advanced = 'advanced';
   static const expert = 'expert';
@@ -102,7 +103,7 @@ class CatalogSong {
   final String? releaseDate;
   final bool isLocked;
 
-  /// 精簡格式不收宴，從檔案讀進來的一律是 false
+  /// 是否為宴
   final bool isUtage;
   final String? comment;
 }
@@ -257,6 +258,13 @@ Catalog parseCatalog(Object? json) {
     }
     final locked = m['locked'] ?? false;
     if (locked is! bool) throw FormatException('歌曲資料：$where.locked 不是布林');
+    final rawCharts = _list(m['charts'], '$where.charts');
+    final isUtage = rawCharts.any(
+      (c) => c is Map && c['type'] == ChartTypeCode.utage,
+    );
+    if (isUtage && rawCharts.length != 1) {
+      throw FormatException('歌曲資料：$where 的宴譜面必須剛好一個');
+    }
     songs.add(
       CatalogSong(
         id: id,
@@ -268,20 +276,23 @@ Catalog parseCatalog(Object? json) {
         versionId: versionRef(m['version'], '$where.version'),
         releaseDate: _optStr(m, 'releaseDate', where),
         isLocked: locked,
+        isUtage: isUtage,
         comment: _optStr(m, 'comment', where),
       ),
     );
 
     final seenCharts = <(String, String)>{};
-    for (final (j, c) in _list(m['charts'], '$where.charts').indexed) {
+    for (final (j, c) in rawCharts.indexed) {
       final cm = _map(c, '$where.charts[$j]');
       final cw = '$where.charts[$j]';
       final type = _str(cm, 'type', cw);
       final difficulty = _str(cm, 'difficulty', cw);
-      if (!ChartTypeCode.all.contains(type)) {
+      if (!isUtage && !ChartTypeCode.all.contains(type)) {
         throw FormatException('歌曲資料：$cw.type 不認得：$type');
       }
-      if (!DifficultyCode.all.contains(difficulty)) {
+      if (isUtage
+          ? difficulty != DifficultyCode.utage
+          : !DifficultyCode.all.contains(difficulty)) {
         throw FormatException('歌曲資料：$cw.difficulty 不認得：$difficulty');
       }
       if (!seenCharts.add((type, difficulty))) {

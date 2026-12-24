@@ -55,6 +55,7 @@ class NetMusicDetail {
     required this.type,
     required this.charts,
     this.category,
+    this.level,
     this.imageName,
   });
 
@@ -66,6 +67,7 @@ class NetMusicDetail {
 
   /// 頁面上的類別；讀不到是 null。
   final String? category;
+  final String? level;
 
   /// 官方封面檔名；讀不到是 null。
   final String? imageName;
@@ -93,7 +95,11 @@ NetMusicDetail parseNetMusicDetail(String html) {
   String? imageName;
   for (final img in block.querySelectorAll('img')) {
     final src = img.attributes['src'] ?? '';
-    final found = src.contains('/music_dx.')
+    final found =
+        src.contains('/music_utage.') &&
+            (img.parent?.classes.contains('music_kind_icon_utage') ?? false)
+        ? ChartTypeCode.utage
+        : src.contains('/music_dx.')
         ? ChartTypeCode.dx
         : src.contains('/music_standard.')
         ? ChartTypeCode.std
@@ -103,7 +109,16 @@ NetMusicDetail parseNetMusicDetail(String html) {
         throw const FormatException('譜面類型不只一種');
       }
       type = found;
-      category ??= _text(img.parent);
+      if (found == ChartTypeCode.utage) {
+        final text = img.parent?.parent?.nodes
+            .whereType<Text>()
+            .map((n) => n.text)
+            .join()
+            .trim();
+        category = text == '' ? null : text;
+      } else {
+        category ??= _text(img.parent);
+      }
     }
     imageName ??= RegExp(r'/img/Music/([0-9A-Za-z]+\.png)')
         .firstMatch(src)
@@ -114,7 +129,10 @@ NetMusicDetail parseNetMusicDetail(String html) {
   final charts = <String, NetChartPlayStats>{};
   for (final e in doc.querySelectorAll('[class*="_score_back"]')) {
     final difficulty = _scoreBackPattern.firstMatch(e.className)?.group(1);
-    if (difficulty == null || !DifficultyCode.all.contains(difficulty)) {
+    if (difficulty == null ||
+        (type == ChartTypeCode.utage
+            ? difficulty != DifficultyCode.utage
+            : !DifficultyCode.all.contains(difficulty))) {
       throw const FormatException('認不得的難度');
     }
     if (charts.containsKey(difficulty)) {
@@ -126,6 +144,7 @@ NetMusicDetail parseNetMusicDetail(String html) {
     title: title,
     type: type,
     category: category,
+    level: _text(doc.querySelector('.music_utage_score_back .music_lv_back')),
     imageName: imageName,
     charts: Map.unmodifiable(charts),
   );

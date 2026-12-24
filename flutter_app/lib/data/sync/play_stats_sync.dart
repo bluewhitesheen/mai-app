@@ -46,8 +46,8 @@ const int playStatsMaxUnreadable = 3;
 Duration estimatePlayStatsTime(int songs) =>
     Duration(milliseconds: songs * 950);
 
-/// 全部類別的 MASTER 清單。每首歌的每種譜面都有 MASTER，沒玩過的也列出來、也有 `idx`，
-/// 所以抓這一頁就夠開全部的單曲頁。
+/// 全部類別的 MASTER 清單。一般歌曲的每種類型都有 MASTER，沒玩過的也列出來、也有 `idx`，
+/// 宴的 `idx` 則由宴清單提供。
 final NetRecordPageSpec _masterList = netRecordPages.firstWhere(
   (p) => p.difficulty == DifficultyCode.master,
 );
@@ -249,16 +249,28 @@ Future<PlayStatsRunResult> fetchPlayStats(
         await db.recordsDao.buildSongMatcher(),
       ),
     );
-    progress = PlayStatsProgress(total: plan.targets.length);
+    final includeUtage =
+        listed == null || listed.any((r) => r.type == ChartTypeCode.utage);
+    final targets = plan.targets
+        .where((t) => t.type != ChartTypeCode.utage || includeUtage)
+        .toList();
+    progress = PlayStatsProgress(total: targets.length);
     report();
 
-    var songs = listed == null ? null : _listedSongs(listed, matcher);
-    DateTime? listedAt;
+    final synced = listed == null ? null : _listedSongs(listed, matcher);
+    final lists = <NetRecordPageSpec, Map<(String, String), NetRecord>>{};
+    final times = <NetRecordPageSpec, DateTime>{};
     var unreadable = 0;
-    for (final target in plan.targets) {
+    // 宴的清單讀不懂時只略過宴，一般歌曲照抓，最後才回報。
+    NetFetchException? utageError;
+    for (final target in targets) {
       if (stopRequested() || isCancelled()) {
         return result(PlayStatsStop.stopped);
       }
+      final isUtage = target.type == ChartTypeCode.utage;
+      if (isUtage && utageError != null) continue;
+      final spec = isUtage ? netUtagePage : _masterList;
+      final listedAt = times[spec];
       if (listed == null &&
           (listedAt == null ||
               now().difference(listedAt) >= playStatsListMaxAge)) {
@@ -267,17 +279,27 @@ Future<PlayStatsRunResult> fetchPlayStats(
           return result(stop);
         }
         source ??= await open();
-        songs = _listedSongs(await source.fetchList(_masterList), matcher);
-        listedAt = now();
+        try {
+          lists[spec] = _listedSongs(await source.fetchList(spec), matcher);
+          times[spec] = now();
+        } on NetFetchException catch (e) {
+          if (!isUtage || e.kind != NetFetchErrorKind.parse) rethrow;
+          utageError = e;
+        }
         if (isCancelled()) return result(PlayStatsStop.stopped);
         report();
+        if (utageError != null && isUtage) continue;
       }
-      if (songs!.isEmpty) {
+      final songs = synced ?? lists[spec]!;
+      if (songs.isEmpty) {
         // 整頁都沒有 idx：頁面改了，不能當成每一首都不在清單裡。
-        throw const NetFetchException(
+        const error = NetFetchException(
           NetFetchErrorKind.parse,
           page: NetPageKind.records,
         );
+        if (!isUtage || synced != null) throw error;
+        utageError = error;
+        continue;
       }
 
       Future<void> skip() async {
@@ -321,7 +343,9 @@ Future<PlayStatsRunResult> fetchPlayStats(
       await _save(db, region, target.songId, detail, now(), onSaved);
       report(done: 1);
     }
-    return result(PlayStatsStop.finished);
+    return utageError == null
+        ? result(PlayStatsStop.finished)
+        : result(PlayStatsStop.error, utageError);
   } on NetFetchException catch (e) {
     return result(PlayStatsStop.error, e);
   } on SyncWriteException catch (e) {
@@ -360,7 +384,7 @@ enum PlayStatsRefreshStep {
   final String label;
 }
 
-/// 只更新一首歌的一種譜面（單曲頁的「更新」）：抓那個類別的清單，找不到就抓全部類別的，
+/// 只更新一首歌的一種譜面（單曲頁的「更新」）：宴直接抓宴清單。一般歌曲抓那個類別的清單，找不到就抓全部類別的，
 /// 再抓單曲頁，所以是 2～3 個請求。沒玩過的歌也可以更新。
 ///
 /// 失敗丟 [NetFetchException]、[SyncWriteException] 或 [PlayStatsNotListedException]。
@@ -384,16 +408,18 @@ Future<void> refreshPlayStats(
     ),
   );
   final genre = category == null ? null : netGenreCode(category);
-  final lists = [
-    if (genre != null)
-      NetRecordPageSpec(
-        difficulty: _masterList.difficulty,
-        diffParam: _masterList.diffParam,
-        label: _masterList.label,
-        genre: genre,
-      ),
-    _masterList,
-  ];
+  final lists = type == ChartTypeCode.utage
+      ? [netUtagePage]
+      : [
+          if (genre != null)
+            NetRecordPageSpec(
+              difficulty: _masterList.difficulty,
+              diffParam: _masterList.diffParam,
+              label: _masterList.label,
+              genre: genre,
+            ),
+          _masterList,
+        ];
 
   final pace = _Pace(wait);
   final source = await open();
@@ -410,6 +436,7 @@ Future<void> refreshPlayStats(
         // 類別代碼大多沒確認過，用錯了可能是錯誤頁，跟登入失效分不出來。改抓全部類別，
         // 真的失效的話那一頁也會失敗。連不上就不用再試。
         final wrongGenre =
+            spec != netUtagePage &&
             spec != _masterList &&
             e.kind != NetFetchErrorKind.network &&
             e.kind != NetFetchErrorKind.certificate;
@@ -475,6 +502,7 @@ Map<(String, String), NetRecord> _listedSongs(
     if (r.idx == null) continue;
     final id = matcher.match(
       rawTitle: r.title,
+      rawLevel: r.level,
       type: r.type,
       difficulty: r.difficulty,
       rawCategory: r.category,
@@ -506,6 +534,7 @@ Future<NetMusicDetail?> _fetchDetail(
       // 同名歌（Link）靠類別或封面區分。
       matcher.match(
             rawTitle: detail.title,
+            rawLevel: detail.level,
             type: detail.type,
             difficulty: listed.difficulty,
             rawCategory: detail.category,

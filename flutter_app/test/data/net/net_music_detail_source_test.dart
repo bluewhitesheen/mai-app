@@ -146,6 +146,7 @@ void main() {
     expect(netGenreCode('宴会場'), isNull);
     // 目錄裡的每個類別都有
     final all = parseCatalogCategories();
+    expect(all.remove('宴会場'), isTrue);
     expect(all, hasLength(6));
     for (final c in all) {
       expect(netGenreCode(c), isNotNull, reason: c);

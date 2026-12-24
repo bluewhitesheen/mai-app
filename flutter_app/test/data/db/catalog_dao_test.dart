@@ -35,11 +35,7 @@ void main() {
   );
 
   test('匯入目錄：數量、meta、版本', () async {
-    final r = await db.catalogDao.replaceCatalog(
-      sample,
-      source: 'bundled',
-      now: t0,
-    );
+    final r = await db.catalogDao.replaceCatalog(sample, now: t0);
     expect(r.songs, 16);
     expect(r.charts, sample.charts.length);
     expect(r.removedSongs, 0);
@@ -63,7 +59,7 @@ void main() {
   });
 
   test('依地區查譜面與定數', () async {
-    await db.catalogDao.replaceCatalog(sample, source: 'bundled');
+    await db.catalogDao.replaceCatalog(sample);
 
     final intl = await db.catalogDao.chartsForRegion(NetRegion.intl);
     final jp = await db.catalogDao.chartsForRegion(NetRegion.jp);
@@ -105,7 +101,7 @@ void main() {
   });
 
   test('整批替換目錄：舊資料標 removed、成績不動、重新對應', () async {
-    await db.catalogDao.replaceCatalog(sample, source: 'bundled', now: t0);
+    await db.catalogDao.replaceCatalog(sample, now: t0);
     await db.recordsDao.upsertBestRecords(
       [
         best('Fraq', 'Fraq', 'dx', 'master', 1005000),
@@ -135,7 +131,6 @@ void main() {
     );
     final r = await db.catalogDao.replaceCatalog(
       next,
-      source: 'ota',
       now: t0.add(const Duration(days: 30)),
     );
     expect(r.removedSongs, 2); // Fraq、KNØCK ØUT!!（舊 id）
@@ -146,7 +141,7 @@ void main() {
     expect(meta.dataVersion, '2027-01-01+000000000000');
     expect(meta.sourceDate, '2027-01-01');
     expect(meta.formatVersion, 1);
-    expect(meta.source, 'ota');
+    expect(meta.source, 'bundled');
 
     // 成績都還在
     final records = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
@@ -192,17 +187,14 @@ void main() {
     );
 
     // 把 Fraq 加回來：removed 清掉
-    await db.catalogDao.replaceCatalog(sample, source: 'bundled');
+    await db.catalogDao.replaceCatalog(sample);
     final fraqChart = await db.catalogDao.chartByKey('Fraq', 'dx', 'master');
     expect(fraqChart!.removed, isFalse);
   });
 
   test('換資料後，原本未對應的成績對上了', () async {
     // 舊目錄沒有 Fraq
-    await db.catalogDao.replaceCatalog(
-      modifiedCatalog(sample, drop: {'Fraq'}),
-      source: 'bundled',
-    );
+    await db.catalogDao.replaceCatalog(modifiedCatalog(sample, drop: {'Fraq'}));
     await db.recordsDao.upsertBestRecords([
       best(null, 'Fraq', 'dx', 'master', 1000000),
       best(
@@ -216,7 +208,7 @@ void main() {
       best(null, 'Link', 'std', 'expert', 980000), // 沒有類別，Link 分不出來
     ], region: NetRegion.intl);
     // 新目錄有 Fraq
-    final r = await db.catalogDao.replaceCatalog(sample, source: 'ota');
+    final r = await db.catalogDao.replaceCatalog(sample);
     expect(r.rematched, 2);
 
     final records = await db.recordsDao.bestRecordsWithCharts(NetRegion.intl);
@@ -235,29 +227,23 @@ void main() {
 
   test('內建的完整資料（assets/catalog.json）匯入兩次', () async {
     final catalog = loadBundledCatalogFile();
-    final first = await db.catalogDao.replaceCatalog(
-      catalog,
-      source: 'bundled',
-    );
-    expect(first.songs, 1714);
-    expect(first.charts, 7364);
-    final again = await db.catalogDao.replaceCatalog(
-      catalog,
-      source: 'bundled',
-    );
+    final first = await db.catalogDao.replaceCatalog(catalog);
+    expect(first.songs, 1821);
+    expect(first.charts, 7471);
+    final again = await db.catalogDao.replaceCatalog(catalog);
     expect(again.removedSongs, 0);
     expect(again.removedCharts, 0);
 
     final meta = (await db.catalogDao.currentMeta())!;
     expect(meta.dataVersion, catalog.dataVersion);
-    expect(meta.songCount, 1714);
-    expect(meta.chartCount, 7364);
+    expect(meta.songCount, 1821);
+    expect(meta.chartCount, 7471);
 
     final intl = await db.catalogDao.chartsForRegion(NetRegion.intl);
-    expect(intl, hasLength(6120));
+    expect(intl, hasLength(6211));
     expect(intl.where((c) => c.isNew), hasLength(554));
     final jp = await db.catalogDao.chartsForRegion(NetRegion.jp);
-    expect(jp, hasLength(6544));
+    expect(jp, hasLength(6642));
     expect(jp.where((c) => c.isNew), hasLength(488));
     expect(
       intl.where((c) => c.song.title == 'Link').map((c) => c.song.id).toSet(),
@@ -267,6 +253,6 @@ void main() {
     final row = await (db.selectOnly(
       db.charts,
     )..addColumns([count])).getSingle();
-    expect(row.read(count), 7364);
+    expect(row.read(count), 7471);
   });
 }

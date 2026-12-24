@@ -15,7 +15,7 @@ void main() {
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    await db.catalogDao.replaceCatalog(loadCatalogSample(), source: 'bundled');
+    await db.catalogDao.replaceCatalog(loadCatalogSample());
   });
   tearDown(() => db.close());
 

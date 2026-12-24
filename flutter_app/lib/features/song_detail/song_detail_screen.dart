@@ -269,7 +269,7 @@ class _PlayRow extends StatelessWidget {
                         ),
                   ),
                   Text(
-                    rankOf(play.achievement),
+                    rankOf(play.achievement, chart: play.chart),
                     style: small.copyWith(color: colors.textMuted),
                   ),
                 ],

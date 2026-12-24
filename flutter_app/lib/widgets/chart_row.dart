@@ -89,10 +89,11 @@ class ChartRow extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 2,
                     children: [
-                      MaiBadge(
-                        label: chart.type.label,
-                        color: colors.chartType(chart.type),
-                      ),
+                      if (!chart.isUtage)
+                        MaiBadge(
+                          label: chart.type.label,
+                          color: colors.chartType(chart.type),
+                        ),
                       MaiBadge(
                         label:
                             '${difficultyShortLabel(chart.difficulty)} '
@@ -100,6 +101,8 @@ class ChartRow extends StatelessWidget {
                         color: colors.difficulty(chart.difficulty),
                       ),
                       // 沒有定數：徽章顯示等級，rating 用等級換算
+                      if (chart.isBuddy)
+                        MaiBadge(label: 'Buddy', color: colors.utage),
                       if (chart.isConstantEstimated)
                         Text(
                           estimatedConstantMark,
@@ -160,6 +163,7 @@ String difficultyShortLabel(Difficulty d) => switch (d) {
   Difficulty.expert => 'EXP',
   Difficulty.master => 'MAS',
   Difficulty.reMaster => 'ReM',
+  Difficulty.utage => '宴',
 };
 
 /// 徽章那一行：子元件由左到右照自己的寬度排，每個最多拿「剩下的寬度」。

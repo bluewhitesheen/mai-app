@@ -150,7 +150,10 @@ void main() {
       expect(saika.isNewBest, isTrue);
       expect(saika.playedAt.isAtSameMomentAs(played), isTrue);
       expect(saika.playedAt.isUtc, isFalse);
-      expect(d.plays.firstWhere((p) => p.title == '[宴]テスト').chart, isNull);
+      expect(
+        d.plays.firstWhere((p) => p.title == '[宴]テスト').chart?.isUtage,
+        isTrue,
+      );
     });
 
     test('遊玩紀錄失敗：成績還在，錯誤分開記', () async {

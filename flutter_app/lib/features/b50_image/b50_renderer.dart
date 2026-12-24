@@ -1,60 +1,39 @@
 /// 產生 B50 圖片：等封面、離屏畫圖、轉成 PNG（T23）。
 library;
 
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/net/net_regions.dart';
-import '../../data/ota/cover_store.dart';
+import '../../data/songs/bundled_covers.dart';
 import 'b50_painter.dart';
 
-/// 最多等封面多久
-const b50CoverTimeout = Duration(seconds: 10);
-
-/// 拿 [imageNames] 的封面並解碼，最多等 [timeout]。拿不到、壞掉或來不及的不在
-/// 回傳的 Map 裡，由呼叫端畫色塊。不丟例外。
-///
-/// 封面停用時 [CoverStore] 會馬上回答沒有，不會等。[isWanted] 變成 false（頁面
-/// 關掉了）之後，還沒開始下載的就不下載。
-///
+/// 缺少或無法解碼的封面不列入結果，由呼叫端畫色塊。
 /// 回傳的圖由呼叫端 dispose。
 Future<Map<String, ui.Image>> loadB50Covers(
-  CoverStore store,
   Set<String> imageNames, {
-  Duration timeout = b50CoverTimeout,
-  bool Function()? isWanted,
+  AssetBundle? bundle,
 }) async {
+  final assets = bundle ?? rootBundle;
   final covers = <String, ui.Image>{};
-  var waiting = true;
-  Future<void> load(String name) async {
-    final file = await store.fileOf(
-      name,
-      isWanted: () => waiting && (isWanted?.call() ?? true),
-    );
-    if (file == null || !waiting) return;
-    final image = await _decode(file);
-    if (image == null) return;
-    if (waiting) {
-      covers[name] = image;
-    } else {
-      image.dispose();
-    }
-  }
-
-  await Future.wait(imageNames.map(load)).timeout(timeout, onTimeout: () => []);
-  waiting = false;
+  await Future.wait(
+    imageNames.map((name) async {
+      final image = await _decodeCover(assets, name);
+      if (image != null) covers[name] = image;
+    }),
+  );
   return covers;
 }
 
-/// 解碼成圖上實際的大小，壞掉的檔案是 null。
-Future<ui.Image?> _decode(File file) async {
+Future<ui.Image?> _decodeCover(AssetBundle bundle, String name) async {
   const side = b50CoverSize * b50ImageScale;
   try {
+    final data = await bundle.load(coverAsset(name));
     final buffer = await ui.ImmutableBuffer.fromUint8List(
-      await file.readAsBytes(),
+      Uint8List.sublistView(data),
     );
     // buffer 由它 dispose
     final codec = await ui.instantiateImageCodecWithSize(
