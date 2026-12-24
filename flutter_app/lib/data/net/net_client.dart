@@ -303,6 +303,12 @@ class NetClient {
       debugPrint('[sync] fetch: got login page');
       throw const NetFetchException(NetFetchErrorKind.sessionExpired);
     }
+    final renewed = session.renewCookies(
+      response.headers[HttpHeaders.setCookieHeader] ?? const [],
+    );
+    if (renewed.isNotEmpty) {
+      debugPrint('[sync] cookies renewed: ${renewed.join(', ')}');
+    }
     return NetPage(url: url, html: html);
   }
 

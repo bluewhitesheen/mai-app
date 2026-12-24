@@ -4,11 +4,17 @@ import 'package:dio/dio.dart';
 
 /// 一個假的回應。
 class FakeNetResponse {
-  const FakeNetResponse(this.status, {this.body = '', this.location});
+  const FakeNetResponse(
+    this.status, {
+    this.body = '',
+    this.location,
+    this.setCookies = const [],
+  });
 
   final int status;
   final String body;
   final String? location;
+  final List<String> setCookies;
 }
 
 /// 假的 dio adapter：記下每個請求，依序回 [responses]（用完了就丟錯）。
@@ -41,6 +47,7 @@ class FakeNetAdapter implements HttpClientAdapter {
       headers: {
         'content-type': ['text/html; charset=utf-8'],
         if (r.location != null) 'location': [r.location!],
+        if (r.setCookies.isNotEmpty) 'set-cookie': r.setCookies,
       },
     );
   }

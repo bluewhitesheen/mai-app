@@ -37,6 +37,51 @@ void main() {
     });
   });
 
+  group('NetSession.renewCookies', () {
+    final now = DateTime.utc(2026, 12, 24, 12);
+
+    test('回傳有換的名稱；值照原樣（含 = 和引號）；同名的一起換', () {
+      final s = _session(NetRegion.jp);
+      expect(
+        s.renewCookies(['userId="a=b=="; Path=/', '_t=TOKEN-AAA'], now: now),
+        ['userId'],
+      );
+      expect(
+        [
+          for (final c in s.cookies)
+            if (c.name == 'userId') c.value,
+        ],
+        ['"a=b=="', '"a=b=="'],
+      );
+      expect(s.toString(), isNot(contains('a=b')));
+    });
+
+    test('刪除、過期、空值、讀不懂、沒看過的名稱：不動', () {
+      final s = _session(NetRegion.jp);
+      final before = s.cookies;
+      expect(
+        s.renewCookies([
+          'userId=x; Max-Age=0',
+          'userId=x; expires=Thu, 01 Jan 1970 00:00:00 GMT',
+          'userId=; Path=/',
+          'userId',
+          '=x',
+          '',
+          'other=x',
+        ], now: now),
+        isEmpty,
+      );
+      expect(s.cookies, same(before));
+    });
+
+    test('還沒過期、期限讀不懂：照換', () {
+      final s = _session(NetRegion.jp);
+      const future = 'expires=Fri, 25 Dec 2026 12:00:00 GMT';
+      expect(s.renewCookies(['_t=1; $future'], now: now), ['_t']);
+      expect(s.renewCookies(['_t=2; expires=someday'], now: now), ['_t']);
+    });
+  });
+
   group('netPageUrl', () {
     test('網址固定是區域的 host、https', () {
       expect(
@@ -274,6 +319,50 @@ void main() {
       );
       expect(
         req.headers[HttpHeaders.cookieHeader],
+        contains('userId=USER-BBB'),
+      );
+    });
+
+    test('官方中途換了 userId：之後的請求（含新的 client）用新的，其他不變', () async {
+      setUpClient(NetRegion.intl, [
+        const FakeNetResponse(
+          200,
+          body: '<p>1</p>',
+          setCookies: [
+            '_t=TOKEN-AAA; Max-Age=315360000; Path=/',
+            'userId=USER-NEW; Path=/; HttpOnly',
+            'tracker=X; Path=/',
+          ],
+        ),
+        const FakeNetResponse(200, body: '<p>2</p>'),
+      ]);
+      await client.getPage('/maimai-mobile/home/');
+      await client.getPage('/maimai-mobile/home/');
+      const renewed = '_t=TOKEN-AAA; userId=USER-NEW; friendCodeList=FC-CCC';
+      expect(adapter.requests.last.headers[HttpHeaders.cookieHeader], renewed);
+
+      final next = FakeNetAdapter([const FakeNetResponse(200)]);
+      await NetClient(
+        client.session,
+        adapter: next,
+      ).getPage('/maimai-mobile/home/');
+      expect(next.requests.single.headers[HttpHeaders.cookieHeader], renewed);
+    });
+
+    test('登入失效的回應帶的 cookie 不採用', () async {
+      setUpClient(NetRegion.intl, [
+        const FakeNetResponse(
+          302,
+          location: '/maimai-mobile/error/',
+          setCookies: ['userId=OTHER; Path=/'],
+        ),
+      ]);
+      await expectLater(
+        client.getPage('/maimai-mobile/home/'),
+        throwsA(isA<NetFetchException>()),
+      );
+      expect(
+        netCookieHeader(client.session.cookies),
         contains('userId=USER-BBB'),
       );
     });
