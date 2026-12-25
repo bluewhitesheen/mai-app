@@ -24,13 +24,11 @@ B50ImageData _data({
   B50? b50,
   String? name = 'ＴＥＳＴＮＡＭＥ',
   _Official? official,
-  Map<String, ChartVersion> versions = const {},
 }) => B50ImageData(
   playerName: name,
   regionLabel: NetRegion.intl.label,
   b50: b50 ?? fakeB50(),
   createdAt: DateTime(2026, 1, 2, 3, 4, 5),
-  versionsByChartId: versions,
   icon: official?.icon,
   courseRank: official?.course,
   ratingBase: official?.rating,
@@ -77,8 +75,9 @@ Future<List<Color>> _coverColors(Uint8List png, List<int> cells) async {
   }
 
   final colors = [
-    // 舊曲第一列，在名次下方、漸層開始前取樣。
-    for (final i in cells) at(32 + i * (b50CoverSize + 12) + 16, 841),
+    // 舊曲在新曲（3 列）下面，它的第 1 列：左邊界 30、每格 220＋間隔 10；封面在格子內 (14, 36)
+    for (final i in cells)
+      at(30 + i * 230 + 14 + 40, 30 + 150 + 56 + 470 + 56 + 36 + 6),
   ];
   image.dispose();
   codec.dispose();
@@ -96,7 +95,8 @@ void main() {
     final strings = [for (final t in texts) t.text];
 
     expect(strings, contains('ＴＥＳＴＮＡＭＥ'));
-    expect(strings, contains('2026/01/02 03:04:05 · 國際版'));
+    expect(strings, contains('國際版'));
+    expect(strings, contains('2026/01/02 產生'));
     expect(strings, contains('${b50.total}'));
     expect(strings, isNot(contains('舊曲 ${b50.oldTotal} ＋ 新曲 ${b50.newTotal}')));
     expect(strings, isNot(contains('mai-app')));
@@ -110,7 +110,7 @@ void main() {
         (t) => t.text == formatB50Subtotal(total, count),
       );
       expect(subtotal.rect.left, greaterThan(heading.rect.right));
-      expect(subtotal.rect.right, closeTo(b50ImageWidth - 32, 1));
+      expect(subtotal.rect.right, closeTo(b50ImageWidth - 34, 1));
     }
     for (final r in [...b50.old, ...b50.fresh]) {
       expect(strings, contains(r.chart.title));
@@ -118,13 +118,13 @@ void main() {
       expect(strings, contains('${r.achievement.toStringAsFixed(4)}%'));
       expect(strings, contains(r.rank));
       expect(strings, contains(r.chart.type.label));
-      expect(strings, contains(r.chart.constantLabel));
       if (r.combo != ComboMark.none) expect(strings, contains(r.combo.label));
     }
     // 名次各自從 1 開始
     for (var i = 1; i <= 35; i++) {
       expect(strings.where((s) => s == '#$i'), hasLength(i <= 15 ? 2 : 1));
     }
+    expect(strings, contains('ReM 14.9'));
     expect(
       {
         for (final t in texts)
@@ -137,7 +137,7 @@ void main() {
   test('沒有定數：顯示等級並標「暫定」', () {
     final strings = _strings(_data());
     expect(strings.where((s) => s == '暫定'), hasLength(1));
-    expect(strings.where((s) => s == '14+'), hasLength(1));
+    expect(strings.where((s) => s.endsWith(' 14+')), hasLength(1));
   });
 
   void expectNoOverlap(List<B50ImageText> texts) {
@@ -181,8 +181,8 @@ void main() {
       final digits = '${data.b50.total}'.split('');
       final first = strings.indexOf(digits.first);
       expect(strings.sublist(first, first + digits.length), digits);
-      final name = texts.singleWhere((t) => t.text == data.playerName).rect;
-      expect(name.left, greaterThan(32 + 68));
+      final name = texts.first.rect;
+      expect(name.left, greaterThan(30 + 18 + 114));
 
       // 大頭貼真的畫上去了
       final codec = await ui.instantiateImageCodec(
@@ -190,7 +190,7 @@ void main() {
       );
       final image = (await codec.getNextFrame()).image;
       final pixels = (await image.toByteData())!;
-      final offset = (70 * 2 * image.width + 66 * 2) * 4;
+      final offset = (105 * 2 * image.width + 105 * 2) * 4;
       expect(pixels.getUint32(offset), 0x12ab34ff);
       image.dispose();
       codec.dispose();
@@ -205,46 +205,11 @@ void main() {
     final strings = _strings(data);
     expect(strings, contains(formatB50Subtotal(data.b50.oldTotal, 3)));
     expect(strings, contains('-'));
-    expect(strings.first, '2026/01/02 03:04:05 · 國際版');
     expect(strings.where((s) => s.startsWith('#')), ['#1', '#2', '#3']);
 
     Rect title(B50ImageData d) =>
         _texts(d).firstWhere((t) => t.text == '新曲 B15').rect;
     expect(title(data), title(_data()));
-  });
-
-  test('新曲版本按 ID 排列，只有查到版本的格子才有標籤', () {
-    final b50 = fakeB50();
-    const previous = (id: 20, name: '測試前版');
-    const current = (id: 21, name: '測試本版');
-    final data = _data(
-      b50: b50,
-      versions: {
-        b50.fresh[1].chart.id: current,
-        b50.fresh[0].chart.id: previous,
-      },
-    );
-    final texts = _texts(data);
-    expect(texts.first.text, endsWith(' · 新曲 測試前版 / 測試本版'));
-    final labels = [
-      for (final t in texts)
-        if (t.text == previous.name || t.text == current.name) t,
-    ];
-    expect(labels.map((t) => t.text), [previous.name, current.name]);
-    expect(labels[0].rect.center.dy, labels[1].rect.center.dy);
-    final titles = {
-      for (final r in [...b50.fresh, ...b50.old]) r.chart.title,
-    };
-    expect(
-      [
-        for (final t in texts)
-          if (titles.contains(t.text)) t.rect,
-      ],
-      [
-        for (final t in _texts(_data(b50: b50)))
-          if (titles.contains(t.text)) t.rect,
-      ],
-    );
   });
 
   test('隱藏名稱：圖上沒有名稱', () {
@@ -269,12 +234,11 @@ void main() {
   });
 
   testWidgets('PNG：尺寸固定，字級、螢幕寬度、語系都不影響內容', (tester) async {
-    tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final outputs = <Uint8List>[];
     for (final (width, scale, bold) in [
-      (2160.0, 1.0, false),
+      (1080.0, 1.0, false),
       (720.0, 1.3, true),
     ]) {
       tester.view.physicalSize = Size(width, 2000);
@@ -303,16 +267,7 @@ void main() {
       final b50 = fakeB50();
       final names = [for (final r in b50.old) r.chart.imageName!];
       final image = await _solid(cover, 160, 160);
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder)
-        ..drawColor(Colors.red, BlendMode.src)
-        ..drawRect(
-          const Rect.fromLTWH(80, 0, 140, 100),
-          Paint()..color = cover,
-        );
-      final picture = recorder.endRecording();
-      final wide = await picture.toImage(300, 100);
-      picture.dispose();
+      final wide = await _solid(cover, 300, 100);
       final colors = await _coverColors(
         await renderB50Png(_data(b50: b50), {names[0]: image, names[2]: wide}),
         [0, 1, 2],

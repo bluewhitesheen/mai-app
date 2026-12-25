@@ -38,8 +38,9 @@ void main() {
       covers.keys,
       unorderedEquals(['large.png', 'medium.png', 'small.png']),
     );
-    expect(covers['large.png']!.width, (b50CoverSize * b50ImageScale).round());
-    expect(covers['medium.png']!.width, 300);
+    final side = (b50CoverSize * b50ImageScale).round();
+    expect(covers['large.png']!.width, side);
+    expect(covers['medium.png']!.width, side);
     expect(covers['small.png']!.width, 1);
   });
 

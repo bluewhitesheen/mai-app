@@ -194,40 +194,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('新曲版本用譜面 ID 從目錄查，舊曲目錄版本不帶入', (tester) async {
-    final b50 = fakeB50(old: 1, fresh: 2);
-    const current = (id: 3, name: '測試本版');
-    await open(
-      tester,
-      location: AppRoutes.b50Image,
-      user: (region) => UserData(
-        region: region,
-        hasRecords: true,
-        player: null,
-        charts: [
-          for (final record in [b50.fresh.first, b50.old.first])
-            Chart(
-              id: record.chart.id,
-              title: record.chart.title,
-              type: record.chart.type,
-              difficulty: record.chart.difficulty,
-              constant: record.chart.constant,
-              isNew: record.chart.isNew,
-              version: current,
-            ),
-        ],
-        bestRecords: [...b50.old, ...b50.fresh],
-        plays: const [],
-        ratingSnapshots: const [],
-      ),
-    );
-    expect(rendered.single.b50.fresh, hasLength(2));
-    expect(rendered.single.versionsByChartId, {
-      b50.fresh.first.chart.id: current,
-    });
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('缺少封面時用色塊並顯示張數', (tester) async {
     await open(tester);
     await openPreview(tester);
