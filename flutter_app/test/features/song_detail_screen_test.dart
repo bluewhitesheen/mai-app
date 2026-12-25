@@ -16,10 +16,10 @@ import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/history/history_screen.dart';
-import 'package:mai_app/features/history/session_card.dart';
+import 'package:mai_app/features/history/play_day_card.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/rating/suggestion_card.dart';
-import 'package:mai_app/features/song_detail/best_record_card.dart';
+import 'package:mai_app/features/song_detail/song_record_card.dart';
 import 'package:mai_app/features/song_detail/difficulty_tabs.dart';
 import 'package:mai_app/features/song_detail/song_detail_screen.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
@@ -135,10 +135,32 @@ void main() {
     importer: importer,
   );
 
-  BestRecordCard card(WidgetTester tester) =>
-      tester.widget<BestRecordCard>(find.byType(BestRecordCard));
+  SongRecordCard card(WidgetTester tester) =>
+      tester.widget<SongRecordCard>(find.byType(SongRecordCard));
 
   Chart shown(WidgetTester tester) => card(tester).detail.chart;
+
+  void expectLamp(WidgetTester tester, String label, Color? fill) {
+    final semantics = find.bySemanticsLabel(
+      '$label ${fill == null ? '未達成' : '達成'}',
+    );
+    expect(semantics, findsOneWidget);
+    final lamp = find.descendant(
+      of: semantics,
+      matching: find.byType(Container),
+    );
+    expect(tester.getSize(lamp), const Size(56, 28));
+    final box = tester.widget<Container>(lamp).decoration! as BoxDecoration;
+    expect(box.color, fill);
+    expect((box.border! as Border).top.color, fill ?? MaiColors.dark.textMuted);
+    expect(
+      tester
+          .widget<Text>(find.descendant(of: lamp, matching: find.text(label)))
+          .style!
+          .color,
+      fill == null ? MaiColors.dark.textMuted : MaiColors.dark.onBadge,
+    );
+  }
 
   List<Difficulty> tabs(WidgetTester tester) => [
     for (final c
@@ -210,7 +232,7 @@ void main() {
       expect(find.text('未遊玩'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
       expect(find.text('單曲 Rating'), findsNothing);
-      expect(find.textContaining('還沒有同步到這個譜面的遊玩紀錄。'), findsOneWidget);
+      expect(find.text('同步到的紀錄 0 筆，官方只提供最近 50 筆。'), findsOneWidget);
       expect(find.byType(Segmented<ChartType>), findsNothing);
       expect(find.byType(SyncPrompt), findsNothing);
       expect(tester.takeException(), isNull);
@@ -223,7 +245,7 @@ void main() {
       expect(find.text('還沒有日版的成績'), findsOneWidget);
     });
 
-    testWidgets('有成績：達成率、評價、Rating、B50、DX Score、FC、FS、遊玩紀錄', (tester) async {
+    testWidgets('有成績：達成率、評價、Rating、DX Score、燈號和遊玩摘要合在同一張卡', (tester) async {
       _setSize(tester, const Size(400, 2000));
       await db.recordsDao.upsertBestRecords([
         _best(
@@ -248,21 +270,65 @@ void main() {
       expect(find.text('100.5113%'), findsOneWidget);
       expect(find.text('SSS+'), findsOneWidget);
       expect(find.text('${chartRating(13.1, 100.5113)}'), findsOneWidget);
-      // Link 的 Re:MASTER 是 13.5，排在前面
-      expect(find.text('舊曲第 2 名'), findsOneWidget);
-      expect(find.text('2345 / 2500'), findsOneWidget);
-      expect(find.bySemanticsLabel('FC／AP FC+'), findsOneWidget);
-      expect(find.bySemanticsLabel('SYNC／FS FDX'), findsOneWidget);
+      expect(find.text('B50'), findsNothing);
+      expect(find.text('遊玩紀錄'), findsNothing);
+      expect(find.text('2345/2500 (3 ★)'), findsOneWidget);
+      expectLamp(tester, 'FC+', MaiColors.dark.positive);
+      expectLamp(tester, 'FDX', MaiColors.dark.std);
+      expect(
+        tester.getCenter(find.text('FC+')).dy,
+        tester.getCenter(find.text('FDX')).dy,
+      );
+      for (final label in ['FC', 'AP', 'AP+', 'SYNC', 'FS', 'FS+', 'FDX+']) {
+        expect(find.text(label), findsNothing);
+      }
       expect(find.text('2026/12/23 20:05'), findsNWidgets(2)); // 最後遊玩、那一筆
       expect(find.text('2025/1/2 03:04'), findsOneWidget);
-      expect(find.text('2 筆'), findsOneWidget);
+      final recordCard = find.descendant(
+        of: find.byType(SongRecordCard),
+        matching: find.byType(AppCard),
+      );
+      expect(recordCard, findsOneWidget);
+      for (final text in [
+        '2345/2500 (3 ★)',
+        '遊玩次數',
+        '最後遊玩',
+        '登入後更新遊玩次數',
+        '同步到的紀錄 2 筆，官方只提供最近 50 筆。',
+      ]) {
+        expect(
+          find.descendant(of: recordCard, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.descendant(of: recordCard, matching: find.text('新紀錄')),
+        findsNothing,
+      );
       expect(find.text('新紀錄'), findsOneWidget);
-      expect(find.textContaining('不是全部'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('2026/12/23 20:05').last).dy,
         lessThan(tester.getTopLeft(find.text('2025/1/2 03:04')).dy),
       );
     });
+
+    for (final (score, max, expected) in [
+      (2690, 3147, '2690/3147 (1 ★)'),
+      (0, 3147, '0/3147 (0 ★)'),
+      (2690, null, '2690'),
+      (2690, 0, '2690'),
+      (2690, -1, '2690'),
+      (null, 3147, '沒有資料'),
+    ]) {
+      testWidgets('DX Score：$score、上限 $max 顯示 $expected', (tester) async {
+        await db.recordsDao.upsertBestRecords([
+          _best('TRUST', dxScore: score, dxScoreMax: max),
+        ], region: NetRegion.intl);
+        await tester.pumpWidget(page('TRUST'));
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+      });
+    }
 
     testWidgets('有遊玩紀錄、沒有最佳成績：不說未遊玩', (tester) async {
       _setSize(tester, const Size(400, 2000));
@@ -287,8 +353,8 @@ void main() {
       expect(find.text('版本 maimaiでらっくす PLUS'), findsOneWidget);
       expect(find.text('定數 暫定 12.0'), findsOneWidget);
       expect(find.text('98.0000%'), findsOneWidget);
-      expect(find.bySemanticsLabel('FC／AP 未達成'), findsOneWidget);
-      expect(find.bySemanticsLabel('SYNC／FS 未達成'), findsOneWidget);
+      expectLamp(tester, 'FC', null);
+      expectLamp(tester, 'SYNC', null);
       expect(find.text('沒有資料'), findsOneWidget);
 
       await tester.tap(
@@ -302,8 +368,8 @@ void main() {
       expect(find.text('版本 GreeN'), findsOneWidget);
       expect(find.text('定數 暫定 11.6'), findsOneWidget);
       expect(find.text('101.0000%'), findsOneWidget);
-      expect(find.bySemanticsLabel('FC／AP AP+'), findsOneWidget);
-      expect(find.bySemanticsLabel('SYNC／FS FS+'), findsOneWidget);
+      expectLamp(tester, 'AP+', MaiColors.dark.advanced);
+      expectLamp(tester, 'FS+', MaiColors.dark.std);
     });
 
     testWidgets('有 Re:MASTER 和同名歌 Link：各自的譜面和成績', (tester) async {
@@ -355,7 +421,7 @@ void main() {
         expect(find.text(constant), findsOneWidget);
         expect(
           find.descendant(
-            of: find.byType(BestRecordCard),
+            of: find.byType(SongRecordCard),
             matching: find.text(achievement),
           ),
           findsOneWidget,
@@ -618,11 +684,11 @@ void main() {
       ], region: NetRegion.intl);
       await pumpApp(tester);
       await openTab(tester, '紀錄');
-      expect(find.text('TRUST'), findsOneWidget);
-      expect(find.text('Link'), findsNothing);
-      await tester.tap(find.text('顯示全部 4 首'));
+      expect(find.text('TRUST'), findsNothing);
+      expect(find.text('Link'), findsOneWidget);
+      await tester.tap(find.text('顯示全部 4 次'));
       await tester.pumpAndSettle();
-      final titles = ['TRUST', 'Link', '不明', '宴の曲'];
+      final titles = ['宴の曲', '不明', 'Link', 'TRUST'];
       final tops = [for (final s in titles) tester.getTopLeft(find.text(s)).dy];
       expect(tops, [...tops]..sort());
 
@@ -639,12 +705,13 @@ void main() {
       await back(tester);
       expect(find.byType(HistoryScreen), findsOneWidget);
       expect(
-        tester.widget<SessionCard>(find.byType(SessionCard)).expanded,
+        tester.widget<PlayDayCard>(find.byType(PlayDayCard)).expanded,
         true,
       );
       await tester.tap(find.text('收起'));
       await tester.pumpAndSettle();
-      expect(find.text('Link'), findsNothing);
+      expect(find.text('TRUST'), findsNothing);
+      expect(find.text('Link'), findsOneWidget);
     });
   });
 
@@ -685,6 +752,11 @@ void main() {
       expect(tester.takeException(), isNull);
       final title = tester.widget<Text>(find.text(long));
       expect((title.maxLines, title.overflow), (null, null));
+      await tester.scrollUntilVisible(find.text('12345/12345 (5 ★)'), 140);
+      await tester.pumpAndSettle();
+      expectLamp(tester, 'AP+', MaiColors.dark.advanced);
+      expectLamp(tester, 'FDX+', MaiColors.dark.std);
+      expect(tester.takeException(), isNull);
       for (var i = 0; i < 14; i++) {
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
         await tester.pumpAndSettle();

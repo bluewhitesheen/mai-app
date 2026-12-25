@@ -25,6 +25,14 @@ RatedRecord _rated(String id, double constant, double achievement) =>
     rate(_rec(id, constant, achievement));
 
 void main() {
+  test('分區小計依實際首數計算，推算值最後才捨入', () {
+    expect(formatB50Subtotal(4443, 15), '總和 4443，平均 296.20 (~14810)');
+    expect(formatB50Subtotal(10562, 35), '總和 10562，平均 301.77 (~15089)');
+    expect(formatB50Subtotal(301, 8), '總和 301，平均 37.63 (~1881)');
+    expect(formatB50Subtotal(1, 4), '總和 1，平均 0.25 (~13)');
+    expect(formatB50Subtotal(0, 0), '-');
+  });
+
   group('b50Section', () {
     final b50 = computeB50(mock.bestRecords);
 

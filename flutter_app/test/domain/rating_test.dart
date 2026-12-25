@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/completion.dart';
 import 'package:mai_app/domain/song_list.dart';
 
 Chart _chart(String id, double constant, {bool isNew = false}) => Chart(
@@ -13,7 +12,34 @@ Chart _chart(String id, double constant, {bool isNew = false}) => Chart(
 );
 
 void main() {
-  test('宴不影響 B50 和 AP，Buddy 評價用合計的一半無條件捨去', () {
+  group('DX Score 星數', () {
+    for (final (percent, stars) in [
+      (85, 1),
+      (90, 2),
+      (93, 3),
+      (95, 4),
+      (97, 5),
+    ]) {
+      test('$percent% 的門檻下、門檻上與剛超過', () {
+        expect(dxScoreStars(percent - 1, 100), stars - 1);
+        expect(dxScoreStars(percent, 100), stars);
+        expect(dxScoreStars(percent + 1, 100), stars);
+      });
+    }
+
+    test('分數門檻不是整數時不進位', () {
+      expect(dxScoreStars(2674, 3147), 0);
+      expect(dxScoreStars(2675, 3147), 1);
+    });
+
+    test('上限未知或不大於零時沒有星數', () {
+      for (final max in [null, 0, -1]) {
+        expect(dxScoreStars(2690, max), isNull);
+      }
+    });
+  });
+
+  test('宴不影響 B50，Buddy 評價用合計的一半無條件捨去', () {
     const chart = Chart(
       id: '宴',
       title: '宴',
@@ -39,8 +65,6 @@ void main() {
       expect(b.total, computeB50([normal]).total);
       expect(b.old.single.chart, normal.chart);
       expect(b.fresh, isEmpty);
-      final ap = apCompletion([normal, r]);
-      expect((ap.value, ap.total), (0, 1));
     }
     expect(compareLevels('12?', '12+?'), isNegative);
     expect(compareLevels('12+?', '13?'), isNegative);

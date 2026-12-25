@@ -104,7 +104,9 @@ dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
 dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --covers <JP-maimai-Net>/data/covers
 ```
 
-轉檔會更新 `assets/catalog.json` 和 `assets/covers/`。來源缺圖時會列出檔名，目的地已有的同名封面會保留。之後重建 app 並發佈新版。約 1700 張封面（約 16 MB）會隨 APK 一起打包。
+轉檔會更新 `assets/catalog.json` 和 `assets/covers/`。來源缺圖時會列出檔名，目的地已有的同名封面會保留。約 1700 張封面（約 16 MB）會隨 APK 一起打包。
+
+更新後重建 app 並發佈新版。
 
 ### 檔案格式
 
@@ -166,7 +168,7 @@ dart run tool/build_arcades.dart <JP-maimai-Net> [--out assets/arcades.json]
 ```
 lib/
 ├─ app/         路由（go_router）、theme
-├─ domain/      純 Dart 邏輯：rating 計算、場次切分
+├─ domain/      純 Dart 邏輯：rating 計算、遊玩紀錄分道
 ├─ data/
 │   ├─ net/     WebView 登入、cookie、官方網頁 HTML 解析
 │   ├─ import/  接收、讀取 Chrome 書籤匯出的成績檔，寫進資料庫

@@ -22,11 +22,11 @@ class TestImageBundle extends CachingAssetBundle {
   Future<ByteData> load(String key) async => read(key);
 }
 
-Future<ByteData> largeTestImage() async {
+Future<ByteData> largeTestImage({int side = 300}) async {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawColor(const ui.Color(0xff336699), ui.BlendMode.src);
   final picture = recorder.endRecording();
-  final image = await picture.toImage(300, 300);
+  final image = await picture.toImage(side, side);
   picture.dispose();
   try {
     return (await image.toByteData(format: ui.ImageByteFormat.png))!;

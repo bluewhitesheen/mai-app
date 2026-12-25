@@ -1,22 +1,26 @@
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/domain/rating.dart';
+import 'package:mai_app/domain/tab_preferences.dart';
 import 'package:mai_app/features/home/heatmap_card.dart';
 import 'package:mai_app/features/home/home_screen.dart';
-import 'package:mai_app/features/home/latest_session_card.dart';
+import 'package:mai_app/features/home/latest_play_day_card.dart';
 import 'package:mai_app/features/home/player_card.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
+import 'package:mai_app/providers/tab_preferences_provider.dart';
 
 import '../support/app_overrides.dart';
 import '../support/image_fixture.dart';
 import '../support/mock_data.dart' as mock;
 import '../support/mock_screens.dart';
+import '../support/real_fonts.dart';
 
 Widget _wrap(Widget child) => MaterialApp(theme: buildMaiTheme(), home: child);
 
@@ -36,6 +40,8 @@ Future<void> _scrollToEnd(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(loadRoboto);
+
   final b50 = computeB50(mock.bestRecords);
 
   testWidgets('首頁顯示玩家名稱、稱號、Rating 與新曲／舊曲', (tester) async {
@@ -47,17 +53,44 @@ void main() {
     expect(find.text(mock.player.title!), findsOneWidget);
     expect(find.text('${b50.total}'), findsOneWidget);
     expect(find.text('新曲 ${b50.newTotal}\n舊曲 ${b50.oldTotal}'), findsOneWidget);
-    expect(find.text('AP 以上'), findsOneWidget);
-    expect(find.text('SSS 以上 · MAS'), findsOneWidget);
-    expect(find.textContaining('上次同步'), findsOneWidget);
+    expect(find.text('AP 以上'), findsNothing);
+    expect(find.text('SSS 以上 · MAS'), findsNothing);
+    expect(find.textContaining('上次同步'), findsNothing);
+    expect(find.text('立即同步'), findsNothing);
+    expect(
+      tester.getSize(find.byTooltip('同步成績')).height,
+      greaterThanOrEqualTo(44),
+    );
     expect(find.byTooltip('同步成績'), findsOneWidget);
     expect(find.byType(HeatmapCard), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.byType(LatestSessionCard),
+      find.byType(LatestPlayDayCard),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('最近一次遊玩'), findsOneWidget);
+    expect(find.text('最近遊玩'), findsOneWidget);
+  });
+
+  testWidgets('紀錄隱藏後，熱力圖和最近遊玩保留內容並關閉入口', (tester) async {
+    await _setSize(tester, const Size(400, 1100));
+    await tester.pumpWidget(_wrap(mockHomeScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('看紀錄'), findsOneWidget);
+    final card = find.byType(LatestPlayDayCard);
+    await tester.scrollUntilVisible(
+      card,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<LatestPlayDayCard>(card).onTap, isNotNull);
+    final container = ProviderScope.containerOf(tester.element(card));
+    await container
+        .read(tabPreferencesProvider.notifier)
+        .setVisible(AppTab.history, false);
+    await tester.pumpAndSettle();
+    expect(find.text('看紀錄'), findsNothing);
+    expect(find.byType(HeatmapCard), findsOneWidget);
+    expect(tester.widget<LatestPlayDayCard>(card).onTap, isNull);
   });
 
   testWidgets('有官方圖片：大頭貼、段位、Rating 框取代原本的樣子', (tester) async {
@@ -103,8 +136,11 @@ void main() {
     expect(find.bySemanticsLabel('DX Rating ${b50.total}'), findsNothing);
   });
 
-  testWidgets('熱力圖格子：17 週 × 7 天，今天之後留白', (tester) async {
-    // 2026-12-22 是週二：最後一欄有 3 格（日、一、二），共 16×7+3 格上色。
+  testWidgets('360 寬、字級 1.3 倍：26 週的熱力圖填滿寬度、月份分開', (tester) async {
+    await _setSize(tester, const Size(360, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    // 2026-12-22 是週二：最後一欄有 3 格（日、一、二），共 25×7+3 格上色。
     await tester.pumpWidget(
       _wrap(mockHomeScreen(now: DateTime(2026, 12, 22, 12))),
     );
@@ -113,7 +149,30 @@ void main() {
       of: find.byType(HeatmapGrid),
       matching: find.byType(DecoratedBox),
     );
-    expect(cells, findsNWidgets(16 * 7 + 3));
+    expect(cells, findsNWidgets(25 * 7 + 3));
+    final grid = find.byType(HeatmapGrid);
+    final first = tester.getRect(cells.at(0));
+    final second = tester.getRect(cells.at(1));
+    final last = tester.getRect(cells.at(25));
+    expect(first.width, closeTo(first.height, 0.001));
+    expect(second.left - first.right, closeTo(2, 0.001));
+    expect(first.left, closeTo(tester.getRect(grid).left, 0.001));
+    expect(last.right, closeTo(tester.getRect(grid).right, 0.001));
+    final months = find.descendant(
+      of: find.byType(HeatmapCard),
+      matching: find.textContaining(RegExp(r'^\d+月$')),
+    );
+    expect(months, findsNWidgets(6));
+    for (var i = 1; i < 6; i++) {
+      expect(
+        tester.getRect(months.at(i - 1)).right,
+        lessThan(tester.getRect(months.at(i)).left),
+      );
+    }
+    expect(
+      tester.getSize(find.widgetWithText(TextButton, '看紀錄')).height,
+      greaterThanOrEqualTo(44),
+    );
   });
 
   for (final scale in [1.0, 1.3]) {
@@ -132,7 +191,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _scrollToEnd(tester);
-      expect(find.text('最近一次遊玩'), findsOneWidget);
+      expect(find.text('最近遊玩'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -149,12 +208,15 @@ void main() {
     expect(find.byType(SyncScreen), findsOneWidget);
   });
 
-  testWidgets('NavigationBar 高度 64，標籤和圖示都在範圍內', (tester) async {
+  testWidgets('360 寬、字級 1.3 倍：NavigationBar 高度 58，標籤和圖示完整', (tester) async {
+    await _setSize(tester, const Size(360, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
     final bar = tester.getRect(find.byType(NavigationBar));
-    expect(bar.height, 64);
-    for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '設定']) {
+    expect(bar.height, 58);
+    for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '機廳', '設定']) {
       final r = tester.getRect(
         find.descendant(
           of: find.byType(NavigationBar),

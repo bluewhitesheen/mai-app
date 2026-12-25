@@ -6,23 +6,24 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
 import '../../data/net/player_images.dart';
-import '../../domain/completion.dart';
 import '../../domain/heatmap.dart';
+import '../../domain/history.dart';
 import '../../domain/play_settings.dart';
 import '../../domain/rating.dart';
-import '../../domain/sessions.dart';
+import '../../domain/tab_preferences.dart';
 import '../../providers/net_region_provider.dart';
 import '../../providers/net_sync_provider.dart';
 import '../../providers/play_settings_provider.dart';
 import '../../providers/player_images_provider.dart';
+import '../../providers/tab_preferences_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'heatmap_card.dart';
-import 'latest_session_card.dart';
+import 'latest_play_day_card.dart';
 import 'player_card.dart';
 
 /// 首頁分頁（原型 `app/src/app/(tabs)/index.tsx`）：每區一張玩家卡（[RegionPager]，
-/// 可以左右滑），下面是正在看的那一區的每日遊玩熱力圖和最近一次遊玩。資料從
+/// 可以左右滑），下面是正在看的那一區的每日遊玩熱力圖和最近一天的遊玩。資料從
 /// [regionUserDataProvider] 讀；沒同步過成績的那一區顯示 [SyncPrompt]，引導去同步。
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, this.now});
@@ -34,6 +35,12 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     void openSync() => context.push(AppRoutes.sync);
     void openHistory() => context.go(AppRoutes.history);
+    final showHistory =
+        ref
+            .watch(tabPreferencesProvider)
+            .value
+            ?.any((entry) => entry.tab == AppTab.history && entry.visible) ??
+        false;
     final trailing = _SyncIconButton(onPressed: openSync);
 
     final region = ref.watch(viewedRegionProvider);
@@ -60,7 +67,6 @@ class HomeScreen extends ConsumerWidget {
         _PlayerCards(
           region: region,
           loading: async.isLoading,
-          now: now,
           onSync: openSync,
         ),
         if (syncing != null)
@@ -72,7 +78,14 @@ class HomeScreen extends ConsumerWidget {
               color: MaiColors.of(context).textSecondary,
             ),
           ),
-        if (d != null) ..._activity(d, now, settings, openSync, openHistory),
+        if (d != null)
+          ..._activity(
+            d,
+            now,
+            settings,
+            openSync,
+            showHistory ? openHistory : null,
+          ),
       ],
     );
   }
@@ -83,9 +96,9 @@ class HomeScreen extends ConsumerWidget {
     DateTime now,
     PlaySettings settings,
     VoidCallback onSync,
-    VoidCallback onOpenHistory,
+    VoidCallback? onOpenHistory,
   ) {
-    final sessions = splitSessions(d.plays, gapMinutes: settings.gapMinutes);
+    final days = groupPlayDays(d.plays, startHour: settings.startHour);
     final heatmap = buildHeatmap(
       d.plays,
       today: now,
@@ -100,9 +113,9 @@ class HomeScreen extends ConsumerWidget {
         totalCount: d.plays.length,
         onOpenHistory: onOpenHistory,
       ),
-      if (sessions.isNotEmpty)
-        LatestSessionCard(
-          session: sessions.first,
+      if (days.isNotEmpty)
+        LatestPlayDayCard(
+          day: days.first,
           startHour: settings.startHour,
           now: now,
           onTap: onOpenHistory,
@@ -113,7 +126,7 @@ class HomeScreen extends ConsumerWidget {
 
 SyncPrompt _syncPrompt(NetRegion region, VoidCallback onSync) => SyncPrompt(
   regionLabel: region.label,
-  message: '登入 maimai DX NET 抓取成績後，這裡會顯示 Rating 和完成度。',
+  message: '登入 maimai DX NET 抓取成績後，這裡會顯示 Rating。',
   onSync: onSync,
 );
 
@@ -122,7 +135,6 @@ class _PlayerCards extends ConsumerStatefulWidget {
   const _PlayerCards({
     required this.region,
     required this.loading,
-    required this.now,
     required this.onSync,
   });
 
@@ -130,7 +142,6 @@ class _PlayerCards extends ConsumerStatefulWidget {
 
   /// [region] 的資料還在讀。
   final bool loading;
-  final DateTime now;
   final VoidCallback onSync;
 
   @override
@@ -145,12 +156,12 @@ class _PlayerCardsState extends ConsumerState<_PlayerCards> {
   Widget build(BuildContext context) {
     _loadAll = _loadAll || !widget.loading;
     return RegionPager(
+      adaptiveHeight: true,
       region: widget.region,
       onChanged: ref.read(netRegionProvider.notifier).select,
       cardBuilder: (context, region) => _RegionCard(
         region: region,
         load: _loadAll || region == widget.region,
-        now: widget.now,
         onSync: widget.onSync,
       ),
     );
@@ -162,7 +173,6 @@ class _RegionCard extends ConsumerStatefulWidget {
   const _RegionCard({
     required this.region,
     required this.load,
-    required this.now,
     required this.onSync,
   });
 
@@ -170,7 +180,6 @@ class _RegionCard extends ConsumerStatefulWidget {
 
   /// false 就先不讀資料，顯示載入中。
   final bool load;
-  final DateTime now;
   final VoidCallback onSync;
 
   @override
@@ -180,18 +189,12 @@ class _RegionCard extends ConsumerStatefulWidget {
 class _RegionCardState extends ConsumerState<_RegionCard> {
   /// 上次計算用的資料（換了才重算，滑動切換時不重算）。
   UserData? _data;
-  PlayerStats? _stats;
+  B50? _b50;
 
-  PlayerStats? _statsOf(UserData d) {
-    if (identical(d, _data)) return _stats;
+  B50? _b50Of(UserData d) {
+    if (identical(d, _data)) return _b50;
     _data = d;
-    return _stats = d.hasRecords
-        ? PlayerStats(
-            b50: computeB50(d.bestRecords),
-            ap: apCompletion(d.bestRecords),
-            sss: sssCompletion(d.charts, d.bestRecords),
-          )
-        : null;
+    return _b50 = d.hasRecords ? computeB50(d.bestRecords) : null;
   }
 
   @override
@@ -220,12 +223,9 @@ class _RegionCardState extends ConsumerState<_RegionCard> {
     return PlayerCard(
       region: region,
       player: d.player,
-      stats: _statsOf(d),
+      b50: _b50Of(d),
       images:
           ref.watch(playerImagesProvider(region)).value ?? PlayerImages.none,
-      lastSync: d.lastSync,
-      now: widget.now,
-      onSync: widget.onSync,
     );
   }
 }
@@ -242,7 +242,7 @@ class _SyncIconButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       tooltip: '同步成績',
-      icon: const Icon(Icons.sync, size: 20),
+      icon: const Icon(Icons.sync, size: 18),
       style: IconButton.styleFrom(
         foregroundColor: colors.text,
         backgroundColor: colors.surfaceAlt,

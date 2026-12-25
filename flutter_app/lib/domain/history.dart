@@ -1,47 +1,106 @@
-/// 紀錄分頁用的計算（原型 `app/src/app/(tabs)/history.tsx`），純函式。
-library;
+import 'dates.dart';
+import 'play.dart';
 
-import 'sessions.dart';
+class PlayCredit {
+  const PlayCredit(this.plays);
 
-/// 紀錄頁最上面的統計卡：近 N 天幾場、幾首，以及總場次。
-class HistorySummary {
-  const HistorySummary({
-    required this.recentSessions,
-    required this.recentPlays,
-    required this.totalSessions,
-  });
+  /// 依遊玩時間由舊到新。
+  final List<Play> plays;
 
-  /// 最近 N 天內開始的場次數
-  final int recentSessions;
-
-  /// 上面那些場次的遊玩首數合計
-  final int recentPlays;
-
-  /// 全部場次數
-  final int totalSessions;
+  DateTime get start => plays.first.playedAt;
+  DateTime get end => plays.last.playedAt;
 }
 
-/// 統計卡的數字。[sessions] 是 [splitSessions] 的結果；「近 N 天」的判斷
-/// 和 [sessionsWithinDays] 一樣（場次開始時間在 [now] 往前 [days] 天內）。
+class PlayDay {
+  const PlayDay(this.date, this.credits);
+
+  final DateTime date;
+
+  /// 新的在前。
+  final List<PlayCredit> credits;
+
+  Iterable<Play> get plays => credits.expand((credit) => credit.plays);
+  int get playCount => credits.fold(0, (n, credit) => n + credit.plays.length);
+  int get songCount => _countSongs(plays);
+  int get newBestCount => plays.where((play) => play.isNewBest).length;
+}
+
+int _countSongs(Iterable<Play> plays) => plays
+    .map((play) => (play.songId, play.songId == null ? play.title : null))
+    .toSet()
+    .length;
+
+// 缺少 TRACK 時，用較長的空檔判斷是否已重新投幣。
+const _creditGap = Duration(minutes: 20);
+
+/// 先切道，再把整道歸到第一首的遊玩日。
+List<PlayDay> groupPlayDays(List<Play> plays, {required int startHour}) {
+  final ordered = plays.indexed.toList()
+    ..sort((a, b) {
+      final byTime = a.$2.playedAt.compareTo(b.$2.playedAt);
+      if (byTime != 0) return byTime;
+      final byTrack = a.$2.track.compareTo(b.$2.track);
+      return byTrack != 0 ? byTrack : a.$1.compareTo(b.$1);
+    });
+
+  final credits = <List<Play>>[];
+  var lastTrack = 0;
+  for (final (_, play) in ordered) {
+    if (credits.isEmpty ||
+        play.playedAt.difference(credits.last.last.playedAt) > _creditGap ||
+        (play.track != 0 && play.track <= lastTrack)) {
+      credits.add([]);
+      lastTrack = 0;
+    }
+    credits.last.add(play);
+    if (play.track != 0) lastTrack = play.track;
+  }
+
+  final days = <DateTime, List<PlayCredit>>{};
+  for (final plays in credits.reversed) {
+    final credit = PlayCredit(List.unmodifiable(plays));
+    final date = playDay(credit.start, startHour);
+    (days[date] ??= []).add(credit);
+  }
+  return [
+    for (final entry in days.entries)
+      PlayDay(entry.key, List.unmodifiable(entry.value)),
+  ];
+}
+
+class HistorySummary {
+  const HistorySummary({
+    required this.recentDays,
+    required this.recentPlays,
+    required this.recentSongs,
+    required this.recentCredits,
+  });
+
+  final int recentDays;
+  final int recentPlays;
+  final int recentSongs;
+  final int recentCredits;
+}
+
 HistorySummary summarizeHistory(
-  List<Session> sessions, {
-  int days = 7,
+  List<PlayDay> playDays, {
   required DateTime now,
+  required int startHour,
 }) {
-  final recent = sessionsWithinDays(sessions, days, now: now);
+  final today = playDay(now, startHour);
+  final recent = playDays.where((day) {
+    final ago = calendarDaysBetween(day.date, today);
+    return ago >= 0 && ago < 7;
+  }).toList();
   return HistorySummary(
-    recentSessions: recent.length,
-    recentPlays: recent.fold(0, (n, s) => n + s.plays.length),
-    totalSessions: sessions.length,
+    recentDays: recent.length,
+    recentSongs: _countSongs(recent.expand((day) => day.plays)),
+    recentPlays: recent.fold(0, (n, day) => n + day.playCount),
+    recentCredits: recent.fold(0, (n, day) => n + day.credits.length),
   );
 }
 
-/// 這一場裡刷新最佳成績的遊玩，照遊玩順序（舊到新）。
-List<Play> newBestPlays(Session session) =>
-    session.plays.where((p) => p.isNewBest).toList();
-
 const _weekdays = ['日', '一', '二', '三', '四', '五', '六'];
 
-/// 場次卡的日期：`12/22（二）`。
-String sessionDateLabel(DateTime d) =>
-    '${d.month}/${d.day}（${_weekdays[d.weekday % 7]}）';
+String playDayLabel(DateTime date) =>
+    '${date.month}/${date.day}（${_weekdays[date.weekday % 7]}）';

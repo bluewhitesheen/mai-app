@@ -11,6 +11,14 @@ const double sssPlusAchievement = 100.5;
 /// Rating 頁的切換：舊曲 B35、新曲 B15、全部（B50 合併）。
 enum B50Section { old, fresh, all }
 
+/// 分區小計；推算值用未捨入的平均換算。
+String formatB50Subtotal(int total, int count) {
+  if (count == 0) return '-';
+  final average = (total / count).toStringAsFixed(2);
+  final projected = (total * 50 / count).round();
+  return '總和 $total，平均 $average (~$projected)';
+}
+
 /// 某個分區要顯示的清單和小計。
 class B50SectionView {
   const B50SectionView({required this.rows, required this.total});

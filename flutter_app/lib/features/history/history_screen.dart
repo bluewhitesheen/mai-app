@@ -6,14 +6,13 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_playlog_fetcher.dart';
 import '../../domain/history.dart';
-import '../../domain/sessions.dart';
 import '../../providers/play_settings_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
-import 'session_card.dart';
+import 'play_day_card.dart';
 
 /// 紀錄分頁（原型 `app/src/app/(tabs)/history.tsx`）：近 7 天統計卡，
-/// 下面是場次清單（新的在前）。資料從 [userDataProvider] 讀。
+/// 下面是遊玩日清單（新的在前）。資料從 [userDataProvider] 讀。
 /// 遊玩紀錄跟著「同步」一起抓；官方只留最近 50 筆，要定期同步才會完整。
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key, this.now, this.data});
@@ -29,11 +28,11 @@ class HistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
-  /// 展開的場次（[Session.id]）。放在這裡，卡片捲出畫面再回來還是展開的。
-  final _expanded = <String>{};
+  /// 展開的遊玩日。放在這裡，卡片捲出畫面再回來還是展開的。
+  final _expanded = <DateTime>{};
 
-  void _toggle(String id) => setState(() {
-    if (!_expanded.remove(id)) _expanded.add(id);
+  void _toggle(DateTime date) => setState(() {
+    if (!_expanded.remove(date)) _expanded.add(date);
   });
 
   @override
@@ -44,6 +43,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final d = async.value;
     final settings = ref.watch(playSettingsProvider).value;
     final mostPlayed = TextButton(
+      style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
       onPressed: () => context.push(AppRoutes.mostPlayed),
       child: const Text('最常玩'),
     );
@@ -60,38 +60,41 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
     }
     final now = widget.now ?? DateTime.now();
-    final sessions = splitSessions(d.plays, gapMinutes: settings.gapMinutes);
-    final summary = summarizeHistory(sessions, now: now);
+    final days = groupPlayDays(d.plays, startHour: settings.startHour);
+    final summary = summarizeHistory(
+      days,
+      now: now,
+      startHour: settings.startHour,
+    );
 
     return AppScreen(
       title: '紀錄',
       tag: Pill(label: d.region.label),
       trailing: mostPlayed,
-      // 場次可能很多（真資料會累積好幾年），用 lazy 清單。
-      itemCount: sessions.length,
+      // 紀錄可能很多（真資料會累積好幾年），用 lazy 清單。
+      itemCount: days.length,
       itemBuilder: (context, i) {
-        final session = sessions[i];
+        final day = days[i];
         return Padding(
+          key: ValueKey(day.date),
           padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpacing.lg),
-          child: SessionCard(
-            key: ValueKey(session.id),
-            session: session,
-            startHour: settings.startHour,
+          child: PlayDayCard(
+            day: day,
             region: d.region,
-            expanded: _expanded.contains(session.id),
-            onToggle: () => _toggle(session.id),
+            expanded: _expanded.contains(day.date),
+            onToggle: () => _toggle(day.date),
           ),
         );
       },
       children: [
         _SummaryCard(summary: summary),
-        if (sessions.isEmpty) const _EmptyHint(),
+        if (days.isEmpty) const _EmptyHint(),
       ],
     );
   }
 }
 
-/// 最上面的統計卡：近 7 天幾場、遊玩幾首、總場次。
+/// 最上面的統計卡：近 7 天的遊玩統計。
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({required this.summary});
 
@@ -103,9 +106,12 @@ class _SummaryCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            _Stat(label: '近 7 天', value: '${summary.recentSessions} 場'),
-            _Stat(label: '遊玩', value: '${summary.recentPlays} 首'),
-            _Stat(label: '總場次', value: '${summary.totalSessions}'),
+            _Stat(label: '近 7 天', value: '${summary.recentDays} 天'),
+            _Stat(
+              label: '遊玩',
+              value: '${summary.recentSongs} 首 · ${summary.recentPlays} 次',
+            ),
+            _Stat(label: '投幣', value: '${summary.recentCredits} 道'),
           ],
         ),
         Text(
@@ -129,17 +135,14 @@ class _Stat extends StatelessWidget {
     final colors = MaiColors.of(context);
     return Expanded(
       child: Column(
-        spacing: 2,
+        spacing: AppSpacing.xs,
         children: [
           Text(
             value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.number.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: colors.text,
-            ),
+            textAlign: TextAlign.center,
+            style: AppText.heading
+                .merge(AppText.number)
+                .copyWith(color: colors.text),
           ),
           Text(
             label,

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/router.dart';
+import 'package:mai_app/domain/tab_preferences.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/import/export_file.dart';
 import 'package:mai_app/data/import/share_inbox.dart';
@@ -104,6 +105,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
+
+  testWidgets('首頁隱藏時，匯入完成返回第一個顯示的分頁', (tester) async {
+    await db.userDao.saveTabPreferences(
+      parseTabPreferences('-home,rating,songs'),
+    );
+    inbox.item = good('a', exportFile(exportedAt: now));
+    await pumpApp(tester);
+    await tap(tester, '匯入');
+    expect(find.text('匯入完成'), findsOneWidget);
+    await tap(tester, '返回分頁');
+    expect(find.byType(ImportScreen), findsNothing);
+    final router = containerOf(tester).read(routerProvider);
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      AppRoutes.rating,
+    );
+  });
 
   testWidgets('冷啟動：打開匯入頁顯示內容，按匯入後看首頁', (tester) async {
     inbox.item = good(

@@ -71,9 +71,9 @@ class RatingTotalCard extends StatelessWidget {
           '${b50.total}',
           maxLines: 1,
           style: AppText.number.copyWith(
-            fontSize: 48,
+            fontSize: 36,
             fontWeight: FontWeight.w800,
-            height: 54 / 48,
+            height: 42 / 36,
             color: colors.text,
           ),
         ),

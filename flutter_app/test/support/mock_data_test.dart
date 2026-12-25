@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/domain/rating_trend.dart';
-import 'package:mai_app/domain/sessions.dart';
+import 'package:mai_app/domain/history.dart';
+import 'package:mai_app/domain/play.dart';
 
 import 'mock_data.dart';
 
@@ -48,9 +49,9 @@ void main() {
       buildMockPlays(now).map((p) => p.achievement),
       ps.map((p) => p.achievement),
     );
-    // 都在今天之前，能切出場次
+    // 都在今天之前，能切出遊玩日
     expect(ps.every((p) => p.playedAt.isBefore(today)), isTrue);
-    expect(splitSessions(ps), isNotEmpty);
+    expect(groupPlayDays(ps, startHour: 0), isNotEmpty);
   });
 
   test('player', () {

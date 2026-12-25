@@ -13,7 +13,7 @@ import 'package:mai_app/data/net/net_session.dart';
 import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/home/heatmap_card.dart';
 import 'package:mai_app/features/home/home_screen.dart';
-import 'package:mai_app/features/home/latest_session_card.dart';
+import 'package:mai_app/features/home/latest_play_day_card.dart';
 import 'package:mai_app/features/home/player_card.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
@@ -181,8 +181,10 @@ void main() {
         );
         expect(tag, findsOneWidget, reason: '$screen ${region.label}');
       }
-      // 紀錄頁的那一場有幾首
-      expect(find.text(region == NetRegion.intl ? '3 首' : '5 首'), findsWidgets);
+      expect(
+        find.text(region == NetRegion.intl ? '1 首 · 3 次' : '1 首 · 5 次'),
+        findsWidgets,
+      );
     }
     expect(tester.takeException(), isNull);
   });
@@ -403,12 +405,32 @@ void main() {
           expect(bottom, lessThan(card.bottom));
         }
       }
-      expect(heights, hasLength(1));
+      expect(heights, hasLength(2));
+      final intl = tester
+          .getSize(find.byKey(const ValueKey(NetRegion.intl)))
+          .height;
+      final jp = tester
+          .getSize(find.byKey(const ValueKey(NetRegion.jp)))
+          .height;
+      expect(tester.getSize(strip).height, intl);
+
+      final gesture = await tester.startGesture(tester.getCenter(strip));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-70, 0));
+      await tester.pump();
+      final during = tester.getSize(strip).height;
+      expect(
+        during,
+        inExclusiveRange(intl < jp ? intl : jp, intl > jp ? intl : jp),
+      );
+      await gesture.cancel();
+      await tester.pumpAndSettle();
 
       await tester.tap(segment(NetRegion.jp));
       await tester.pumpAndSettle();
+      expect(tester.getSize(strip).height, jp);
       expect(find.text('還沒有日版的成績').hitTestable(), findsOneWidget);
-      expect(find.byType(LatestSessionCard), findsNothing);
+      expect(find.byType(LatestPlayDayCard), findsNothing);
       await tester.tap(find.text('去同步').hitTestable());
       await tester.pumpAndSettle();
       expect(find.byType(SyncScreen), findsOneWidget);
@@ -432,7 +454,11 @@ void main() {
       // 手指不會剛好垂直，歪一點也要捲得動
       await tester.dragFrom(tester.getCenter(strip), const Offset(40, -250));
       await tester.pumpAndSettle();
-      expect(position.pixels, greaterThan(150));
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(
+        position.pixels,
+        anyOf(greaterThan(150), closeTo(position.maxScrollExtent, 1)),
+      );
       expect(containerOf(tester).read(netRegionProvider), NetRegion.intl);
       expect(tester.takeException(), isNull);
     });

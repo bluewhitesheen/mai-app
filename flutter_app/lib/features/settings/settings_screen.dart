@@ -11,7 +11,7 @@ import '../../providers/play_settings_provider.dart';
 import '../../widgets/widgets.dart';
 import 'setting_row.dart';
 
-/// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料、機廳四組。
+/// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料、外觀四組。
 ///
 /// 看哪一區在首頁或同步頁切換，這裡不放。「登入並同步」進 `/sync`；「補抓遊玩
 /// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；「紀錄」組的設定兩區共用。
@@ -52,14 +52,6 @@ class SettingsScreen extends ConsumerWidget {
               (hour) => '${hour.toString().padLeft(2, '0')}:00',
               (hour) => notifier.select(startHour: hour),
             ),
-            _optionRow(
-              context,
-              '分場間隔',
-              settings?.gapMinutes,
-              PlaySettings.gaps,
-              (minutes) => '$minutes 分鐘',
-              (minutes) => notifier.select(gapMinutes: minutes),
-            ),
           ],
         ),
         _Group(
@@ -77,11 +69,11 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         _Group(
-          title: '機廳',
+          title: '外觀',
           rows: [
             SettingRow(
-              label: '附近機廳',
-              onTap: () => context.push(AppRoutes.arcades),
+              label: '底部分頁',
+              onTap: () => context.push(AppRoutes.tabs),
             ),
           ],
         ),

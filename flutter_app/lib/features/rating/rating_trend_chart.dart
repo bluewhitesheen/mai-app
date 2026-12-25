@@ -44,7 +44,7 @@ class RatingTrendSection extends StatelessWidget {
                 child: Text(
                   'Rating 走勢',
                   style: AppText.small.copyWith(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: colors.text,
                   ),
@@ -98,8 +98,8 @@ class RatingTrendChart extends StatefulWidget {
 
   final RatingTrend trend;
 
-  /// 線的區域高度（設計稿 64）。
-  static const double plotHeight = 64;
+  /// 線圖區域的高度。
+  static const double plotHeight = 56;
 
   @override
   State<RatingTrendChart> createState() => _RatingTrendChartState();
@@ -118,7 +118,7 @@ class _RatingTrendChartState extends State<RatingTrendChart> {
     final selected = _selected;
     final colors = MaiColors.of(context);
     final labelStyle = AppText.number.copyWith(
-      fontSize: 11,
+      fontSize: 10,
       color: colors.textMuted,
     );
     // 月份那一列的高度跟著字級放大，1.3 倍時才不會被切掉。

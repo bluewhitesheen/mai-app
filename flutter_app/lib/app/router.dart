@@ -1,4 +1,4 @@
-/// App 的路由：5 個分頁（[StatefulShellRoute.indexedStack]，各分頁的
+/// App 的路由：6 個分頁（[StatefulShellRoute.indexedStack]，各分頁的
 /// Navigator 和捲動位置會保留），外加 shell 外面、全螢幕推上去的 `/sync` 和
 /// `/import`、`/song`。
 ///
@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/net/net_regions.dart';
 import '../domain/rating.dart';
+import '../domain/tab_preferences.dart';
 import '../features/arcades/arcades_screen.dart';
 import '../features/b50_image/b50_image_screen.dart';
 import '../features/history/history_screen.dart';
@@ -20,6 +21,7 @@ import '../features/import/chrome_guide_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/rating/rating_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/settings/tab_settings_screen.dart';
 import '../features/song_detail/song_detail_screen.dart';
 import '../features/songs/songs_screen.dart';
 import '../features/sync/net_login_screen.dart';
@@ -36,6 +38,16 @@ abstract final class AppRoutes {
   static const mostPlayed = '/most-played';
   static const settings = '/settings';
   static const arcades = '/arcades';
+  static const tabs = '/settings/tabs';
+
+  static String locationForTab(AppTab tab) => switch (tab) {
+    AppTab.home => home,
+    AppTab.songs => songs,
+    AppTab.rating => rating,
+    AppTab.history => history,
+    AppTab.arcades => arcades,
+    AppTab.settings => settings,
+  };
 
   /// 同步頁，在分頁 shell 外面，用 `context.push(AppRoutes.sync)` 開。
   static const sync = '/sync';
@@ -103,24 +115,43 @@ abstract final class AppRoutes {
 GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-  StatefulShellBranch branch(String path, Widget screen) => StatefulShellBranch(
-    routes: [GoRoute(path: path, builder: (context, state) => screen)],
-  );
+  bool? startupFromHome;
+  bool takeStartupTab() {
+    final pending = startupFromHome == true;
+    startupFromHome = false;
+    return pending;
+  }
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
+    redirect: (context, state) {
+      startupFromHome ??= state.uri.toString() == AppRoutes.home;
+      return null;
+    },
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            MainShell(navigationShell: navigationShell),
-        // 順序要和 [MainShell] 的 destinations 一致。
+        builder: (context, state, navigationShell) => MainShell(
+          navigationShell: navigationShell,
+          takeStartupTab: takeStartupTab,
+        ),
         branches: [
-          branch(AppRoutes.home, const HomeScreen()),
-          branch(AppRoutes.songs, const SongsScreen()),
-          branch(AppRoutes.rating, const RatingScreen()),
-          branch(AppRoutes.history, const HistoryScreen()),
-          branch(AppRoutes.settings, const SettingsScreen()),
+          for (final tab in AppTab.values)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: AppRoutes.locationForTab(tab),
+                  builder: (context, state) => switch (tab) {
+                    AppTab.home => const HomeScreen(),
+                    AppTab.songs => const SongsScreen(),
+                    AppTab.rating => const RatingScreen(),
+                    AppTab.history => const HistoryScreen(),
+                    AppTab.arcades => const ArcadesScreen(),
+                    AppTab.settings => const SettingsScreen(),
+                  },
+                ),
+              ],
+            ),
         ],
       ),
       GoRoute(
@@ -166,9 +197,9 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         builder: (context, state) => const B50ImageScreen(),
       ),
       GoRoute(
-        path: AppRoutes.arcades,
+        path: AppRoutes.tabs,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ArcadesScreen(),
+        builder: (context, state) => const TabSettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.mostPlayed,

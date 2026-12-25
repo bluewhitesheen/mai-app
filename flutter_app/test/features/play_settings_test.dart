@@ -7,12 +7,11 @@ import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/db/user_dao.dart';
 import 'package:mai_app/domain/dates.dart';
 import 'package:mai_app/domain/heatmap.dart';
-import 'package:mai_app/domain/play_settings.dart';
-import 'package:mai_app/domain/sessions.dart';
+import 'package:mai_app/domain/play.dart';
 import 'package:mai_app/features/history/history_screen.dart';
-import 'package:mai_app/features/history/session_card.dart';
+import 'package:mai_app/features/history/play_day_card.dart';
 import 'package:mai_app/features/home/home_screen.dart';
-import 'package:mai_app/features/home/latest_session_card.dart';
+import 'package:mai_app/features/home/latest_play_day_card.dart';
 import 'package:mai_app/providers/play_settings_provider.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
 
@@ -45,50 +44,29 @@ void main() {
     expect(buildHeatmap(plays, today: after, startHour: 4).todayCount, 1);
   });
 
-  test('剛好達到分場間隔仍同場，多一秒另開一場', () {
-    for (final gap in PlaySettings.gaps) {
-      final start = DateTime(2026, 1, 1, 3, 59);
-      final end = start.add(Duration(minutes: gap));
-      final sessions = splitSessions([
-        _play(start),
-        _play(end),
-        _play(end.add(Duration(minutes: gap, seconds: 1))),
-      ], gapMinutes: gap);
-      expect(sessions.map((s) => s.plays.length), [1, 2]);
-    }
-  });
-
-  test('重建容器會等設定讀完，壞值各自回到預設', () async {
+  test('重建容器會等設定讀完，壞值回到預設', () async {
     final db = openTestDatabase();
     addTearDown(db.close);
     ProviderContainer open() =>
         ProviderContainer.test(overrides: testAppOverrides(db: db));
     final c = open();
     final defaults = await c.read(playSettingsProvider.future);
-    expect((defaults.startHour, defaults.gapMinutes), (0, 30));
+    expect(defaults.startHour, 0);
     final notifier = c.read(playSettingsProvider.notifier);
     await notifier.select(startHour: 4);
-    await notifier.select(gapMinutes: 90);
     final restored = open();
     expect(restored.read(playSettingsProvider).value, isNull);
     final saved = await restored.read(playSettingsProvider.future);
-    expect((saved.startHour, saved.gapMinutes), (4, 90));
+    expect(saved.startHour, 4);
     await db
         .into(db.appSettings)
         .insertOnConflictUpdate(
           AppSettingsCompanion.insert(key: SettingKey.startHour, value: '7'),
         );
-    final partial = await db.userDao.savedPlaySettings();
-    expect((partial.startHour, partial.gapMinutes), (0, 90));
-    await db
-        .into(db.appSettings)
-        .insertOnConflictUpdate(
-          AppSettingsCompanion.insert(key: SettingKey.gapMinutes, value: '壞值'),
-        );
-    expect((await db.userDao.savedPlaySettings()).gapMinutes, 30);
+    expect((await db.userDao.savedPlaySettings()).startHour, 0);
   });
 
-  testWidgets('已開啟的首頁與紀錄頁一起更新，跨換日仍以開始時間歸場', (tester) async {
+  testWidgets('已開啟的首頁與紀錄頁一起更新，跨換日仍以第一首歸日', (tester) async {
     tester.view.physicalSize = const Size(320, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -129,28 +107,25 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('今日 2 首', findRichText: true), findsOneWidget);
+    expect(find.textContaining('今日 2 次', findRichText: true), findsOneWidget);
     expect(find.text('今天'), findsOneWidget);
-    expect(find.byType(SessionCard), findsOneWidget);
+    expect(find.byType(PlayDayCard), findsOneWidget);
     final notifier = ProviderScope.containerOf(
       tester.element(find.byType(HomeScreen)),
     ).read(playSettingsProvider.notifier);
     await notifier.select(startHour: 4);
     await tester.pumpAndSettle();
-    expect(find.textContaining('今日 1 首', findRichText: true), findsOneWidget);
+    expect(find.textContaining('今日 1 次', findRichText: true), findsOneWidget);
     expect(find.text('昨天'), findsOneWidget);
-    expect(find.text('12/31（三）'), findsOneWidget);
-    expect(find.text('03:40 – 04:00 · 20 分'), findsOneWidget);
-    await notifier.select(gapMinutes: 15);
-    await tester.pumpAndSettle();
-    expect(find.byType(SessionCard), findsNWidgets(2));
-    expect(find.text('今天'), findsOneWidget);
+    expect(find.text('12/31（三）'), findsNWidgets(2));
+    expect(find.text('03:40 – 04:00'), findsOneWidget);
+    expect(find.byType(PlayDayCard), findsOneWidget);
     expect(
       tester
-          .widget<LatestSessionCard>(find.byType(LatestSessionCard))
-          .session
-          .plays,
-      hasLength(1),
+          .widget<LatestPlayDayCard>(find.byType(LatestPlayDayCard))
+          .day
+          .playCount,
+      2,
     );
     expect(tester.takeException(), isNull);
   });

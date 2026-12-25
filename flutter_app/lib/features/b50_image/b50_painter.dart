@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../domain/rating.dart';
+import '../../domain/rating_view.dart';
 import '../../widgets/chart_row.dart';
 import '../../widgets/rating_plate.dart';
 
@@ -20,6 +21,7 @@ class B50ImageData {
     required this.regionLabel,
     required this.b50,
     required this.createdAt,
+    this.versionsByChartId = const {},
     this.icon,
     this.courseRank,
     this.ratingBase,
@@ -31,6 +33,9 @@ class B50ImageData {
   /// 例如「國際版」
   final String regionLabel;
   final B50 b50;
+
+  /// 目錄裡屬於新曲枠的譜面 id → 收錄版本。
+  final Map<String, ChartVersion> versionsByChartId;
 
   /// 產生日期
   final DateTime createdAt;
@@ -53,30 +58,42 @@ const _columns = 5;
 const _oldRows = 7;
 const _freshRows = 3;
 
-const _margin = 30.0;
-const _gap = 10.0;
-const _headerHeight = 150.0;
-const _sectionHeight = 56.0;
-const _footerHeight = 48.0;
-const _cellHeight = 150.0;
+const _margin = AppSpacing.xxl + AppSpacing.xl;
+const _gap = AppSpacing.lg;
+const _headerHeight = 104.0;
+const _sectionHeight = 48.0;
+const _cellHeight = 156.0;
+const _versionHeight = AppSpacing.xxl;
+const _versionGap = AppSpacing.xs;
+const _versionSpace = _versionHeight + _versionGap;
 const _cellWidth =
     (b50ImageWidth - _margin * 2 - _gap * (_columns - 1)) / _columns;
 
-/// 封面的邊長
-const b50CoverSize = 80.0;
+/// 封面解碼以鋪滿整格的寬度為準。
+const b50CoverSize = _cellWidth;
 
-double _gridHeight(int rows) => rows * (_cellHeight + _gap) - _gap;
+const b50ImageGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFFF4F0FC), Color(0xFFEBF3FD)],
+);
+
+const _ink = Color(0xFF201B2B);
+const _secondary = Color(0xFF585465);
+const _white = Color(0xFFFFFFFF);
+
+double _gridHeight(int rows, double versionSpace) =>
+    rows * (_cellHeight + versionSpace + _gap) - _gap;
 
 /// 圖片的邏輯尺寸。輸出時放大 [b50ImageScale] 倍。
 const b50ImageWidth = 1200.0;
 final double b50ImageHeight =
-    _margin +
+    _margin * 2 +
     _headerHeight +
-    _sectionHeight +
-    _gridHeight(_oldRows) +
-    _sectionHeight +
-    _gridHeight(_freshRows) +
-    _footerHeight;
+    _sectionHeight * 2 +
+    _gridHeight(_freshRows, _versionSpace) +
+    _gap +
+    _gridHeight(_oldRows, 0);
 
 /// 輸出 2400 像素寬，在手機上放大看還是清楚。高度不能超過 4096：有些手機的
 /// GPU 畫不出更大的圖。
@@ -102,117 +119,110 @@ class _B50Painter {
 
   static const _colors = MaiColors.dark;
 
+  late final _freshVersions = {
+    for (final version in _data.versionsByChartId.values)
+      version.id: version.name,
+  };
+  late final _versionIds = _freshVersions.keys.toList()
+    ..sort((a, b) => b.compareTo(a));
+
   void paint() {
+    final bounds = Rect.fromLTWH(0, 0, b50ImageWidth, b50ImageHeight);
     _canvas.drawRect(
-      Rect.fromLTWH(0, 0, b50ImageWidth, b50ImageHeight),
-      Paint()..color = _colors.bg,
+      bounds,
+      Paint()..shader = b50ImageGradient.createShader(bounds),
     );
-    var top = _margin;
-    _header(top);
-    top += _headerHeight;
+    _header(_margin);
+    var top = _margin + _headerHeight;
     final b50 = _data.b50;
-    for (final (title, records, rows) in [
-      ('舊曲 B35', b50.old, _oldRows),
-      ('新曲 B15', b50.fresh, _freshRows),
+    for (final (title, records, rows, total, fresh) in [
+      ('新曲 B15', b50.fresh, _freshRows, b50.newTotal, true),
+      ('舊曲 B35', b50.old, _oldRows, b50.oldTotal, false),
     ]) {
-      _section(top, title, '${records.length} / ${rows * _columns} 首');
+      final versionSpace = fresh ? _versionSpace : 0.0;
+      _section(top, title, formatB50Subtotal(total, records.length));
       top += _sectionHeight;
       for (var i = 0; i < rows * _columns; i++) {
         final rect = Rect.fromLTWH(
           _margin + i % _columns * (_cellWidth + _gap),
-          top + i ~/ _columns * (_cellHeight + _gap),
+          top + i ~/ _columns * (_cellHeight + _gap + versionSpace),
           _cellWidth,
           _cellHeight,
         );
-        if (i < records.length) {
-          _cell(rect, i + 1, records[i]);
-        } else {
+        if (i >= records.length) {
           _emptyCell(rect);
+          continue;
+        }
+        final record = records[i];
+        _cell(rect, i + 1, record);
+        if ((fresh ? _data.versionsByChartId[record.chart.id] : null)
+            case final version?) {
+          _versionStrip(rect, version);
         }
       }
-      top += _gridHeight(rows);
+      top += _gridHeight(rows, versionSpace) + _gap;
     }
-    _text(
-      'mai-app',
-      x: b50ImageWidth - _margin,
-      baseline: top + 31,
-      size: 16,
-      color: _colors.textMuted,
-      align: _Align.right,
-    );
   }
 
   void _header(double top) {
-    final panel = Rect.fromLTWH(
-      _margin,
-      top,
-      b50ImageWidth - _margin * 2,
-      _headerHeight,
-    );
-    _canvas.drawRRect(
-      RRect.fromRectAndRadius(panel, const Radius.circular(18)),
-      Paint()..color = _colors.surface,
-    );
-    var left = panel.left + 28;
+    const right = b50ImageWidth - _margin;
+    const textRight = right - 304;
+    var left = _margin;
     if (_data.icon case final icon?) {
-      const side = 114.0;
-      final rect = Rect.fromLTWH(panel.left + 18, top + 18, side, side);
+      const side = 68.0;
+      final rect = Rect.fromLTWH(left, top + 4, side, side);
       _canvas
         ..save()
-        ..clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(14)));
+        ..clipRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.md)),
+        );
       _image(icon, rect);
       _canvas.restore();
-      left = rect.right + 22;
+      left = rect.right + AppSpacing.xl;
     }
+    final d = _data.createdAt;
+    final date =
+        '${d.year}/${_two(d.month)}/${_two(d.day)} '
+        '${_two(d.hour)}:${_two(d.minute)}:${_two(d.second)}';
+    final versions = _versionIds
+        .take(2)
+        .toList()
+        .reversed
+        .map((id) => _freshVersions[id]!)
+        .join(' / ');
     _text(
+      '$date · ${_data.regionLabel}${versions.isEmpty ? '' : ' · 新曲 $versions'}',
+      x: left,
+      baseline: top + 18,
+      size: 16,
+      color: _secondary,
+      maxWidth: textRight - left,
+      ellipsis: true,
+    );
+    final course = _data.courseRank;
+    final courseSize = course == null
+        ? Size.zero
+        : applyBoxFit(
+            BoxFit.contain,
+            Size(course.width.toDouble(), course.height.toDouble()),
+            const Size(112, 34),
+          ).destination;
+    final name = _text(
       _data.playerName ?? 'B50',
       x: left,
       baseline: top + 70,
       size: 46,
       weight: FontWeight.w800,
-      maxWidth: 600,
+      maxWidth: textRight - left - courseSize.width - AppSpacing.lg,
     );
-    final region = _badge(
-      _data.regionLabel,
-      left: left,
-      centerY: top + 111,
-      size: 20,
-      background: _colors.segmentSelected,
-      foreground: _colors.text,
-    );
-    final d = _data.createdAt;
-    final date = _text(
-      '${d.year}/${_two(d.month)}/${_two(d.day)} 產生',
-      x: region.right + 14,
-      baseline: top + 118,
-      size: 20,
-      color: _colors.textSecondary,
-    );
-
-    if (_data.courseRank case final course?) {
-      const height = 44.0;
+    if (course != null) {
       _image(
         course,
-        Rect.fromLTWH(
-          date.right + 16,
-          top + 111 - height / 2,
-          height * course.width / course.height,
-          height,
-        ),
+        Offset(name.right + AppSpacing.lg, top + 54 - courseSize.height / 2) &
+            courseSize,
       );
     }
-
-    final right = panel.right - 28;
     _total(top, right);
-    _text(
-      '舊曲 ${_data.b50.oldTotal} ＋ 新曲 ${_data.b50.newTotal}',
-      x: right,
-      baseline: top + 122,
-      size: 22,
-      weight: FontWeight.w600,
-      color: _colors.textSecondary,
-      align: _Align.right,
-    );
   }
 
   /// 總分：有官方的框就放進框裡，沒有就是大數字。
@@ -220,10 +230,10 @@ class _B50Painter {
     final plate = _data.ratingBase;
     final digits = RatingPlateLayout.digits(_data.b50.total);
     if (plate != null && digits != null) {
-      const height = 84.0;
+      const height = 78.0;
       final scale = height / RatingPlateLayout.size.height;
       final width = RatingPlateLayout.size.width * scale;
-      final rect = Rect.fromLTWH(right - width, top + 12, width, height);
+      final rect = Rect.fromLTWH(right - width, top + 7, width, height);
       _image(plate, rect);
       final size = RatingPlateLayout.digitSize * scale;
       for (final (digit, center) in digits) {
@@ -242,18 +252,18 @@ class _B50Painter {
     final total = _text(
       '${_data.b50.total}',
       x: right,
-      baseline: top + 82,
-      size: 72,
+      baseline: top + 72,
+      size: 59,
       weight: FontWeight.w800,
-      color: _colors.accent,
+      color: _ink,
       align: _Align.right,
     );
     _text(
       'Rating',
       x: total.left - 16,
-      baseline: top + 82,
+      baseline: top + 72,
       size: 24,
-      color: _colors.textSecondary,
+      color: _secondary,
       align: _Align.right,
     );
   }
@@ -265,21 +275,21 @@ class _B50Painter {
     Paint()..filterQuality = FilterQuality.medium,
   );
 
-  void _section(double top, String title, String count) {
-    final baseline = top + 39;
+  void _section(double top, String title, String subtotal) {
+    final baseline = top + 29;
     _text(
       title,
-      x: _margin + 4,
+      x: _margin,
       baseline: baseline,
       size: 24,
       weight: FontWeight.w700,
     );
     _text(
-      count,
-      x: b50ImageWidth - _margin - 4,
+      subtotal,
+      x: b50ImageWidth - _margin,
       baseline: baseline,
       size: 18,
-      color: _colors.textSecondary,
+      color: _secondary,
       align: _Align.right,
     );
   }
@@ -287,132 +297,187 @@ class _B50Painter {
   void _cell(Rect cell, int position, RatedRecord record) {
     final chart = record.chart;
     final difficulty = _colors.difficulty(chart.difficulty);
-    final shape = RRect.fromRectAndRadius(cell, const Radius.circular(12));
+    final shape = RRect.fromRectAndRadius(
+      cell,
+      const Radius.circular(AppRadius.md),
+    );
     _canvas
       ..save()
-      ..clipRRect(shape)
-      ..drawRect(cell, Paint()..color = _colors.surface)
-      ..drawRect(
-        Rect.fromLTWH(cell.left, cell.top, 5, cell.height),
-        Paint()..color = difficulty,
-      )
-      ..restore();
+      ..clipRRect(shape);
+    _cover(cell, chart);
+    _canvas.drawRect(
+      cell,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0xA8000000), Color(0xF5000000)],
+          stops: [0.36, 0.73, 1],
+        ).createShader(cell),
+    );
 
-    final left = cell.left + 14;
-    final right = cell.right - 10;
-    _text(
-      chart.title,
+    final left = cell.left + AppSpacing.sm;
+    final right = cell.right - AppSpacing.sm;
+    _badge(
+      '#$position',
       x: left,
-      baseline: cell.top + 25,
-      size: 17,
-      weight: FontWeight.w700,
-      maxWidth: right - left,
-      ellipsis: true,
+      centerY: cell.top + 17,
+      size: 13,
+      background: const Color(0xC01B1923),
+      foreground: _white,
     );
-
-    final cover = Rect.fromLTWH(
-      left,
-      cell.top + 36,
-      b50CoverSize,
-      b50CoverSize,
+    final ratingBox = Rect.fromLTWH(cell.right - 64, cell.top, 64, 36);
+    _canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        ratingBox,
+        bottomLeft: const Radius.circular(AppRadius.md),
+      ),
+      Paint()..color = difficulty,
     );
-    _cover(cover, chart);
-
-    final x = cover.right + 11;
     _text(
       '${record.rating}',
-      x: x,
-      baseline: cell.top + 65,
-      size: 36,
+      x: ratingBox.center.dx,
+      baseline: ratingBox.center.dy + 8,
+      size: 25,
       weight: FontWeight.w800,
-      maxWidth: right - x,
-    );
-    _text(
-      '${record.achievement.toStringAsFixed(4)}%',
-      x: x,
-      baseline: cell.top + 90,
-      size: 19,
-      weight: FontWeight.w600,
-      maxWidth: right - x,
-    );
-    final rank = _text(
-      record.rank,
-      x: x,
-      baseline: cell.top + 114,
-      size: 18,
-      weight: FontWeight.w800,
-      color: _colors.accent,
+      align: _Align.center,
+      maxWidth: 54,
     );
     if (record.combo != ComboMark.none) {
       _badge(
         record.combo.label,
-        left: rank.right + 7,
-        centerY: cell.top + 107.5,
-        size: 14,
+        x: right,
+        centerY: ratingBox.bottom + 14,
+        size: 12,
         background: switch (record.combo) {
-          ComboMark.ap || ComboMark.apPlus => _colors.advanced,
-          _ => _colors.positive,
+          ComboMark.ap || ComboMark.apPlus => const Color(0xFF774700),
+          _ => const Color(0xFF16682D),
         },
+        foreground: _white,
+        align: _Align.right,
       );
     }
 
-    final bottom = cell.bottom - 17;
-    final type = _badge(
-      chart.type.label,
-      left: left,
-      centerY: bottom,
-      size: 14,
-      background: _colors.chartType(chart.type),
+    final baseline = cell.bottom - 29;
+    final constant = _text(
+      chart.constantLabel,
+      x: left,
+      baseline: baseline,
+      size: 21,
+      weight: FontWeight.w700,
+      color: _white,
+      maxWidth: 49,
     );
-    final constant = _badge(
-      '${difficultyShortLabel(chart.difficulty)} ${chart.constantLabel}',
-      left: type.right + 5,
-      centerY: bottom,
-      size: 14,
-      background: difficulty,
+    final rank = _text(
+      record.rank,
+      x: right,
+      baseline: baseline,
+      size: 16,
+      weight: FontWeight.w700,
+      color: switch (record.rank) {
+        'SSS+' || 'SSS' => const Color(0xFFFFDE76),
+        'SS+' || 'SS' => const Color(0xFFFFAE78),
+        _ => const Color(0xFFE2DBEE),
+      },
+      align: _Align.right,
     );
     if (chart.isConstantEstimated) {
       _text(
         estimatedConstantMark,
-        x: constant.right + 5,
-        baseline: bottom + 5,
-        size: 14,
-        color: _colors.textSecondary,
+        x: left,
+        baseline: baseline - 23,
+        size: 12,
+        color: _white,
       );
     }
+    final achievementLeft = constant.right + AppSpacing.xs;
     _text(
-      '#$position',
-      x: right,
-      baseline: bottom + 5,
-      size: 15,
+      '${record.achievement.toStringAsFixed(4)}%',
+      x: achievementLeft,
+      baseline: baseline,
+      size: 14,
       weight: FontWeight.w600,
-      color: _colors.textMuted,
+      color: _white,
+      maxWidth: rank.left - AppSpacing.xs - achievementLeft,
+    );
+    final type = _text(
+      chart.type.label,
+      x: right,
+      baseline: cell.bottom - 10,
+      size: 12,
+      weight: FontWeight.w700,
+      color: _white,
       align: _Align.right,
+    );
+    _text(
+      chart.title,
+      x: left,
+      baseline: cell.bottom - 10,
+      size: 14,
+      weight: FontWeight.w700,
+      color: _white,
+      maxWidth: type.left - AppSpacing.sm - left,
+      ellipsis: true,
+    );
+    _canvas
+      ..restore()
+      ..drawRRect(
+        shape.deflate(1.75),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5
+          // 淺紫等難度在淺底需要加深邊線。
+          ..color = Color.lerp(difficulty, _ink, 0.23)!,
+      );
+  }
+
+  void _versionStrip(Rect cell, ChartVersion version) {
+    final current = version.id == _versionIds.first;
+    final rect = Rect.fromLTWH(
+      cell.left,
+      cell.bottom + _versionGap,
+      cell.width,
+      _versionHeight,
+    );
+    _canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.sm)),
+      Paint()
+        ..color = current ? const Color(0xFFC6EED6) : const Color(0xFFF9D5E9),
+    );
+    _text(
+      version.name,
+      x: rect.center.dx,
+      baseline: rect.center.dy + 4,
+      size: 13,
+      weight: FontWeight.w600,
+      align: _Align.center,
+      color: current ? const Color(0xFF14543D) : const Color(0xFF753052),
+      maxWidth: rect.width - AppSpacing.xl,
+      ellipsis: true,
     );
   }
 
   void _emptyCell(Rect cell) => _canvas.drawRRect(
-    RRect.fromRectAndRadius(cell.deflate(1), const Radius.circular(12)),
+    RRect.fromRectAndRadius(
+      cell.deflate(1),
+      const Radius.circular(AppRadius.md),
+    ),
     Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
-      ..color = _colors.border,
+      ..color = const Color(0xFFD9D1E7),
   );
 
   void _cover(Rect rect, Chart chart) {
-    const radius = Radius.circular(8);
     final image = _covers[chart.imageName];
     if (image == null) {
-      _canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, radius),
-        Paint()..color = _colors.jacketFor(chart.title),
-      );
+      _canvas.drawRect(rect, Paint()..color = _colors.jacketFor(chart.title));
       if (chart.title.characters.isNotEmpty) {
         _text(
           chart.title.characters.first,
           x: rect.center.dx,
-          baseline: rect.center.dy + 11,
-          size: 31,
+          baseline: rect.center.dy + 13,
+          size: 38,
           weight: FontWeight.w700,
           color: _colors.jacketText,
           align: _Align.center,
@@ -420,57 +485,53 @@ class _B50Painter {
       }
       return;
     }
-    // 不是正方形就取中間
     final size = Size(image.width.toDouble(), image.height.toDouble());
     final source = Alignment.center.inscribe(
-      Size.square(size.shortestSide),
+      applyBoxFit(BoxFit.cover, size, rect.size).source,
       Offset.zero & size,
     );
-    _canvas
-      ..save()
-      ..clipRRect(RRect.fromRectAndRadius(rect, radius))
-      ..drawImageRect(
-        image,
-        source,
-        rect,
-        Paint()..filterQuality = FilterQuality.medium,
-      )
-      ..restore();
+    _canvas.drawImageRect(
+      image,
+      source,
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
   }
 
-  /// 實心小標籤，回傳佔的範圍。
-  Rect _badge(
+  void _badge(
     String label, {
-    required double left,
+    required double x,
     required double centerY,
     required double size,
     required Color background,
-    Color? foreground,
+    required Color foreground,
+    _Align align = _Align.left,
   }) {
-    final color = foreground ?? _colors.onBadge;
-    final padding = size * 0.4;
-    final text = _layout(label, size, FontWeight.w700, color);
-    final rect = Rect.fromLTWH(
-      left,
-      centerY - size * 0.71,
-      text.width + padding * 2,
-      size * 1.42,
-    );
+    final text = _layout(label, size, FontWeight.w700, foreground);
+    final padding = size * 0.45;
+    final width = text.width + padding * 2;
     text.dispose();
+    final rect = Rect.fromCenter(
+      center: Offset(
+        x + (align == _Align.left ? width / 2 : -width / 2),
+        centerY,
+      ),
+      width: width,
+      height: size * 1.5,
+    );
     _canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(size * 0.3)),
+      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
       Paint()..color = background,
     );
     _text(
       label,
-      x: left + padding,
-      // 大寫字母和數字的高度約 0.71em，這樣垂直置中
+      x: rect.center.dx,
       baseline: centerY + size * 0.355,
       size: size,
       weight: FontWeight.w700,
-      color: color,
+      color: foreground,
+      align: _Align.center,
     );
-    return rect;
   }
 
   /// 畫一行字，回傳佔的範圍。用 baseline 對齊，中日文換到別的字型也不會上下跑。
@@ -487,7 +548,7 @@ class _B50Painter {
     bool ellipsis = false,
     _Align align = _Align.left,
   }) {
-    final c = color ?? _colors.text;
+    final c = color ?? _ink;
     var painter = _layout(text, size, weight, c, ellipsis ? maxWidth : null);
     if (painter.width > maxWidth) {
       final smaller = size * maxWidth / painter.width * 0.99;

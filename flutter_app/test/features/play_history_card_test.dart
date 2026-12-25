@@ -13,12 +13,14 @@ import 'package:mai_app/data/net/net_music_detail_parser.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
 import 'package:mai_app/domain/dates.dart';
+import 'package:mai_app/domain/play_stats.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/song_detail/difficulty_tabs.dart';
 import 'package:mai_app/features/song_detail/song_detail_screen.dart';
 import 'package:mai_app/providers/net_job_provider.dart';
 import 'package:mai_app/providers/net_play_stats_provider.dart';
 import 'package:mai_app/providers/net_session_provider.dart';
+import 'package:mai_app/providers/play_stats_provider.dart';
 import 'package:mai_app/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -202,6 +204,27 @@ void main() {
     expect(valueOf(tester, '遊玩次數'), '待更新');
   });
 
+  testWidgets('別首歌存入遊玩次數時不重建這張卡的摘要', (tester) async {
+    await best();
+    await fetched();
+    await open(tester);
+    final count = find.widgetWithText(ValueRow, '遊玩次數');
+    final before = tester.widget<ValueRow>(count);
+    final provider = container(tester).read(playStatsProvider(_intl).notifier);
+
+    provider.pageSaved('Link', 'std', {
+      'master': PlayStats(playCount: 2, lastPlayedAt: official, fetchedAt: now),
+    }, now);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ValueRow>(count), same(before));
+
+    provider.pageSaved('TRUST', 'std', {
+      'master': PlayStats(playCount: 3, lastPlayedAt: official, fetchedAt: now),
+    }, now);
+    await tester.pumpAndSettle();
+    expect(valueOf(tester, '遊玩次數'), '3 次');
+  });
+
   testWidgets('兩區分開', (tester) async {
     await fetched(region: NetRegion.jp, count: 3);
     await open(tester);
@@ -299,6 +322,8 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       expect(find.text('1234 次'), findsOneWidget);
+      expect(tester.getSize(button('更新遊玩次數')).height, greaterThanOrEqualTo(44));
+      expect(find.text('同步到的紀錄 1 筆，官方只提供最近 50 筆。'), findsOneWidget);
     });
   }
 }

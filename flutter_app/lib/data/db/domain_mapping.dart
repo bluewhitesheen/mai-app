@@ -4,7 +4,7 @@ library;
 import '../../domain/player.dart';
 import '../../domain/rating.dart';
 import '../../domain/rating_trend.dart';
-import '../../domain/sessions.dart';
+import '../../domain/play.dart';
 import '../../domain/song_detail.dart';
 import '../net/net_regions.dart';
 import '../songs/catalog.dart';
@@ -129,7 +129,7 @@ SongInfo songInfoOf(SongWithCharts s) => SongInfo(
 /// （id 以 `raw:` 開頭，不會和目錄的撞）。歌曲對得到、只是這個譜面不在 [charts]
 /// 裡（例如已經下架）時還是有 `songId`。類型或難度認不得的沒有 [Chart]，
 /// 但還是一次遊玩，不能丟掉。
-Play playOf(DbPlay p, Map<String, Chart> charts) {
+Play playOf(DbPlay p, Map<String, Chart> charts, {DbSong? song}) {
   final known = p.songId == null
       ? null
       : charts[chartKey(p.songId!, p.type, p.difficulty)];
@@ -152,8 +152,11 @@ Play playOf(DbPlay p, Map<String, Chart> charts) {
   }
   return Play(
     playedAt: p.playedAt,
+    track: p.track,
     chart: chart,
     title: chart?.title ?? p.rawTitle,
+    songId: p.songId,
+    imageName: song?.imageName,
     achievement: p.achievement / 10000,
     isNewBest: p.isNewBest,
   );

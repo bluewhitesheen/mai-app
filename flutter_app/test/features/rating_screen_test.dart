@@ -106,7 +106,10 @@ void main() {
 
     // 預設是舊曲
     expect(_rowIds(tester), [for (final r in b50.old) r.chart.id]);
-    expect(find.text('合計 ${b50.oldTotal}', findRichText: true), findsOneWidget);
+    expect(
+      find.text(formatB50Subtotal(b50.oldTotal, b50.old.length)),
+      findsOneWidget,
+    );
     expect(find.text('底分 ${b50.old.last.rating}'), findsOneWidget);
 
     final first = tester.widgetList<ChartRow>(find.byType(ChartRow)).first;
@@ -118,22 +121,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('切換舊曲／新曲／全部會改變清單和合計', (tester) async {
-    await _setSize(tester, const Size(400, 4000));
-    await tester.pumpWidget(_wrap(mockRatingScreen()));
+  testWidgets('360 寬、字級 1.3 倍：切換分區會更新清單與完整小計', (tester) async {
+    await _setSize(tester, const Size(360, 4000));
+    await tester.pumpWidget(_wrap(mockRatingScreen(), textScale: 1.3));
     final oldIds = _rowIds(tester);
 
     await _tapSegment(tester, '新曲 ${b50.fresh.length}');
     final freshIds = _rowIds(tester);
     expect(freshIds, [for (final r in b50.fresh) r.chart.id]);
     expect(freshIds, isNot(oldIds));
-    expect(find.text('合計 ${b50.newTotal}', findRichText: true), findsOneWidget);
+    expect(
+      find.text(formatB50Subtotal(b50.newTotal, b50.fresh.length)),
+      findsOneWidget,
+    );
     expect(find.text('底分 ${b50.fresh.last.rating}'), findsOneWidget);
 
     await _tapSegment(tester, '全部 ${b50.old.length + b50.fresh.length}');
     final all = b50Section(b50, B50Section.all);
     expect(_rowIds(tester), [for (final r in all.rows) r.chart.id]);
-    expect(find.text('合計 ${b50.total}', findRichText: true), findsOneWidget);
+    expect(
+      find.text(formatB50Subtotal(all.total, all.rows.length)),
+      findsOneWidget,
+    );
     final rows = tester.widgetList<ChartRow>(find.byType(ChartRow)).toList();
     expect(
       [for (final r in rows) r.index],
@@ -142,6 +151,7 @@ void main() {
 
     await _tapSegment(tester, '舊曲 ${b50.old.length}');
     expect(_rowIds(tester), oldIds);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('推薦提升：顯示 suggestImprovements 的結果', (tester) async {
@@ -198,6 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('還沒有成績'), findsOneWidget);
     expect(find.text('底分 -'), findsOneWidget);
+    expect(find.text('-'), findsOneWidget);
     expect(find.byType(ChartRow), findsNothing);
   });
 

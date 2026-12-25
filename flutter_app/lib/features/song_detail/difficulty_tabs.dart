@@ -20,7 +20,7 @@ class DifficultyTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-    spacing: 6,
+    spacing: AppSpacing.xs,
     children: [
       for (final c in charts)
         Expanded(
@@ -68,7 +68,9 @@ class _DifficultyTab extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
               vertical: AppSpacing.sm,

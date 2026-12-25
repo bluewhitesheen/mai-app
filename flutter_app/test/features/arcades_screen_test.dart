@@ -40,13 +40,14 @@ Future<void> _open(
   required Future<GeoPoint> Function() locate,
   Future<bool> Function(Uri)? openMap,
   double scale = 1,
+  List<Arcade> arcades = _arcades,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         arcadesProvider.overrideWith(
           (ref) async =>
-              ArcadeCatalog(sourceDate: '2026-10-26', arcades: _arcades),
+              ArcadeCatalog(sourceDate: '2026-10-26', arcades: arcades),
         ),
         currentLocationProvider.overrideWith((ref) => locate),
         if (openMap != null) openMapProvider.overrideWithValue(openMap),
@@ -139,6 +140,40 @@ void main() {
     expect(opened?.queryParameters['query_place_id'], 'test-place-id');
     expect(opened?.queryParameters['query'], '台北店');
     expect(find.text('打不開地圖，請再試一次'), findsOneWidget);
+  });
+
+  testWidgets('機廳清單延遲建立，搜尋框捲出畫面後保留文字', (tester) async {
+    await _open(
+      tester,
+      locate: () async => throw StateError('不該定位'),
+      arcades: [
+        for (var i = 0; i < 50; i++)
+          Arcade(
+            id: '$i',
+            name: '測試機廳 ${i.toString().padLeft(2, '0')}',
+            address: '測試地址',
+            country: ArcadeCountry.tw,
+            region: '測試地區',
+            lat: 25,
+            lng: 121,
+          ),
+      ],
+    );
+    final search = find.byType(TextField);
+    expect(find.text('測試機廳 49'), findsNothing);
+    await tester.enterText(search, '測試');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final scroll = find.byType(CustomScrollView);
+    await tester.drag(scroll, const Offset(0, -1800));
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
+    final scrollable = find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(search, -300, scrollable: scrollable);
+    expect(tester.widget<TextField>(search).controller?.text, '測試');
   });
 
   testWidgets('320 寬大字級可開選單、篩選、捲到資料來源', (tester) async {

@@ -16,12 +16,18 @@ class ArcadesScreen extends ConsumerStatefulWidget {
 }
 
 class _ArcadesScreenState extends ConsumerState<ArcadesScreen> {
-  String _query = '';
+  final _search = TextEditingController();
   ArcadeCountry? _country;
   String? _region;
   GeoPoint? _location;
   bool _locating = false;
   String? _locationError;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _locate() async {
     if (_locating) return;
@@ -65,7 +71,7 @@ class _ArcadesScreenState extends ConsumerState<ArcadesScreen> {
     }.toList()..sort();
     final entries = buildArcadeList(
       arcades,
-      query: _query,
+      query: _search.text,
       country: _country,
       region: _region,
       location: _location,
@@ -74,127 +80,100 @@ class _ArcadesScreenState extends ConsumerState<ArcadesScreen> {
       color: MaiColors.of(context).textMuted,
     );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('附近機廳')),
-      body: SafeArea(
-        child: CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpacing.sm,
-                  children: [
-                    TextField(
-                      onChanged: (value) => setState(() => _query = value),
-                      onTapOutside: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
-                      textInputAction: TextInputAction.search,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
-                        hintText: '搜尋機廳',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    Row(
-                      spacing: AppSpacing.sm,
-                      children: [
-                        Expanded(
-                          child: OptionPicker<ArcadeCountry?>(
-                            title: '國家',
-                            value: _country,
-                            options: [
-                              const PickerOption(
-                                null,
-                                '全部',
-                                buttonLabel: '全部國家',
-                              ),
-                              for (final country in ArcadeCountry.values)
-                                PickerOption(country, country.label),
-                            ],
-                            onChanged: (country) {
-                              if (!mounted) return;
-                              setState(() {
-                                _country = country;
-                                _region = null;
-                              });
-                            },
-                          ),
-                        ),
-                        Expanded(
-                          child: OptionPicker<String?>(
-                            title: '地區',
-                            value: _region,
-                            options: [
-                              const PickerOption(
-                                null,
-                                '全部',
-                                buttonLabel: '全部地區',
-                              ),
-                              for (final region in regions)
-                                PickerOption(region, region),
-                            ],
-                            onChanged: regions.isEmpty
-                                ? null
-                                : (region) {
-                                    if (mounted) {
-                                      setState(() => _region = region);
-                                    }
-                                  },
-                          ),
-                        ),
-                      ],
-                    ),
-                    OutlinedButton(
-                      onPressed: _locating ? null : _locate,
-                      child: Text(_locating ? '定位中…' : '用目前位置'),
-                    ),
-                    if (_locationError case final message?)
-                      Text(message, style: small),
-                    if (catalog == null)
-                      LoadingHint(
-                        loading: !data.hasError,
-                        text: data.hasError
-                            ? '讀取機廳資料失敗，請重新開啟頁面再試一次'
-                            : '載入機廳資料…',
-                      )
-                    else if (entries.isEmpty)
-                      const LoadingHint(loading: false, text: '沒有符合的機廳'),
-                  ],
-                ),
+    return AppScreen(
+      title: '附近機廳',
+      itemCount: entries.length,
+      itemBuilder: (context, i) {
+        final entry = entries[i];
+        return Column(
+          children: [
+            if (i > 0) const Divider(),
+            _ArcadeRow(entry: entry, onOpenMap: () => _openMap(entry.arcade)),
+          ],
+        );
+      },
+      footer: [
+        if (catalog != null)
+          Text(
+            '資料日期 ${catalog.sourceDate}\n'
+            '機廳資料 © SEGA，由 JP-maimai-Net 整理；'
+            '台灣中文名與機台資訊來自 Music Game Map',
+            style: small,
+          ),
+      ],
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: '搜尋機廳',
+                border: OutlineInputBorder(),
               ),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-              sliver: SliverList.separated(
-                itemCount: entries.length,
-                separatorBuilder: (_, _) => const Divider(),
-                itemBuilder: (context, i) {
-                  final entry = entries[i];
-                  return _ArcadeRow(
-                    entry: entry,
-                    onOpenMap: () => _openMap(entry.arcade),
-                  );
-                },
-              ),
-            ),
-            if (catalog != null)
-              SliverPadding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    '資料日期 ${catalog.sourceDate}\n'
-                    '機廳資料 © SEGA，由 JP-maimai-Net 整理；'
-                    '台灣中文名與機台資訊來自 Music Game Map',
-                    style: small,
+            Row(
+              spacing: AppSpacing.sm,
+              children: [
+                Expanded(
+                  child: OptionPicker<ArcadeCountry?>(
+                    title: '國家',
+                    value: _country,
+                    options: [
+                      const PickerOption(null, '全部', buttonLabel: '全部國家'),
+                      for (final country in ArcadeCountry.values)
+                        PickerOption(country, country.label),
+                    ],
+                    onChanged: (country) {
+                      if (!mounted) return;
+                      setState(() {
+                        _country = country;
+                        _region = null;
+                      });
+                    },
                   ),
                 ),
-              ),
+                Expanded(
+                  child: OptionPicker<String?>(
+                    title: '地區',
+                    value: _region,
+                    options: [
+                      const PickerOption(null, '全部', buttonLabel: '全部地區'),
+                      for (final region in regions)
+                        PickerOption(region, region),
+                    ],
+                    onChanged: regions.isEmpty
+                        ? null
+                        : (region) {
+                            if (mounted) {
+                              setState(() => _region = region);
+                            }
+                          },
+                  ),
+                ),
+              ],
+            ),
+            OutlinedButton(
+              onPressed: _locating ? null : _locate,
+              child: Text(_locating ? '定位中…' : '用目前位置'),
+            ),
+            if (_locationError case final message?) Text(message, style: small),
+            if (catalog == null)
+              LoadingHint(
+                loading: !data.hasError,
+                text: data.hasError ? '讀取機廳資料失敗，請重新開啟頁面再試一次' : '載入機廳資料…',
+              )
+            else if (entries.isEmpty)
+              const LoadingHint(loading: false, text: '沒有符合的機廳'),
           ],
         ),
-      ),
+      ],
     );
   }
 }

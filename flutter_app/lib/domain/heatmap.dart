@@ -3,10 +3,10 @@
 library;
 
 import 'dates.dart';
-import 'sessions.dart';
+import 'play.dart';
 
-/// 預設顯示幾週（原型的 `WEEKS`）。
-const int defaultHeatmapWeeks = 17;
+/// 預設顯示約半年的遊玩紀錄。
+const int defaultHeatmapWeeks = 26;
 
 /// 一天玩 [count] 首 → 熱力等級 0..4：0、1–5、6–8、9–11、12 以上。
 int heatLevelForCount(int count) {

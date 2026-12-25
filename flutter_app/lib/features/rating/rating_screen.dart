@@ -188,7 +188,6 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
   }
 }
 
-/// 清單上方：`合計 10716`、`底分 298`。
 class _SubtotalRow extends StatelessWidget {
   const _SubtotalRow({required this.view});
 
@@ -206,31 +205,11 @@ class _SubtotalRow extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       spacing: AppSpacing.sm,
       children: [
-        Flexible(
-          child: Text.rich(
-            TextSpan(
-              text: '合計 ',
-              children: [
-                TextSpan(
-                  text: '${view.total}',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: colors.text,
-                  ),
-                ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: muted,
-          ),
-        ),
-        Flexible(
+        Text('底分 ${view.floor ?? '-'}', style: muted),
+        Expanded(
           child: Text(
-            '底分 ${view.floor ?? '-'}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            formatB50Subtotal(view.total, view.rows.length),
+            textAlign: TextAlign.right,
             style: muted,
           ),
         ),

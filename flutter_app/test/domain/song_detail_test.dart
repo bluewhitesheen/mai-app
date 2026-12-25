@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/sessions.dart';
+import 'package:mai_app/domain/play.dart';
 import 'package:mai_app/domain/song_detail.dart';
 
 Chart _chart(
@@ -78,32 +78,22 @@ void main() {
     expect(d.charts.first.record, isNull);
   });
 
-  test('B50 名次和 computeB50 的順序一致，分新曲舊曲；擠不進去是 null', () {
-    final fresh = _chart(dx, Difficulty.master, isNew: true);
-    final others = [
-      for (var i = 0; i < 35; i++)
-        BestRecord(
-          chart: _chart(std, Difficulty.master, songId: 'o$i', constant: 14),
-          achievement: 100,
-        ),
-    ];
-    final mine = [
-      BestRecord(chart: fresh, achievement: 100),
-      BestRecord(
-        chart: _chart(std, Difficulty.master, constant: 14.5),
-        achievement: 100,
-      ),
-      BestRecord(chart: stdReMaster, achievement: 97),
-    ];
+  test('最佳成績依歌曲、類型及難度配對，並計算單曲 Rating', () {
     final d = _detail(
-      [for (final r in mine) listed(r.chart)],
-      records: [...others, ...mine],
+      [listed(dxMaster), listed(stdMaster), listed(stdReMaster)],
+      records: [
+        BestRecord(
+          chart: _chart(std, Difficulty.master, songId: 'other'),
+          achievement: 101,
+        ),
+        BestRecord(chart: dxMaster, achievement: 100),
+        BestRecord(chart: stdReMaster, achievement: 97),
+      ],
     );
-    final [dxNew, first, out] = d.charts;
-    expect((dxNew.b50Place!.isNew, dxNew.b50Place!.number), (true, 1));
-    expect((first.b50Place!.isNew, first.b50Place!.number), (false, 1));
-    expect(out.b50Place, isNull);
-    expect(out.record!.rating, chartRating(13, 97));
+    final [dxDetail, stdDetail, remasterDetail] = d.charts;
+    expect(dxDetail.record!.rating, chartRating(13, 100));
+    expect(stdDetail.record, isNull);
+    expect(remasterDetail.record!.rating, chartRating(13, 97));
   });
 
   test('遊玩紀錄：只有這首歌的這個譜面，新的在前', () {

@@ -35,6 +35,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
   /// 打開時的成績；null 是沒有（正常從 Rating 頁進來不會這樣）
   late final UserData? _user;
   late final B50 _b50;
+  late final Map<String, ChartVersion> _versionsByChartId;
 
   bool _showName = true;
   bool _loadingStarted = false;
@@ -68,6 +69,10 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     final user = ref.read(userDataProvider).value;
     _b50 = computeB50(user?.bestRecords ?? const []);
     _user = _b50.old.isEmpty && _b50.fresh.isEmpty ? null : user;
+    _versionsByChartId = {
+      for (final chart in user?.charts ?? const <Chart>[])
+        if (chart.isNew && chart.version != null) chart.id: chart.version!,
+    };
   }
 
   @override
@@ -86,7 +91,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     _icon?.dispose();
     _courseRank?.dispose();
     _ratingBase?.dispose();
-    // 一張約 35 MB，不要留在快取裡
+    // 大圖離開預覽後不用留在快取裡。
     _image?.evict();
     super.dispose();
   }
@@ -96,6 +101,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     regionLabel: user.region.label,
     b50: _b50,
     createdAt: _createdAt,
+    versionsByChartId: _versionsByChartId,
     // 大頭貼也認得出是誰，跟名稱一起隱藏。
     icon: _showName ? _icon : null,
     courseRank: _courseRank,
@@ -225,14 +231,21 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
       fit: StackFit.expand,
       children: [
         if (image != null)
-          InteractiveViewer(
-            maxScale: 6,
-            child: Center(
-              child: Image(
-                image: image,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.medium,
-                semanticLabel: 'B50 圖片，Rating ${_b50.total}',
+          DecoratedBox(
+            decoration: const BoxDecoration(gradient: b50ImageGradient),
+            child: InteractiveViewer(
+              maxScale: 6,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: b50ImageWidth / b50ImageHeight,
+                  child: Image(
+                    image: image,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
+                    semanticLabel: 'B50 圖片，Rating ${_b50.total}',
+                  ),
+                ),
               ),
             ),
           ),

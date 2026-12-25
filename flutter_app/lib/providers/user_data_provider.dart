@@ -5,7 +5,7 @@ import '../data/net/net_regions.dart';
 import '../domain/player.dart';
 import '../domain/rating.dart';
 import '../domain/rating_trend.dart';
-import '../domain/sessions.dart';
+import '../domain/play.dart';
 import 'catalog_provider.dart';
 import 'database_provider.dart';
 import 'net_region_provider.dart';
@@ -45,7 +45,7 @@ class UserData {
   /// 譜面 id → 最佳成績。
   final Map<String, BestRecord> recordByChartId;
 
-  /// 遊玩紀錄（順序不拘；畫面用 `splitSessions` 排）。
+  /// 遊玩紀錄（順序不拘；紀錄頁會依遊玩時間排序）。
   final List<Play> plays;
 
   /// 全部 rating snapshot，舊的在前。
@@ -71,6 +71,17 @@ final regionUserDataProvider = FutureProvider.family<UserData, NetRegion>((
   final profile = await db.userDao.playerProfile(region);
   final rows = await db.recordsDao.bestRecordsWithCharts(region);
   final plays = await db.recordsDao.recentPlays(region);
+  final missingSongIds = {
+    for (final p in plays)
+      if (p.songId != null &&
+          !byKey.containsKey(chartKey(p.songId!, p.type, p.difficulty)))
+        p.songId!,
+  };
+  final songs = {
+    if (missingSongIds.isNotEmpty)
+      for (final song in await db.catalogDao.songsByIds(missingSongIds))
+        song.id: song,
+  };
   final snapshots = await db.recordsDao.allSnapshots(region);
   return UserData(
     region: region,
@@ -78,7 +89,9 @@ final regionUserDataProvider = FutureProvider.family<UserData, NetRegion>((
     player: profile == null ? null : playerOf(profile),
     charts: charts,
     bestRecords: [for (final r in rows) ?bestRecordOf(r, region)],
-    plays: List.unmodifiable([for (final p in plays) playOf(p, byKey)]),
+    plays: List.unmodifiable([
+      for (final p in plays) playOf(p, byKey, song: songs[p.songId]),
+    ]),
     ratingSnapshots: List.unmodifiable(snapshots.map(ratingSnapshotOf)),
   );
 }, retry: (_, _) => null);

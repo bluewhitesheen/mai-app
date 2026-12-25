@@ -161,6 +161,22 @@ void main() {
     expect(rendered.single.regionLabel, '國際版');
     expect(rendered.single.b50.old, hasLength(5));
     expect(find.byType(InteractiveViewer), findsOneWidget);
+    final preview = find.descendant(
+      of: find.byType(InteractiveViewer),
+      matching: find.byType(AspectRatio),
+    );
+    final size = tester.getSize(preview);
+    expect(size.width, lessThanOrEqualTo(360));
+    expect(size.aspectRatio, closeTo(b50ImageWidth / b50ImageHeight, 0.001));
+    for (final label in ['分享', '存到相簿', '顯示玩家名稱']) {
+      final control = find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton || widget is SwitchListTile,
+        ),
+      );
+      expect(tester.getSize(control).height, greaterThanOrEqualTo(44));
+    }
 
     await tester.tap(find.text('分享'));
     await tester.pump();
@@ -175,6 +191,40 @@ void main() {
     // 存過就不用再存
     expect(enabled(tester, '已儲存'), isFalse);
     expect(enabled(tester, '分享'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('新曲版本用譜面 ID 從目錄查，舊曲目錄版本不帶入', (tester) async {
+    final b50 = fakeB50(old: 1, fresh: 2);
+    const current = (id: 3, name: '測試本版');
+    await open(
+      tester,
+      location: AppRoutes.b50Image,
+      user: (region) => UserData(
+        region: region,
+        hasRecords: true,
+        player: null,
+        charts: [
+          for (final record in [b50.fresh.first, b50.old.first])
+            Chart(
+              id: record.chart.id,
+              title: record.chart.title,
+              type: record.chart.type,
+              difficulty: record.chart.difficulty,
+              constant: record.chart.constant,
+              isNew: record.chart.isNew,
+              version: current,
+            ),
+        ],
+        bestRecords: [...b50.old, ...b50.fresh],
+        plays: const [],
+        ratingSnapshots: const [],
+      ),
+    );
+    expect(rendered.single.b50.fresh, hasLength(2));
+    expect(rendered.single.versionsByChartId, {
+      b50.fresh.first.chart.id: current,
+    });
     expect(tester.takeException(), isNull);
   });
 

@@ -89,7 +89,7 @@ class _Segment extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: 44),
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),

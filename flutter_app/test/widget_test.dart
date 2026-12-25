@@ -1,8 +1,11 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
+import 'package:mai_app/data/arcades/arcade.dart';
+import 'package:mai_app/features/arcades/arcades_screen.dart';
 import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/home/home_screen.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
@@ -10,6 +13,8 @@ import 'package:mai_app/features/settings/settings_screen.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
+import 'package:mai_app/providers/arcades_provider.dart';
+import 'package:mai_app/providers/tab_preferences_provider.dart';
 
 import 'support/app_overrides.dart';
 
@@ -17,11 +22,24 @@ Finder _tab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
 void main() {
-  testWidgets('app 起得來，5 個分頁可以切換', (tester) async {
-    await tester.pumpWidget(withTestProviders(const MaiApp()));
+  testWidgets('app 起得來，6 個分頁可以切換', (tester) async {
+    var arcadeLoads = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...testAppOverrides(),
+          arcadesProvider.overrideWith((ref) async {
+            arcadeLoads++;
+            return ArcadeCatalog(sourceDate: '2026-10-26', arcades: []);
+          }),
+        ],
+        child: const MaiApp(),
+      ),
+    );
     await tester.pumpAndSettle();
+    expect(arcadeLoads, 0);
 
-    for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '設定']) {
+    for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '機廳', '設定']) {
       expect(_tab(label), findsOneWidget);
     }
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -30,6 +48,7 @@ void main() {
       '歌曲': SongsScreen,
       'Rating': RatingScreen,
       '紀錄': HistoryScreen,
+      '機廳': ArcadesScreen,
       '設定': SettingsScreen,
       '首頁': HomeScreen,
     };
@@ -39,8 +58,9 @@ void main() {
       // indexedStack 會把看過的分頁留在樹裡（offstage），所以只找畫面上的。
       expect(find.byType(type), findsOneWidget);
       final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-      expect(bar.destinations.length, 5);
+      expect(bar.destinations.length, 6);
     }
+    expect(arcadeLoads, 1);
   });
 
   testWidgets('語系是繁中（台灣），Material 字串用繁中', (tester) async {
@@ -52,7 +72,7 @@ void main() {
     expect(MaterialLocalizations.of(context).okButtonLabel, '確定');
   });
 
-  testWidgets('切回分頁時捲動位置還在', (tester) async {
+  testWidgets('重新排序再切回分頁時捲動位置還在', (tester) async {
     await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 
@@ -70,6 +90,10 @@ void main() {
 
     await tester.tap(_tab('歌曲'));
     await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(_tab('歌曲')));
+    await container.read(tabPreferencesProvider.notifier).reorder(2, 0);
+    await tester.pumpAndSettle();
+    expect(find.byType(SongsScreen), findsOneWidget);
     await tester.tap(_tab('首頁'));
     await tester.pumpAndSettle();
 

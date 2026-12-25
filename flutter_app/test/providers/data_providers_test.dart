@@ -254,6 +254,29 @@ void main() {
       expect(s.catalogDataVersion, sample.dataVersion);
     });
 
+    test('缺少目前地區的譜面時，仍用歌曲 id 與封面', () async {
+      final c = container();
+      await c.read(catalogImportProvider.future);
+      await db.recordsDao.insertPlays([
+        PlayInput(
+          playedAt: DateTime(2026, 12, 20),
+          track: 1,
+          songId: 'Saika',
+          type: 'std',
+          difficulty: 'master',
+          achievement: 990000,
+          rawTitle: 'Saika',
+        ),
+      ], region: NetRegion.intl);
+      final play = (await readUserData(c)).plays.single;
+      expect(play.chart!.id, startsWith('raw:'));
+      expect(play.songId, 'Saika');
+      expect(
+        play.imageName,
+        sample.songs.firstWhere((s) => s.id == 'Saika').imageName,
+      );
+    });
+
     test('有成績、沒有遊玩紀錄和 snapshot：是空的，不混假資料', () async {
       await db.recordsDao.upsertBestRecords([
         const BestRecordInput(

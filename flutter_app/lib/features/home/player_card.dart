@@ -5,63 +5,34 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
 import '../../data/net/player_images.dart';
-import '../../domain/completion.dart';
-import '../../domain/dates.dart';
 import '../../domain/player.dart';
 import '../../domain/rating.dart';
 import '../../widgets/rating_plate.dart';
 import '../../widgets/widgets.dart';
 
-/// 從最佳成績算出來的數字（呼叫端用 domain 函式算好）。
-class PlayerStats {
-  const PlayerStats({required this.b50, required this.ap, required this.sss});
-
-  final B50 b50;
-  final Completion ap;
-  final Completion sss;
-}
-
-/// 首頁的玩家卡：大頭貼、名稱、區域、段位、稱號、DX Rating（新曲／舊曲）、
-/// AP 以上與 SSS 以上兩個統計、上次同步時間與「立即同步」。
-///
-/// 玩家資料和成績是分開抓的，可能只有其中一個：
-/// - 沒有 [player]：名稱的位置顯示「還沒抓玩家資料」。
-/// - 沒有 [stats]：Rating 改顯示官方頁面的數字（標「官方」），不顯示統計。
-/// - [images] 缺哪張就用沒有圖的樣子：大頭貼是名稱首字，Rating 是大數字，段位不顯示。
+/// 首頁的玩家卡；沒有成績時顯示官方 Rating。
 class PlayerCard extends StatelessWidget {
   const PlayerCard({
     super.key,
     required this.region,
     required this.player,
-    required this.stats,
+    required this.b50,
     this.images = PlayerImages.none,
-    required this.lastSync,
-    required this.now,
-    required this.onSync,
   });
 
   /// 這張卡是哪一區的帳號。
   final NetRegion region;
   final Player? player;
-  final PlayerStats? stats;
+  final B50? b50;
 
   /// 同步時存下來的官方圖片。
   final PlayerImages images;
 
-  /// 上次同步成績的時間；沒同步過是 null。
-  final DateTime? lastSync;
-
-  /// 算「上次同步　今天 13:29」用的現在時間。
-  final DateTime now;
-  final VoidCallback onSync;
-
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
-    final small = AppText.small.copyWith(color: colors.textMuted);
     final player = this.player;
-    final stats = this.stats;
-    final lastSync = this.lastSync;
+    final b50 = this.b50;
     return AppCard(
       children: [
         Row(
@@ -77,9 +48,8 @@ class PlayerCard extends StatelessWidget {
                     player?.name ?? '還沒抓玩家資料',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
+                    style: AppText.title.copyWith(
+                      fontSize: 18,
                       letterSpacing: 1,
                       color: colors.text,
                     ),
@@ -94,7 +64,7 @@ class PlayerCard extends StatelessWidget {
                       if (images.courseRank case final image?)
                         Image.memory(
                           image,
-                          height: 28,
+                          height: 24,
                           gaplessPlayback: true,
                           filterQuality: FilterQuality.medium,
                           semanticLabel: '段位',
@@ -113,64 +83,19 @@ class PlayerCard extends StatelessWidget {
           children: [
             Expanded(
               child: _Rating(
-                rating: stats?.b50.total ?? player?.officialRating,
-                official: stats == null,
+                rating: b50?.total ?? player?.officialRating,
+                official: b50 == null,
                 plate: images.ratingBase,
               ),
             ),
-            if (stats != null)
+            if (b50 != null)
               Text(
-                '新曲 ${stats.b50.newTotal}\n舊曲 ${stats.b50.oldTotal}',
+                '新曲 ${b50.newTotal}\n舊曲 ${b50.oldTotal}',
                 textAlign: TextAlign.right,
                 style: AppText.small
                     .merge(AppText.number)
-                    .copyWith(height: 20 / 13, color: colors.textSecondary),
+                    .copyWith(height: 1.5, color: colors.textSecondary),
               ),
-          ],
-        ),
-        if (stats != null)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Expanded(
-                child: _Stat(label: 'AP 以上', value: stats.ap),
-              ),
-              Expanded(
-                child: _Stat(label: 'SSS 以上 · MAS', value: stats.sss),
-              ),
-            ],
-          ),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                lastSync == null
-                    ? '還沒同步成績'
-                    : '上次同步　${relativeDayLabel(lastSync, now: now)} '
-                          '${hhmm(lastSync)}',
-                style: small.merge(AppText.number),
-              ),
-            ),
-            // 文字對齊卡片內緣（按鈕自己有左右 8 的內距）。
-            Transform.translate(
-              offset: const Offset(AppSpacing.sm, 0),
-              child: TextButton(
-                onPressed: onSync,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.accent,
-                  textStyle: AppText.small.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('立即同步'),
-              ),
-            ),
           ],
         ),
       ],
@@ -208,9 +133,9 @@ class _Rating extends StatelessWidget {
         Text(
           '${rating ?? '-'}',
           style: AppText.number.copyWith(
-            fontSize: 44,
+            fontSize: 34,
             fontWeight: FontWeight.w800,
-            height: 50 / 44,
+            height: 40 / 34,
             color: colors.text,
           ),
         ),
@@ -230,7 +155,7 @@ class _Rating extends StatelessWidget {
           RatingPlate(
             image: plate,
             rating: rating,
-            width: 206,
+            width: 176,
             fallback: number,
           ),
         ],
@@ -251,31 +176,24 @@ class _Avatar extends StatelessWidget {
     final colors = MaiColors.of(context);
     final initial = name.isEmpty ? '?' : String.fromCharCode(name.runes.first);
     final placeholder = Container(
-      width: 64,
-      height: 64,
+      width: 52,
+      height: 52,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: colors.avatar,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          color: colors.accent,
-        ),
-      ),
+      child: Text(initial, style: AppText.title.copyWith(color: colors.accent)),
     );
     return ExcludeSemantics(
       child: switch (icon) {
         null => placeholder,
         final icon => ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Image.memory(
             icon,
-            width: 64,
-            height: 64,
+            width: 52,
+            height: 52,
             fit: BoxFit.cover,
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium,
@@ -283,79 +201,6 @@ class _Avatar extends StatelessWidget {
           ),
         ),
       },
-    );
-  }
-}
-
-/// 「AP 以上 70 / 120」加一條進度條。
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-
-  final String label;
-  final Completion value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 6,
-          children: [
-            Text(
-              label,
-              style: AppText.small.copyWith(color: colors.textSecondary),
-            ),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${value.value} ',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: colors.text,
-                    ),
-                  ),
-                  TextSpan(
-                    text: '/ ${value.total}',
-                    style: AppText.small.copyWith(color: colors.textMuted),
-                  ),
-                ],
-              ),
-              style: AppText.number,
-            ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: SizedBox(
-                height: 4,
-                child: ColoredBox(
-                  color: colors.border,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FractionallySizedBox(
-                      widthFactor: value.ratio,
-                      heightFactor: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.accent,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

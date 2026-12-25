@@ -15,10 +15,9 @@ import '../../providers/net_session_provider.dart';
 import '../../providers/play_stats_provider.dart';
 import '../../widgets/widgets.dart';
 
-/// 遊玩紀錄的標題卡：官方的遊玩次數、最後遊玩時間、「更新」，並說明一筆一筆的紀錄
-/// 只有 app 同步到的部分。那些紀錄由單曲頁接在卡片下面。
-class PlayHistoryCard extends ConsumerWidget {
-  const PlayHistoryCard({
+/// 成績卡內的遊玩次數、最後遊玩時間與更新狀態。
+class PlayHistorySummary extends ConsumerWidget {
+  const PlayHistorySummary({
     super.key,
     required this.region,
     required this.songId,
@@ -57,16 +56,10 @@ class PlayHistoryCard extends ConsumerWidget {
     final lastPlayed = playedAfterFetch ? lastSynced : official ?? lastSynced;
     final muted = AppText.small.copyWith(color: colors.textMuted);
 
-    return AppCard(
-      spacing: AppSpacing.sm,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.xs,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            '遊玩紀錄',
-            style: AppText.heading.copyWith(color: colors.accent),
-          ),
-        ),
         ValueRow(
           label: '遊玩次數',
           value: switch (stats) {
@@ -80,19 +73,15 @@ class PlayHistoryCard extends ConsumerWidget {
         ),
         if (lastPlayed != null)
           ValueRow(label: '最後遊玩', value: dateTimeLabel(lastPlayed)),
-        if (detail.plays.isNotEmpty)
-          ValueRow(label: '同步到的紀錄', value: '${detail.plays.length} 筆'),
+        _RefreshSection(region: region, songId: songId, type: type),
         if (fetchedAt != null)
           Text(
             '遊玩次數查詢於 ${dateTimeLabel(fetchedAt.toLocal())}'
             '${playedAfterFetch ? '，之後又玩過' : ''}',
             style: muted,
           ),
-        _RefreshSection(region: region, songId: songId, type: type),
         Text(
-          detail.plays.isEmpty
-              ? '還沒有同步到這個譜面的遊玩紀錄。官方只提供最近 $netPlaylogLimit 筆。'
-              : '下面只有 app 同步到的紀錄，不是全部。官方只提供最近 $netPlaylogLimit 筆。',
+          '同步到的紀錄 ${detail.plays.length} 筆，官方只提供最近 $netPlaylogLimit 筆。',
           style: muted,
         ),
       ],
@@ -123,8 +112,11 @@ class _RefreshSection extends ConsumerWidget {
     if (ref.watch(netSessionProvider(region)) == null) {
       return _login(context, '登入後更新遊玩次數');
     }
-    final state = ref.watch(playStatsRefreshProvider(region));
-    final mine = state != null && state.isFor(songId, type) ? state : null;
+    final mine = ref.watch(
+      playStatsRefreshProvider(region).select(
+        (state) => state != null && state.isFor(songId, type) ? state : null,
+      ),
+    );
     final running = mine?.running ?? false;
     if (mine != null && mine.sessionExpired) {
       return Column(
@@ -137,7 +129,8 @@ class _RefreshSection extends ConsumerWidget {
       );
     }
     final busy =
-        ref.watch(netJobProvider) != null || ref.watch(importWritingProvider);
+        ref.watch(netJobProvider.select((job) => job != null)) ||
+        ref.watch(importWritingProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,

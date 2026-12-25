@@ -238,10 +238,10 @@ void main() {
     final segments = find.descendant(of: bar, matching: find.byType(Expanded));
     expect(segments, findsNWidgets(6));
     expect(tester.widget<Expanded>(segments.first).flex, 7);
-    // 每段都真的有大小（高 12）
+    // 每段都真的有大小（高 10）
     for (final e in segments.evaluate()) {
       final size = tester.getSize(find.byWidget(e.widget));
-      expect(size.height, 12);
+      expect(size.height, AppSpacing.md);
       expect(size.width, greaterThan(0));
     }
   });

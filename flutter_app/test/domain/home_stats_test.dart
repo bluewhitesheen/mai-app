@@ -1,15 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/domain/completion.dart';
 import 'package:mai_app/domain/dates.dart';
 import 'package:mai_app/domain/heatmap.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/sessions.dart';
+import 'package:mai_app/domain/play.dart';
 
-Chart _chart(String id, {Difficulty difficulty = Difficulty.master}) => Chart(
+Chart _chart(String id) => Chart(
   id: id,
   title: id,
   type: ChartType.dx,
-  difficulty: difficulty,
+  difficulty: Difficulty.master,
   constant: 13.0,
   isNew: false,
 );
@@ -85,21 +84,21 @@ void main() {
         ..._plays(DateTime(2026, 12, 22), 3), // 今天 → 1
         ..._plays(DateTime(2026, 12, 20), 12), // 週日 → 4
         ..._plays(DateTime(2026, 12, 19), 7), // 上週六 → 2
-        ..._plays(DateTime(2026, 8, 1), 9), // 超出範圍，忽略
+        ..._plays(DateTime(2026, 6, 27), 9), // 超出範圍，忽略
       ];
       final map = buildHeatmap(plays, today: today);
 
-      expect(map.weeks, 17);
+      expect(map.weeks, 26);
       expect(map.levels.every((w) => w.length == 7), isTrue);
-      // 第一格是 16 週前的週日
-      expect(map.start, DateTime(2026, 8, 30));
+      // 第一格是 25 週前的週日
+      expect(map.start, DateTime(2026, 6, 28));
       expect(map.start.weekday, DateTime.sunday);
 
       final last = map.levels.last;
       expect(last, [4, 0, 1, -1, -1, -1, -1]);
-      expect(map.levels[15][6], 2);
+      expect(map.levels[24][6], 2);
       // 前面的週沒有 -1
-      expect(map.levels.take(16).expand((w) => w).contains(-1), isFalse);
+      expect(map.levels.take(25).expand((w) => w).contains(-1), isFalse);
     });
 
     test('今天是週六時最後一欄是滿的', () {
@@ -117,12 +116,14 @@ void main() {
 
     test('monthStarts 標出含 1 號的週', () {
       final map = buildHeatmap(const [], today: DateTime(2026, 12, 22));
-      // 2026-08-30 起 17 週：9/1、10/1、11/1、12/1
+      // 2026-06-28 起 26 週。
       expect(map.monthStarts, [
-        (week: 0, month: 9),
-        (week: 4, month: 10),
-        (week: 9, month: 11),
-        (week: 13, month: 12),
+        (week: 0, month: 7),
+        (week: 4, month: 8),
+        (week: 9, month: 9),
+        (week: 13, month: 10),
+        (week: 18, month: 11),
+        (week: 22, month: 12),
       ]);
     });
 
@@ -134,54 +135,6 @@ void main() {
         weeks: 1,
       );
       expect(map.monthStarts, isEmpty);
-    });
-  });
-
-  group('completion', () {
-    final charts = [
-      _chart('a'),
-      _chart('b'),
-      _chart('c'),
-      _chart('d'),
-      _chart('e', difficulty: Difficulty.expert),
-    ];
-    final records = [
-      BestRecord(chart: charts[0], achievement: 100.5, combo: ComboMark.apPlus),
-      BestRecord(chart: charts[1], achievement: 100.0, combo: ComboMark.ap),
-      BestRecord(
-        chart: charts[2],
-        achievement: 99.9999,
-        combo: ComboMark.fcPlus,
-      ),
-      BestRecord(chart: charts[4], achievement: 100.8, combo: ComboMark.fc),
-    ];
-
-    test('AP 以上：AP、AP+ 算，FC+ 不算；分母是有成績的譜面', () {
-      final c = apCompletion(records);
-      expect((c.value, c.total), (2, 4));
-      expect(c.ratio, 0.5);
-    });
-
-    test('SSS 以上只算指定難度，分母含沒玩過的譜面', () {
-      final c = sssCompletion(charts, records);
-      // MASTER 有 a b c d 四首；a、b 是 SSS 以上，c 是 SS+
-      expect((c.value, c.total), (2, 4));
-      final expert = sssCompletion(
-        charts,
-        records,
-        difficulty: Difficulty.expert,
-      );
-      expect((expert.value, expert.total), (1, 1));
-    });
-
-    test('isSssOrAbove 的邊界', () {
-      expect(isSssOrAbove(100.0), isTrue);
-      expect(isSssOrAbove(99.9999), isFalse);
-    });
-
-    test('total 為 0 時 ratio 是 0', () {
-      expect(const Completion(0, 0).ratio, 0);
-      expect(apCompletion(const []).ratio, 0);
     });
   });
 }

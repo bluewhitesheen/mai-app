@@ -21,12 +21,15 @@ class MaiBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: 1,
+        ),
         child: Text(
           label,
           maxLines: 1,
           style: AppText.number.copyWith(
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
             color: colors.onBadge,
           ),

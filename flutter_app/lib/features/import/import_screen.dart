@@ -9,8 +9,10 @@ import '../../app/theme.dart';
 import '../../data/import/import_writer.dart';
 import '../../data/net/net_records_fetcher.dart';
 import '../../domain/dates.dart';
+import '../../domain/tab_preferences.dart';
 import '../../providers/import_provider.dart';
 import '../../providers/net_region_provider.dart';
+import '../../providers/tab_preferences_provider.dart';
 import '../../widgets/widgets.dart';
 
 /// 匯入頁（`/import`，在分頁 shell 外面，全螢幕推上來）：收到分享進來的成績檔時由
@@ -57,9 +59,23 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     go();
   }
 
-  void _close() => _leave(
-    () => context.canPop() ? context.pop() : context.go(AppRoutes.home),
-  );
+  void _close() {
+    if (context.canPop()) {
+      _leave(() => context.pop());
+    } else {
+      _returnToTabs();
+    }
+  }
+
+  Future<void> _returnToTabs() async {
+    final entries = await ref.read(tabPreferencesProvider.future);
+    if (!mounted || _left) return;
+    final visible = entries
+        .where((entry) => entry.visible)
+        .map((entry) => entry.tab);
+    final target = visible.contains(AppTab.home) ? AppTab.home : visible.first;
+    _leave(() => context.go(AppRoutes.locationForTab(target)));
+  }
 
   /// 看教學。玩家常常就是從教學頁去 Chrome 的，下面已經有教學頁就直接回去，不要再
   /// 疊一頁；沒有就把這一頁換成教學頁。
@@ -78,6 +94,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   @override
   Widget build(BuildContext context) {
     final state = _shown = ref.watch(importProvider) ?? _shown;
+    final homeVisible = ref
+        .watch(tabPreferencesProvider)
+        .value
+        ?.any((entry) => entry.tab == AppTab.home && entry.visible);
     final writing = state is ImportPreview && state.writing;
     return PopScope(
       // 系統返回和左上角的關閉都先攔下來，由 [_close] 離開。
@@ -121,7 +141,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 ),
                 ImportDone() => _DoneCard(
                   state: state,
-                  onHome: () => _leave(() => context.go(AppRoutes.home)),
+                  onHome: homeVisible == null ? null : _returnToTabs,
+                  homeLabel: homeVisible == false ? '返回分頁' : '看首頁',
                 ),
               },
             ],
@@ -257,10 +278,15 @@ class _PreviewCard extends ConsumerWidget {
 }
 
 class _DoneCard extends StatelessWidget {
-  const _DoneCard({required this.state, required this.onHome});
+  const _DoneCard({
+    required this.state,
+    required this.onHome,
+    required this.homeLabel,
+  });
 
   final ImportDone state;
-  final VoidCallback onHome;
+  final VoidCallback? onHome;
+  final String homeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +342,7 @@ class _DoneCard extends StatelessWidget {
         if (plays.unmatchedCount > 0)
           Text('有 ${plays.unmatchedCount} 筆遊玩紀錄對不到歌曲資料，照樣存著。', style: note),
         Text('現在顯示$region的資料。', style: note),
-        FilledButton(onPressed: onHome, child: const Text('看首頁')),
+        FilledButton(onPressed: onHome, child: Text(homeLabel)),
       ],
     );
   }

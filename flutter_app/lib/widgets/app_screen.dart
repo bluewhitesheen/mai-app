@@ -46,7 +46,7 @@ class AppScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     final header = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
+      constraints: BoxConstraints(minHeight: trailing == null ? 36 : 44),
       child: Row(
         children: [
           Expanded(

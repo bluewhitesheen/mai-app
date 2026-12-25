@@ -5,7 +5,7 @@ import '../../data/net/net_playlog_fetcher.dart';
 import '../../domain/heatmap.dart';
 import '../../widgets/widgets.dart';
 
-/// 首頁「每日遊玩」卡：標題（今日／累計首數、看紀錄）、熱力圖、月份標籤。
+/// 首頁「每日遊玩」卡：標題（今日／累計次數、看紀錄）、熱力圖、月份標籤。
 class HeatmapCard extends StatelessWidget {
   const HeatmapCard({
     super.key,
@@ -18,12 +18,19 @@ class HeatmapCard extends StatelessWidget {
   final Heatmap heatmap;
   final int todayCount;
   final int totalCount;
-  final VoidCallback onOpenHistory;
+  final VoidCallback? onOpenHistory;
 
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     return AppCard(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      spacing: AppSpacing.xs,
       children: [
         Row(
           children: [
@@ -36,7 +43,7 @@ class HeatmapCard extends StatelessWidget {
                       style: AppText.heading.copyWith(color: colors.text),
                     ),
                     TextSpan(
-                      text: '　今日 $todayCount 首 · 累計 $totalCount 首',
+                      text: '　今日 $todayCount 次 · 累計 $totalCount 次',
                       style: AppText.small
                           .merge(AppText.number)
                           .copyWith(color: colors.textMuted),
@@ -45,24 +52,25 @@ class HeatmapCard extends StatelessWidget {
                 ),
               ),
             ),
-            Transform.translate(
-              offset: const Offset(AppSpacing.sm, 0),
-              child: TextButton(
-                onPressed: onOpenHistory,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.accent,
-                  textStyle: AppText.small.copyWith(
-                    fontWeight: FontWeight.w700,
+            if (onOpenHistory != null)
+              Transform.translate(
+                offset: const Offset(AppSpacing.sm, 0),
+                child: TextButton(
+                  onPressed: onOpenHistory,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.accent,
+                    textStyle: AppText.small.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  child: const Text('看紀錄'),
                 ),
-                child: const Text('看紀錄'),
               ),
-            ),
           ],
         ),
         if (totalCount == 0)
@@ -88,7 +96,7 @@ class HeatmapCard extends StatelessWidget {
   }
 }
 
-const double _gap = 3;
+const double _gap = 2;
 
 /// 熱力圖本體：每欄一週（週日在上），格子是正方形，寬度平分。
 class HeatmapGrid extends StatelessWidget {
@@ -99,7 +107,7 @@ class HeatmapGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
-    final radius = BorderRadius.circular(3);
+    final radius = BorderRadius.circular(2);
     return Column(
       spacing: _gap,
       children: [
@@ -137,7 +145,9 @@ class _MonthLabels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
-    final style = AppText.caption
+    // 量高度要用跟 Text 一樣的樣式（含繼承的行高），不然字的下緣會被切掉。
+    final style = DefaultTextStyle.of(context).style
+        .merge(AppText.caption)
         .merge(AppText.number)
         .copyWith(color: colors.textMuted, letterSpacing: 0);
     final scaler = MediaQuery.textScalerOf(context);

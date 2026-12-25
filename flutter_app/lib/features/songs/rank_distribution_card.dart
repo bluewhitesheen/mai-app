@@ -67,7 +67,7 @@ class _StackedBar extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: SizedBox(
-          height: 12,
+          height: AppSpacing.md,
           child: segments.isEmpty
               ? ColoredBox(color: colors.surfaceAlt)
               : Row(
@@ -108,9 +108,7 @@ class _Legend extends StatelessWidget {
     // 數字大一點就被截成「未遊玩 3…」。
     final base = DefaultTextStyle.of(context).style;
     final style = base.merge(
-      AppText.small
-          .merge(AppText.number)
-          .copyWith(fontSize: 12, color: colors.textSecondary),
+      AppText.small.merge(AppText.number).copyWith(color: colors.textSecondary),
     );
     final countStyle = style.copyWith(color: colors.textMuted);
     TextSpan span(RankBucket b) => TextSpan(

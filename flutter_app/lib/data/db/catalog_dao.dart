@@ -239,6 +239,9 @@ class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
     return result;
   }
 
+  Future<List<DbSong>> songsByIds(Set<String> ids) =>
+      (select(songs)..where((s) => s.id.isIn(ids))).get();
+
   /// [songId] 這首歌和它的全部譜面，等級、定數、版本用 [region] 的。
   /// 歌曲資料裡沒有這首是 null
   Future<SongWithCharts?> songWithCharts(

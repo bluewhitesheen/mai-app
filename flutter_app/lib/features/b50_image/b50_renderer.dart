@@ -19,12 +19,11 @@ Future<Map<String, ui.Image>> loadB50Covers(
 }) async {
   final assets = bundle ?? rootBundle;
   final covers = <String, ui.Image>{};
-  await Future.wait(
-    imageNames.map((name) async {
-      final image = await _decodeCover(assets, name);
-      if (image != null) covers[name] = image;
-    }),
-  );
+  // 避免同時解碼多張原圖，拉高記憶體尖峰。
+  for (final name in imageNames) {
+    final image = await _decodeCover(assets, name);
+    if (image != null) covers[name] = image;
+  }
   return covers;
 }
 

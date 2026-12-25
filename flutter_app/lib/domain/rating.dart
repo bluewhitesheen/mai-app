@@ -37,7 +37,7 @@ enum ComboMark {
   final String label;
 }
 
-/// 同步遊玩（SYNC PLAY）的標記，由低到高；達成高的就包含低的。
+/// 同步遊玩（SYNC PLAY）的標記，由低到高。
 enum SyncMark {
   none(''),
   sync('SYNC'),
@@ -197,6 +197,18 @@ int chartRating(double constant, double achievement) {
   final f = _lookup(rawA).$2;
   // 皆為非負整數，~/ 即 floor
   return (c * a * f) ~/ 100000000;
+}
+
+/// DX Score 星數。沒有有效的上限時無法計算。
+int? dxScoreStars(int score, int? maxScore) {
+  if (maxScore == null || maxScore <= 0) return null;
+  final scaledScore = score * 100;
+  if (scaledScore >= maxScore * 97) return 5;
+  if (scaledScore >= maxScore * 95) return 4;
+  if (scaledScore >= maxScore * 93) return 3;
+  if (scaledScore >= maxScore * 90) return 2;
+  if (scaledScore >= maxScore * 85) return 1;
+  return 0;
 }
 
 /// 定數 → 顯示等級：x.0–x.5 為 "x"，x.6–x.9 為 "x+"

@@ -331,40 +331,40 @@ const Locale maiLocale = Locale.fromSubtags(
 abstract final class AppSpacing {
   static const double xs = 4;
   static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 20;
-  static const double xxl = 24;
+  static const double md = 10;
+  static const double lg = 12;
+  static const double xl = 14;
+  static const double xxl = 18;
 }
 
 /// 圓角（原型的 `radius`）。
 abstract final class AppRadius {
   static const double sm = 6;
   static const double md = 12;
-  static const double lg = 20;
+  static const double lg = 16;
   static const double pill = 999;
 }
 
 /// 字級（原型的 `font`）。不含顏色，顏色由 theme 或呼叫端決定。
 abstract final class AppText {
   static const TextStyle title = TextStyle(
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: FontWeight.w700,
   );
   static const TextStyle heading = TextStyle(
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: FontWeight.w700,
   );
   static const TextStyle body = TextStyle(
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle small = TextStyle(
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle caption = TextStyle(
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: FontWeight.w600,
     letterSpacing: 1.2,
   );
@@ -467,8 +467,8 @@ ThemeData buildMaiTheme() {
       elevation: 0,
       indicatorColor: c.segmentSelected,
       // M3 預設 80，比原型（React Navigation 預設約 49～56）高很多。
-      // 64 = 指示器 32 + 標籤間距 4 + 標籤一行，上下各留一點；字放大 1.3 倍也不會被裁。
-      height: 64,
+      // 保留指示器與 1.3 倍字級標籤需要的高度。
+      height: 58,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
           color: states.contains(WidgetState.selected)
@@ -478,7 +478,7 @@ ThemeData buildMaiTheme() {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: FontWeight.w600,
           color: states.contains(WidgetState.selected)
               ? c.accent

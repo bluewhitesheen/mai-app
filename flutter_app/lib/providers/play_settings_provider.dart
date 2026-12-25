@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/play_settings.dart';
 import 'database_provider.dart';
 
-/// 讀完才提供設定，避免啟動時短暫顯示預設的日期與場次。
+/// 讀完才提供設定，避免啟動時短暫顯示預設的遊玩日。
 final playSettingsProvider =
     AsyncNotifierProvider<PlaySettingsNotifier, PlaySettings>(
       PlaySettingsNotifier.new,
@@ -22,17 +22,11 @@ class PlaySettingsNotifier extends AsyncNotifier<PlaySettings> {
   }
 
   /// 先更新畫面，寫入失敗時仍保留這次選擇。
-  Future<void> select({int? startHour, int? gapMinutes}) async {
-    final current = state.requireValue;
-    final next = PlaySettings(
-      startHour: startHour ?? current.startHour,
-      gapMinutes: gapMinutes ?? current.gapMinutes,
-    );
-    state = AsyncData(next);
+  Future<void> select({required int startHour}) async {
+    state = AsyncData(PlaySettings(startHour: startHour));
     try {
       final dao = ref.read(appDatabaseProvider).userDao;
-      if (startHour != null) await dao.saveStartHour(startHour);
-      if (gapMinutes != null) await dao.saveGapMinutes(gapMinutes);
+      await dao.saveStartHour(startHour);
     } catch (e) {
       debugPrint('[settings] 儲存紀錄設定失敗：${e.runtimeType}');
     }

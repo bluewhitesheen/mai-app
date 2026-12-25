@@ -379,9 +379,12 @@ class _SearchField extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.lg, right: 4),
+          padding: const EdgeInsets.only(
+            left: AppSpacing.lg,
+            right: AppSpacing.xs,
+          ),
           child: Row(
-            spacing: 10,
+            spacing: AppSpacing.sm,
             children: [
               Icon(Icons.search, size: 18, color: colors.textMuted),
               Expanded(
@@ -400,14 +403,16 @@ class _SearchField extends StatelessWidget {
                     border: InputBorder.none,
                     hintText: '搜尋歌名',
                     hintStyle: AppText.body.copyWith(color: colors.textMuted),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.md,
+                    ),
                   ),
                 ),
               ),
               ListenableBuilder(
                 listenable: controller,
                 builder: (context, _) => controller.text.isEmpty
-                    ? const SizedBox(width: 8)
+                    ? const SizedBox(width: AppSpacing.sm)
                     : IconButton(
                         onPressed: controller.clear,
                         tooltip: '清除搜尋',

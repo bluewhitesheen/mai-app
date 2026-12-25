@@ -11,9 +11,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('從 asset 解碼，依輸出大小縮圖，缺圖和壞圖略過', () async {
-    final large = await largeTestImage();
+    final large = await largeTestImage(side: 600);
+    final medium = await largeTestImage();
     final bundle = TestImageBundle((key) async {
       if (key == coverAsset('large.png')) return large;
+      if (key == coverAsset('medium.png')) return medium;
       if (key == coverAsset('small.png')) {
         return ByteData.sublistView(sampleWebp());
       }
@@ -22,6 +24,7 @@ void main() {
     });
     final covers = await loadB50Covers({
       'large.png',
+      'medium.png',
       'small.png',
       'broken.png',
       'missing.png',
@@ -31,8 +34,12 @@ void main() {
         image.dispose();
       }
     });
-    expect(covers.keys, unorderedEquals(['large.png', 'small.png']));
+    expect(
+      covers.keys,
+      unorderedEquals(['large.png', 'medium.png', 'small.png']),
+    );
     expect(covers['large.png']!.width, (b50CoverSize * b50ImageScale).round());
+    expect(covers['medium.png']!.width, 300);
     expect(covers['small.png']!.width, 1);
   });
 

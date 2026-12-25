@@ -1,23 +1,36 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/router.dart';
+import 'package:mai_app/data/arcades/arcade.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/features/arcades/arcades_screen.dart';
 import 'package:mai_app/features/sync/net_login_screen.dart';
+import 'package:mai_app/providers/arcades_provider.dart';
 
 import '../support/app_overrides.dart';
 
 void main() {
-  testWidgets('/arcades 在分頁 shell 外開啟附近機廳', (tester) async {
+  testWidgets('/arcades 在分頁 shell 內開啟附近機廳', (tester) async {
     final router = createAppRouter(initialLocation: '/arcades');
     addTearDown(router.dispose);
     await tester.pumpWidget(
-      withTestProviders(MaterialApp.router(routerConfig: router)),
+      ProviderScope(
+        overrides: [
+          ...testAppOverrides(),
+          arcadesProvider.overrideWith(
+            (ref) async => ArcadeCatalog(sourceDate: '2026-10-26', arcades: []),
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(ArcadesScreen), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.text('附近機廳'), findsOneWidget);
   });
 
   group('登入頁的區域參數', () {

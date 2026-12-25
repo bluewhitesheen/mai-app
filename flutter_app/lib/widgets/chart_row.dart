@@ -53,7 +53,7 @@ class ChartRow extends StatelessWidget {
         border: Border(bottom: BorderSide(color: colors.border, width: 0)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm - 1),
         child: Row(
           spacing: AppSpacing.md,
           children: [
@@ -70,11 +70,11 @@ class ChartRow extends StatelessWidget {
                   ),
                 ),
               ),
-            Jacket(title: chart.title, imageName: chart.imageName),
+            Jacket(title: chart.title, imageName: chart.imageName, size: 42),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 3,
+                spacing: AppSpacing.xs,
                 children: [
                   Text(
                     chart.title,
@@ -86,7 +86,7 @@ class ChartRow extends StatelessWidget {
                     ),
                   ),
                   _MetaLine(
-                    spacing: 6,
+                    spacing: AppSpacing.xs,
                     runSpacing: 2,
                     children: [
                       if (!chart.isUtage)
@@ -107,8 +107,8 @@ class ChartRow extends StatelessWidget {
                         Text(
                           estimatedConstantMark,
                           maxLines: 1,
-                          style: AppText.small.copyWith(
-                            fontSize: 11,
+                          style: AppText.caption.copyWith(
+                            letterSpacing: 0,
                             color: colors.textMuted,
                           ),
                         ),
@@ -132,7 +132,7 @@ class ChartRow extends StatelessWidget {
                   value,
                   maxLines: 1,
                   style: AppText.number.copyWith(
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: colors.text,
                   ),

@@ -1,8 +1,8 @@
-/// 單曲頁的資料：一首歌在某一區的譜面、最佳成績、B50 名次和遊玩紀錄。純函式。
+/// 單曲頁的資料：一首歌在某一區的譜面、最佳成績和遊玩紀錄。純函式。
 library;
 
 import 'rating.dart';
-import 'sessions.dart';
+import 'play.dart';
 
 /// 歌曲資料裡的一首歌，和它在某一區的譜面。
 class SongInfo {
@@ -46,23 +46,11 @@ class SongChart {
   final String? versionName;
 }
 
-/// 在 B50 裡的位置。
-class B50Place {
-  const B50Place({required this.isNew, required this.number});
-
-  /// true 是新曲（B15），false 是舊曲（B35）。
-  final bool isNew;
-
-  /// 第幾名，1 起算；和 Rating 頁的編號一樣。
-  final int number;
-}
-
 /// 單曲頁的一個譜面。
 class ChartDetail {
   const ChartDetail({
     required this.song,
     required this.record,
-    required this.b50Place,
     required this.plays,
   });
 
@@ -70,9 +58,6 @@ class ChartDetail {
 
   /// 最佳成績；null 是沒有成績。
   final RatedRecord? record;
-
-  /// null 是不在 B50。
-  final B50Place? b50Place;
 
   /// 存下來的遊玩紀錄，新的在前。只有 app 同步到的，不是全部。
   final List<Play> plays;
@@ -143,17 +128,6 @@ SongDetail buildSongDetail(
     list.sort((a, b) => b.playedAt.compareTo(a.playedAt));
   }
 
-  // 沒有成績就不用算 B50
-  final b50 = records.isEmpty ? null : computeB50(bestRecords);
-  B50Place? placeOf(Chart chart) {
-    if (b50 == null) return null;
-    for (final (isNew, list) in [(false, b50.old), (true, b50.fresh)]) {
-      final i = list.indexWhere((r) => r.chart.id == chart.id);
-      if (i >= 0) return B50Place(isNew: isNew, number: i + 1);
-    }
-    return null;
-  }
-
   final charts = <ChartDetail>[];
   for (final c in info.charts) {
     final key = (c.chart.type, c.chart.difficulty);
@@ -164,7 +138,6 @@ SongDetail buildSongDetail(
       ChartDetail(
         song: c,
         record: record == null ? null : rate(record),
-        b50Place: record == null ? null : placeOf(record.chart),
         plays: List.unmodifiable(chartPlays),
       ),
     );

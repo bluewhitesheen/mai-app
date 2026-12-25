@@ -4,6 +4,7 @@ library;
 import 'package:drift/drift.dart';
 
 import '../../domain/play_settings.dart';
+import '../../domain/tab_preferences.dart';
 import '../net/net_regions.dart';
 import 'app_database.dart';
 
@@ -15,7 +16,7 @@ abstract final class SettingKey {
   static const netRegion = 'net_region';
 
   static const startHour = 'day_start_hour';
-  static const gapMinutes = 'session_gap_minutes';
+  static const bottomTabs = 'bottom_tabs';
 }
 
 @DriftAccessor(tables: [PlayerProfiles, AppSettings])
@@ -52,16 +53,17 @@ class UserDao extends DatabaseAccessor<AppDatabase> with _$UserDaoMixin {
   Future<void> saveNetRegion(NetRegion region) =>
       _saveSetting(SettingKey.netRegion, region.name);
 
-  Future<PlaySettings> savedPlaySettings() async => PlaySettings.fromStored(
-    await _setting(SettingKey.startHour),
-    await _setting(SettingKey.gapMinutes),
-  );
+  Future<PlaySettings> savedPlaySettings() async =>
+      PlaySettings.fromStored(await _setting(SettingKey.startHour));
 
   Future<void> saveStartHour(int hour) =>
       _saveSetting(SettingKey.startHour, '$hour');
 
-  Future<void> saveGapMinutes(int minutes) =>
-      _saveSetting(SettingKey.gapMinutes, '$minutes');
+  Future<List<TabPreference>> savedTabPreferences() async =>
+      parseTabPreferences(await _setting(SettingKey.bottomTabs));
+
+  Future<void> saveTabPreferences(List<TabPreference> entries) =>
+      _saveSetting(SettingKey.bottomTabs, encodeTabPreferences(entries));
 
   Future<String?> _setting(String key) async => (await (select(
     appSettings,

@@ -7,13 +7,12 @@ import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
 import '../../domain/dates.dart';
 import '../../domain/rating.dart';
-import '../../domain/sessions.dart';
+import '../../domain/play.dart';
 import '../../domain/song_detail.dart';
 import '../../providers/song_detail_provider.dart';
 import '../../widgets/widgets.dart';
-import 'best_record_card.dart';
 import 'difficulty_tabs.dart';
-import 'play_history_card.dart';
+import 'song_record_card.dart';
 
 /// 單曲頁（`/song`，在分頁 shell 外面）：歌曲資料、DX／STD 與難度切換、最佳成績、
 /// 存下來的遊玩紀錄。資料從 [songDetailProvider] 讀，同步完會自己更新。
@@ -109,8 +108,7 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
             message: '登入 maimai DX NET 抓取成績後，這裡會顯示這首歌的成績。',
             onSync: () => context.push(AppRoutes.sync),
           ),
-        BestRecordCard(detail: selected, regionLabel: region),
-        PlayHistoryCard(
+        SongRecordCard(
           region: widget.region,
           songId: widget.songId,
           detail: selected,
@@ -125,7 +123,7 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
           sliver: SliverList.separated(
             itemCount: top.length,
             separatorBuilder: (context, i) =>
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.md),
             itemBuilder: (context, i) => top[i],
           ),
         ),

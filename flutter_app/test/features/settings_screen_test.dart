@@ -1,16 +1,13 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
-import 'package:mai_app/data/arcades/arcade.dart';
-import 'package:mai_app/features/arcades/arcades_screen.dart';
 import 'package:mai_app/features/settings/setting_row.dart';
 import 'package:mai_app/features/settings/settings_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
-import 'package:mai_app/providers/arcades_provider.dart';
+import 'package:mai_app/features/settings/tab_settings_screen.dart';
 
 import '../support/app_overrides.dart';
 
@@ -30,9 +27,8 @@ const _rows = {
   '登入並同步': null,
   '補抓遊玩次數': '逐首抓取',
   '一天的起始時間': '00:00',
-  '分場間隔': '30 分鐘',
   '歌曲資料日期': '2026-12-11',
-  '附近機廳': null,
+  '底部分頁': null,
 };
 
 void main() {
@@ -44,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('設定'), findsOneWidget);
-    for (final group in ['同步', '紀錄', '資料', '機廳']) {
+    for (final group in ['同步', '紀錄', '資料', '外觀']) {
       expect(find.text(group), findsOneWidget);
     }
     for (final MapEntry(key: label, value: value) in _rows.entries) {
@@ -55,26 +51,27 @@ void main() {
     }
     // 看哪一區在首頁、同步頁切換
     expect(find.text('伺服器'), findsNothing);
+    expect(find.text('分場間隔'), findsNothing);
     expect(find.textContaining('mai-app'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄螢幕放大字級可選換日時間和分場間隔', (tester) async {
+  testWidgets('窄螢幕放大字級可選換日時間', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_wrap(const SettingsScreen(), textScale: 1.3));
     await tester.pumpAndSettle();
-    for (final (label, value) in [('一天的起始時間', '04:00'), ('分場間隔', '120 分鐘')]) {
-      await tester.ensureVisible(find.text(label));
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(value));
-      await tester.tap(find.text(value));
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(SettingRow, value), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    }
+    final label = find.text('一天的起始時間');
+    final value = find.text('04:00');
+    await tester.ensureVisible(label);
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(value);
+    await tester.tap(value);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SettingRow, '04:00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('在 app 裡從設定點「登入並同步」進 /sync，關掉回設定', (tester) async {
@@ -99,20 +96,8 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
-  testWidgets('從設定開啟附近機廳，上一頁回設定', (tester) async {
-    var loads = 0;
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...testAppOverrides(),
-          arcadesProvider.overrideWith((ref) async {
-            loads++;
-            return ArcadeCatalog(sourceDate: '2026-10-26', arcades: []);
-          }),
-        ],
-        child: const MaiApp(),
-      ),
-    );
+  testWidgets('從設定開啟底部分頁，上一頁回設定', (tester) async {
+    await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
@@ -121,15 +106,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(loads, 0);
-    final entrance = find.text('附近機廳');
+    expect(find.text('附近機廳'), findsNothing);
+    final entrance = find.text('底部分頁');
     await tester.scrollUntilVisible(entrance, 200);
     await tester.ensureVisible(entrance);
     await tester.pumpAndSettle();
     await tester.tap(entrance);
     await tester.pumpAndSettle();
-    expect(find.byType(ArcadesScreen), findsOneWidget);
-    expect(loads, 1);
+    expect(find.byType(TabSettingsScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -149,9 +133,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
-      expect(find.text('附近機廳'), findsOneWidget);
+      expect(find.text('底部分頁'), findsOneWidget);
       // 值沒被截斷
-      for (final v in ['逐首抓取', '30 分鐘']) {
+      for (final v in ['逐首抓取', '00:00']) {
         await tester.scrollUntilVisible(find.text(v), -200);
         final p = tester.renderObject<RenderParagraph>(find.text(v));
         expect(p.didExceedMaxLines, isFalse, reason: v);
