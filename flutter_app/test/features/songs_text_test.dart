@@ -93,7 +93,7 @@ void main() {
       for (var width = 300.0; width <= 420; width += 3) {
         tester.view.physicalSize = Size(width, 800);
         await tester.pumpWidget(
-          _card(big, title: 'Lv.14+ · Re:MASTER', scale: scale),
+          _card(big, title: '14+ · Re:MASTER', scale: scale),
         );
         expect(tester.takeException(), isNull, reason: 'width $width');
         _expectAllTextComplete(tester, 'width $width');
@@ -106,7 +106,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 640);
     final d = RankDistribution([0, 0, 0, 0, 0, 0, 0, 380]);
-    await tester.pumpWidget(_card(d, title: 'Lv.13+ · MASTER'));
+    await tester.pumpWidget(_card(d, title: '13+ · MASTER'));
     expect(find.text('未遊玩 380', findRichText: true), findsOneWidget);
     expect(find.text('遊玩 0 / 380'), findsOneWidget);
     _expectAllTextComplete(tester, '380');
@@ -114,7 +114,7 @@ void main() {
 
   // 歌曲頁整頁：大數字（4 位數）、最長的難度名稱和等級。
   for (final scale in [1.0, 1.3]) {
-    testWidgets('歌曲頁 360x640、字級 $scale 倍：Re:MASTER Lv.14+ 4 位數不截斷', (
+    testWidgets('歌曲頁 360x640、字級 $scale 倍：Re:MASTER 14+ 4 位數不截斷', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(360, 640);
@@ -153,11 +153,14 @@ void main() {
       await selectSongLevel(tester, '14+');
       expect(tester.takeException(), isNull);
 
-      expect(find.text('Lv.14+ · Re:MASTER'), findsOneWidget);
+      expect(find.text('14+ · Re:MASTER'), findsOneWidget);
       expect(find.text('遊玩 1234 / 2345'), findsOneWidget);
       expect(find.text('SSS+ 1234', findRichText: true), findsOneWidget);
       _expectAllTextComplete(tester, 'scale $scale');
-      for (final key in [songsDifficultyPickerKey, songsLevelPickerKey]) {
+      // 四個按鈕擠在同一列：預設字級放得下，字放大時允許縮小。
+      for (final key in [
+        if (scale == 1.0) ...[songsDifficultyPickerKey, songsLevelPickerKey],
+      ]) {
         _expectAllTextComplete(
           tester,
           'scale $scale $key',
@@ -167,19 +170,19 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(songsDifficultyPickerKey),
-          matching: find.text('Re:MASTER'),
+          matching: find.text('Re:M'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: find.byKey(songsLevelPickerKey),
-          matching: find.text('Lv.14+'),
+          matching: find.text('14+'),
         ),
         findsOneWidget,
       );
-      expect(find.text('譜面 2345 個'), findsOneWidget);
-      expect(find.byType(OptionPicker<Difficulty>), findsOneWidget);
+      expect(find.text('譜面 1234 個'), findsOneWidget);
+      expect(find.byType(OptionPicker<Difficulty?>), findsOneWidget);
     });
   }
 }

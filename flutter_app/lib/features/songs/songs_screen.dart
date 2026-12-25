@@ -19,7 +19,7 @@ import 'rank_distribution_card.dart';
 ///
 /// 難度、等級、版本和排序都用 [OptionPicker]（點了從下方拉出選單）。等級選項是目前
 /// 地區、目前難度的資料裡實際有的等級（[availableLevels]）加上「全部」；
-/// 預設 MASTER、Lv.13+（[defaultSongDifficulty]、[preferredSongLevel]）。
+/// 難度、等級、版本預設都是全部。四個按鈕擠在同一列，所以按鈕上用縮寫。
 /// 選的等級在目前的資料裡不存在（換了難度或地區）就當作全部。
 ///
 /// 篩選狀態放在 widget 的 State；StatefulShellRoute.indexedStack 會保留這個
@@ -52,13 +52,18 @@ const songsSortPickerKey = ValueKey('songs.sortPicker');
 
 class _SongsScreenState extends ConsumerState<SongsScreen> {
   final _query = TextEditingController();
-  Difficulty _difficulty = defaultSongDifficulty;
+
+  /// null 是全部。
+  Difficulty? _difficulty;
 
   /// 使用者選的等級，null 是全部。畫面上用的是 [levelOrAll] 之後的值。
-  String? _level = preferredSongLevel;
+  String? _level;
   int? _versionId;
   SongSort _sort = SongSort.constantDesc;
-  bool _hideUnplayed = false;
+
+  /// null 是使用者還沒動過開關：有成績就隱藏，完全沒有成績時不隱藏（不然清單
+  /// 是空的）。
+  bool? _hideUnplayed;
   String _lastQuery = '';
 
   /// 上次算清單用的條件以外的輸入（資料換了才重算）
@@ -126,13 +131,16 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       versionId: versionId,
       sort: _sort,
       difficulty: _difficulty,
-      hideUnplayed: _hideUnplayed,
+      hideUnplayed: _hidesUnplayed(records),
     );
   }
 
+  bool _hidesUnplayed(Map<String, BestRecord> records) =>
+      _hideUnplayed ?? records.isNotEmpty;
+
   /// 換難度：選的等級在新難度沒有就回到全部。
   /// 畫面上看到的等級是全部（選的等級在舊難度就不存在）時，換完也是全部。
-  void _onDifficultyChanged(Difficulty d, List<Chart> charts) {
+  void _onDifficultyChanged(Difficulty? d, List<Chart> charts) {
     final shown = levelOrAll(_level, _levelsFor(charts));
     _update(() {
       _difficulty = d;
@@ -175,7 +183,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
         chartsValue != null && recordsValue != null && chartsValue.isNotEmpty;
     final levels = ready ? _levelsFor(chartsValue) : null;
     final level = levels == null ? _level : levelOrAll(_level, levels);
-    final levelName = level == null ? '全部' : 'Lv.$level';
     final versions = ready ? _versionsFor(chartsValue) : const <ChartVersion>[];
     final versionId = versionOrAll(_versionId, versions);
     final filters = [
@@ -183,41 +190,16 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       _FilterPickers(
         difficulty: _difficulty,
         level: level,
-        levels: levels ?? [?level],
+        levels: levels ?? const [],
+        versionId: versionId,
+        versions: versions,
+        sort: _sort,
         onDifficultyChanged: ready
             ? (d) => _onDifficultyChanged(d, chartsValue)
             : null,
         onLevelChanged: ready ? (v) => _update(() => _level = v) : null,
-      ),
-      Row(
-        spacing: AppSpacing.sm,
-        children: [
-          Expanded(
-            child: OptionPicker<int?>(
-              key: songsVersionPickerKey,
-              title: '版本',
-              value: versionId,
-              minOptionWidth: double.infinity,
-              options: [
-                const PickerOption(null, '全部', buttonLabel: '全部版本'),
-                for (final v in versions) PickerOption(v.id, v.name),
-              ],
-              onChanged: ready ? (v) => _update(() => _versionId = v) : null,
-            ),
-          ),
-          Expanded(
-            child: OptionPicker<SongSort>(
-              key: songsSortPickerKey,
-              title: '排序',
-              value: _sort,
-              minOptionWidth: double.infinity,
-              options: [
-                for (final s in SongSort.values) PickerOption(s, s.label),
-              ],
-              onChanged: ready ? (s) => _update(() => _sort = s) : null,
-            ),
-          ),
-        ],
+        onVersionChanged: ready ? (v) => _update(() => _versionId = v) : null,
+        onSortChanged: ready ? (s) => _update(() => _sort = s) : null,
       ),
     ];
 
@@ -284,12 +266,14 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
             onSync: () => context.push(AppRoutes.sync),
           ),
         RankDistributionCard(
-          title: '$levelName · ${_difficulty.label}',
+          title: level == null && _difficulty == null
+              ? '全部'
+              : [?level, ?_difficulty?.label].join(' · '),
           distribution: list.distribution,
         ),
         _ListHeader(
           count: charts.length,
-          hideUnplayed: _hideUnplayed,
+          hideUnplayed: _hidesUnplayed(recordsValue),
           onHideUnplayedChanged: (v) => _update(() => _hideUnplayed = v),
         ),
         if (charts.isEmpty)
@@ -306,54 +290,117 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   }
 }
 
-/// 難度和等級兩個選擇按鈕，各佔一半寬。
+/// 按鈕上的難度縮寫。
+String _shortDifficulty(Difficulty d) => switch (d) {
+  Difficulty.basic => 'BSC',
+  Difficulty.advanced => 'ADV',
+  Difficulty.expert => 'EXP',
+  Difficulty.master => 'MAS',
+  Difficulty.reMaster => 'Re:M',
+  Difficulty.utage => '宴',
+};
+
+/// 難度、等級、版本、排序四個選擇按鈕，擠在同一列。寬度依按鈕上最長的字分配，
+/// 還是放不下時由 [OptionPicker] 縮小字。
 class _FilterPickers extends StatelessWidget {
   const _FilterPickers({
     required this.difficulty,
     required this.level,
     required this.levels,
+    required this.versionId,
+    required this.versions,
+    required this.sort,
     required this.onDifficultyChanged,
     required this.onLevelChanged,
+    required this.onVersionChanged,
+    required this.onSortChanged,
   });
 
-  final Difficulty difficulty;
+  /// null 是全部。
+  final Difficulty? difficulty;
   final String? level;
 
   /// 等級選項（不含全部），由低到高。
   final List<String> levels;
-  final ValueChanged<Difficulty>? onDifficultyChanged;
+  final int? versionId;
+  final List<ChartVersion> versions;
+  final SongSort sort;
+
+  final ValueChanged<Difficulty?>? onDifficultyChanged;
   final ValueChanged<String?>? onLevelChanged;
+  final ValueChanged<int?>? onVersionChanged;
+  final ValueChanged<SongSort>? onSortChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     return Row(
-      spacing: AppSpacing.sm,
+      spacing: AppSpacing.xs,
       children: [
         Expanded(
-          child: OptionPicker<Difficulty>(
+          flex: 72,
+          child: OptionPicker<Difficulty?>(
             key: songsDifficultyPickerKey,
             title: '難度',
             value: difficulty,
+            compact: true,
             // 難度一列一個，像清單。
             minOptionWidth: double.infinity,
             options: [
+              const PickerOption(null, '全部', buttonLabel: 'ALL'),
               for (final d in Difficulty.values)
-                PickerOption(d, d.label, color: colors.difficulty(d)),
+                PickerOption(
+                  d,
+                  d.label,
+                  buttonLabel: _shortDifficulty(d),
+                  color: colors.difficulty(d),
+                ),
             ],
             onChanged: onDifficultyChanged,
           ),
         ),
         Expanded(
+          flex: 54,
           child: OptionPicker<String?>(
             key: songsLevelPickerKey,
             title: '等級',
             value: level,
+            compact: true,
             options: [
-              const PickerOption(null, '全部', buttonLabel: '全部等級'),
-              for (final l in levels) PickerOption(l, l, buttonLabel: 'Lv.$l'),
+              const PickerOption(null, '全部'),
+              for (final l in levels) PickerOption(l, l),
             ],
             onChanged: onLevelChanged,
+          ),
+        ),
+        Expanded(
+          flex: 98,
+          child: OptionPicker<int?>(
+            key: songsVersionPickerKey,
+            title: '版本',
+            value: versionId,
+            compact: true,
+            options: const [PickerOption(null, '全部', buttonLabel: '全部版本')],
+            pairedRows: [
+              for (final row in versionRows(versions))
+                [for (final v in row) PickerOption(v.id, versionLabel(v.name))],
+            ],
+            onChanged: onVersionChanged,
+          ),
+        ),
+        Expanded(
+          flex: 84,
+          child: OptionPicker<SongSort>(
+            key: songsSortPickerKey,
+            title: '排序',
+            value: sort,
+            compact: true,
+            minOptionWidth: double.infinity,
+            options: [
+              for (final s in SongSort.values)
+                PickerOption(s, s.label, buttonLabel: s.shortLabel),
+            ],
+            onChanged: onSortChanged,
           ),
         ),
       ],

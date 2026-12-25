@@ -41,6 +41,18 @@ Future<void> selectSongDifficulty(WidgetTester tester, String label) async {
   await tapSheetOption(tester, label);
 }
 
+/// 選 MASTER、13+（預設是全部難度、全部等級）。
+Future<void> selectMaster13Plus(WidgetTester tester) async {
+  await selectSongDifficulty(tester, 'MASTER');
+  await selectSongLevel(tester, '13+');
+}
+
+/// 關掉「隱藏未遊玩」（有成績時預設開）。
+Future<void> showUnplayed(WidgetTester tester) async {
+  await tester.tap(find.text('隱藏未遊玩'));
+  await tester.pumpAndSettle();
+}
+
 /// 選單裡依序列出的選項文字。
 List<String> sheetOptionLabels(WidgetTester tester) => [
   for (final t in tester.widgetList<Text>(

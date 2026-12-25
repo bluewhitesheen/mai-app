@@ -429,16 +429,11 @@ void main() {
       expect(levelForDifficulty(withExpert, '13', Difficulty.expert), '13');
     });
 
-    test('預設：MASTER、13+', () {
-      expect(defaultSongDifficulty, Difficulty.master);
-      expect(preferredSongLevel, '13+');
-      expect(
-        levelOrAll(
-          preferredSongLevel,
-          availableLevels(charts, difficulty: defaultSongDifficulty),
-        ),
-        '13+',
-      );
+    test('availableLevels：宴的等級排在一般等級後面', () {
+      expect(availableLevels([lv('u', '12?', Difficulty.utage), ...charts]), [
+        ...availableLevels(charts),
+        '12?',
+      ]);
     });
 
     test('「全部」不篩等級：buildSongList 的 level null 包含每個等級', () {
@@ -448,5 +443,56 @@ void main() {
       }, availableLevels(charts, difficulty: Difficulty.master).toSet());
       expect(l.charts, hasLength(7));
     });
+  });
+
+  test('versionRows：同名的 PLUS 和原版同一列，PLUS 在前；沒對應的自己一列', () {
+    ChartVersion v(int id, String name) => (id: id, name: name);
+    final rows = versionRows([
+      v(5, 'MAGiCAL'),
+      v(4, 'CiRCLE PLUS'),
+      v(3, 'CiRCLE'),
+      v(2, 'FiNALE'),
+      v(1, 'maimai PLUS'),
+    ]);
+    expect(
+      [
+        for (final row in rows) [for (final v in row) versionLabel(v.name)],
+      ],
+      [
+        ['MAGiCAL'],
+        ['CiRCLE+', 'CiRCLE'],
+        ['FiNALE'],
+        ['maimai+'],
+      ],
+    );
+  });
+
+  test('全部難度混著排：宴在定數排序永遠最後，Buddy 達成率除以 2 再比', () {
+    Chart utage(String id, {bool buddy = false}) => Chart(
+      id: id,
+      title: id,
+      type: ChartType.utage,
+      difficulty: Difficulty.utage,
+      constant: null,
+      level: '13?',
+      isNew: false,
+      isBuddy: buddy,
+    );
+    final a = _chart('a', 12), b = _chart('b', 13), u = utage('u', buddy: true);
+    List<String> ids(SongSort sort) => [
+      for (final c in buildSongList(
+        [u, a, b],
+        {
+          'a': BestRecord(chart: a, achievement: 100.5),
+          'b': BestRecord(chart: b, achievement: 97),
+          'u': BestRecord(chart: u, achievement: 198),
+        },
+        sort: sort,
+      ).charts)
+        c.id,
+    ];
+    expect(ids(SongSort.constantDesc), ['b', 'a', 'u']);
+    expect(ids(SongSort.constantAsc), ['a', 'b', 'u']);
+    expect(ids(SongSort.achievementDesc), ['a', 'u', 'b']);
   });
 }

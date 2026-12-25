@@ -79,12 +79,6 @@ String normalizeForSearch(String s) {
   return buf.toString().trim().toLowerCase();
 }
 
-/// 歌曲頁一開始看的難度。
-const Difficulty defaultSongDifficulty = Difficulty.master;
-
-/// 歌曲頁一開始看的等級（T8 起的預設）；資料裡沒有這個等級就是全部。
-const String preferredSongLevel = '13+';
-
 final RegExp _levelPattern = RegExp(r'^(\d+)(\+?)\??$');
 
 /// 等級由低到高比較：`1` < `2` < … < `13` < `13+` < `14`。認不得的等級
@@ -101,13 +95,20 @@ int compareLevels(String a, String b) {
 }
 
 /// [charts] 裡（只看 [difficulty]，null 是全部難度）實際出現的等級
-/// （[Chart.level]），不重複、由低到高（[compareLevels]）。不含「全部」。
+/// （[Chart.level]），不重複、由低到高（[compareLevels]），宴的等級（`13?`）排在
+/// 一般等級後面。不含「全部」。
 List<String> availableLevels(Iterable<Chart> charts, {Difficulty? difficulty}) {
   final levels = <String>{
     for (final c in charts)
       if (difficulty == null || c.difficulty == difficulty) c.level,
   };
-  return List.unmodifiable(levels.toList()..sort(compareLevels));
+  bool isUtage(String level) => level.length > 1 && level.endsWith('?');
+  return List.unmodifiable(
+    levels.toList()..sort((a, b) {
+      if (isUtage(a) != isUtage(b)) return isUtage(a) ? 1 : -1;
+      return compareLevels(a, b);
+    }),
+  );
 }
 
 /// [level] 在 [levels] 裡就照用，不在（或本來就是 null）就是全部（null）。
@@ -116,11 +117,11 @@ String? levelOrAll(String? level, List<String> levels) =>
     level != null && levels.contains(level) ? level : null;
 
 /// 換成 [difficulty] 之後的等級：[level] 在新難度（[charts] 裡）還有就照用，
-/// 沒有就回到全部（null）。
+/// 沒有就回到全部（null）。[difficulty] 是 null 代表全部難度。
 String? levelForDifficulty(
   Iterable<Chart> charts,
   String? level,
-  Difficulty difficulty,
+  Difficulty? difficulty,
 ) => levelOrAll(level, availableLevels(charts, difficulty: difficulty));
 
 /// 目前地區全部難度的收錄版本，不含「全部」和未知版本。
@@ -135,16 +136,53 @@ List<ChartVersion> availableVersions(Iterable<Chart> charts) {
 int? versionOrAll(int? id, List<ChartVersion> versions) =>
     versions.any((v) => v.id == id) ? id : null;
 
-enum SongSort {
-  constantDesc('定數高到低'),
-  constantAsc('定數低到高'),
-  achievementDesc('達成率高到低'),
-  achievementAsc('達成率低到高'),
-  versionDesc('版本新到舊');
+final RegExp _plusSuffix = RegExp(r'\s*PLUS$');
 
-  const SongSort(this.label);
-  final String label;
+/// 選單上的版本名稱：`PLUS` 寫成 `+`（`BUDDiES PLUS` → `BUDDiES+`），
+/// `maimaiでらっくす` 寫成 `Deluxe`。
+String versionLabel(String name) =>
+    name.replaceFirst(_plusSuffix, '+').replaceFirst('maimaiでらっくす', 'Deluxe');
+
+/// 版本選單的列：同名的 PLUS 和原版放同一列（PLUS 在前），沒有對應的自己一列。
+/// 順序照 [versions]，以每列第一個出現的為準。
+List<List<ChartVersion>> versionRows(List<ChartVersion> versions) {
+  final rows = <String, List<ChartVersion>>{};
+  for (final v in versions) {
+    final isPlus = _plusSuffix.hasMatch(v.name);
+    final row = rows.putIfAbsent(
+      v.name.replaceFirst(_plusSuffix, ''),
+      () => [],
+    );
+    isPlus ? row.insert(0, v) : row.add(v);
+  }
+  return List.unmodifiable(rows.values);
 }
+
+enum SongSort {
+  constantDesc('定數高到低', '定數 ↓'),
+  constantAsc('定數低到高', '定數 ↑'),
+  achievementDesc('達成率高到低', '達成率 ↓'),
+  achievementAsc('達成率低到高', '達成率 ↑'),
+  versionDesc('版本新到舊', '版本 ↓');
+
+  const SongSort(this.label, this.shortLabel);
+
+  /// 選單裡的字
+  final String label;
+
+  /// 按鈕上的字，箭頭是由上往下的走向：`↓` 高到低（新到舊），`↑` 低到高
+  final String shortLabel;
+}
+
+/// 排序用的達成率；Buddy 譜是兩人合計，除以 2 才能跟其他譜面比。
+double? _sortAchievement(BestRecord? record) => record == null
+    ? null
+    : record.chart.isBuddy
+    ? record.achievement / 2
+    : record.achievement;
+
+bool _isConstantSort(SongSort sort) =>
+    sort == SongSort.constantDesc || sort == SongSort.constantAsc;
 
 /// 未遊玩或版本不明的譜面，無論方向都排最後。
 int _compareValues(num? a, num? b, {bool ascending = false}) {
@@ -172,7 +210,8 @@ class SongList {
 /// - [versionId]：目前地區的收錄版本，null 是全部版本
 /// - [hideUnplayed]：拿掉沒有成績的譜面（只影響 [SongList.charts]）
 ///
-/// 依 [sort] 排序，同值時依定數由高到低，再同值維持輸入順序。
+/// 依 [sort] 排序，同值時依定數由高到低，再同值維持輸入順序。宴沒有定數，
+/// 依定數排時不論方向都在最後。
 SongList buildSongList(
   List<Chart> charts,
   Map<String, BestRecord> records, {
@@ -199,11 +238,13 @@ SongList buildSongList(
         ? compareLevels(y.level, x.level)
         : y.ratingConstant.compareTo(x.ratingConstant);
     final primary = switch (sort) {
+      _ when _isConstantSort(sort) && x.isUtage != y.isUtage =>
+        x.isUtage ? 1 : -1,
       SongSort.constantDesc => byConstant,
       SongSort.constantAsc => -byConstant,
       SongSort.achievementDesc || SongSort.achievementAsc => _compareValues(
-        records[x.id]?.achievement,
-        records[y.id]?.achievement,
+        _sortAchievement(records[x.id]),
+        _sortAchievement(records[y.id]),
         ascending: sort == SongSort.achievementAsc,
       ),
       SongSort.versionDesc => _compareValues(x.version?.id, y.version?.id),

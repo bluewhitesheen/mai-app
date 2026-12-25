@@ -29,6 +29,7 @@ Future<(T,)?> showOptionSheet<T>(
   required List<PickerOption<T>> options,
   required T value,
   required double minOptionWidth,
+  List<List<PickerOption<T>>>? pairedRows,
 }) => showModalBottomSheet<(T,)>(
   context: context,
   isScrollControlled: true,
@@ -40,6 +41,7 @@ Future<(T,)?> showOptionSheet<T>(
     options: options,
     value: value,
     minOptionWidth: minOptionWidth,
+    pairedRows: pairedRows,
   ),
 );
 
@@ -63,6 +65,8 @@ class OptionPicker<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.minOptionWidth = 56,
+    this.pairedRows,
+    this.compact = false,
   });
 
   /// 選單標題，也是按鈕的語意標籤（例如 `等級`）。
@@ -76,8 +80,15 @@ class OptionPicker<T> extends StatelessWidget {
   /// 選單裡每格的最小寬度（字級 1 倍時；字放大會跟著放大）。
   final double minOptionWidth;
 
+  /// 選單改成兩欄：[options] 先各佔一整列，接著是這些列，每列一或兩個，只有
+  /// 一個時靠左、右邊留空。null 就只有 [options]。
+  final List<List<PickerOption<T>>>? pairedRows;
+
+  /// 按鈕縮小內距和圖示，給好幾個擠在同一列時用。
+  final bool compact;
+
   PickerOption<T>? get _selected {
-    for (final o in options) {
+    for (final o in [...options, ...?pairedRows?.expand((row) => row)]) {
       if (o.value == value) return o;
     }
     return null;
@@ -90,6 +101,7 @@ class OptionPicker<T> extends StatelessWidget {
       options: options,
       value: value,
       minOptionWidth: minOptionWidth,
+      pairedRows: pairedRows,
     );
     if (picked != null && picked.$1 != value) onChanged?.call(picked.$1);
   }
@@ -117,16 +129,16 @@ class OptionPicker<T> extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpacing.md,
-                right: AppSpacing.xs,
+              padding: EdgeInsets.only(
+                left: compact ? 8 : AppSpacing.md,
+                right: compact ? 4 : AppSpacing.xs,
               ),
               child: Row(
-                spacing: 6,
+                spacing: compact ? 3 : 6,
                 children: [
-                  if (selected?.color case final color?) _Dot(color: color),
-                  // 兩個按鈕並排時半寬；360 寬、字級 1.3 倍放得下 `Re:MASTER`。
-                  // 更窄時縮小一點，不截斷。
+                  if (selected?.color case final color?)
+                    _Dot(color: color, size: compact ? 8 : 10),
+                  // 放不下時縮小一點，不截斷。
                   Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -144,7 +156,7 @@ class OptionPicker<T> extends StatelessWidget {
                   ),
                   Icon(
                     Icons.expand_more,
-                    size: 20,
+                    size: compact ? 16 : 20,
                     color: enabled ? colors.textSecondary : colors.textMuted,
                   ),
                 ],
@@ -158,9 +170,10 @@ class OptionPicker<T> extends StatelessWidget {
 }
 
 class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
+  const _Dot({required this.color, this.size = 10});
 
   final Color color;
+  final double size;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -168,7 +181,7 @@ class _Dot extends StatelessWidget {
       color: color,
       borderRadius: BorderRadius.circular(3),
     ),
-    child: const SizedBox.square(dimension: 10),
+    child: SizedBox.square(dimension: size),
   );
 }
 
@@ -179,12 +192,14 @@ class _OptionSheet<T> extends StatelessWidget {
     required this.options,
     required this.value,
     required this.minOptionWidth,
+    required this.pairedRows,
   });
 
   final String title;
   final List<PickerOption<T>> options;
   final T value;
   final double minOptionWidth;
+  final List<List<PickerOption<T>>>? pairedRows;
 
   static const double _gap = AppSpacing.sm;
 
@@ -211,7 +226,7 @@ class _OptionSheet<T> extends StatelessWidget {
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
                   // TextScaler.scale 不收 infinity，先判斷。
-                  final columns = minOptionWidth.isFinite
+                  final columns = pairedRows == null && minOptionWidth.isFinite
                       ? math.max(
                           1,
                           ((width + _gap) /
@@ -231,8 +246,23 @@ class _OptionSheet<T> extends StatelessWidget {
                           child: _OptionTile<T>(
                             option: o,
                             selected: o.value == value,
-                            alignStart: columns == 1,
+                            alignStart: columns == 1 && pairedRows == null,
                           ),
+                        ),
+                      for (final row in pairedRows ?? const [])
+                        Row(
+                          spacing: _gap,
+                          children: [
+                            for (final o in row)
+                              Expanded(
+                                child: _OptionTile<T>(
+                                  option: o,
+                                  selected: o.value == value,
+                                  alignStart: false,
+                                ),
+                              ),
+                            if (row.length == 1) const Spacer(),
+                          ],
                         ),
                     ],
                   );

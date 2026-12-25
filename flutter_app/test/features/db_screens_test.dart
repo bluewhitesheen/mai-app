@@ -39,9 +39,11 @@ Future<void> _setSize(WidgetTester tester, Size size) async {
   addTearDown(tester.view.reset);
 }
 
-/// 選等級；[label] 是 `全部` 或 `Lv.13` 這種格式。
-Future<void> _tapLevel(WidgetTester tester, String label) =>
-    selectSongLevel(tester, label.replaceFirst('Lv.', ''));
+/// 選 MASTER 和等級；[label] 是 `全部` 或 `13` 這種格式。
+Future<void> _tapLevel(WidgetTester tester, String label) async {
+  await selectSongDifficulty(tester, 'MASTER');
+  await selectSongLevel(tester, label);
+}
 
 /// sample 目錄，但 TRUST 的 STD MASTER 國際版沒有定數（等級 13）
 CatalogImporter _trustWithoutConstant() {
@@ -109,7 +111,8 @@ void main() {
       gate.complete();
       await tester.pumpAndSettle();
       expect(find.text('載入歌曲資料…'), findsNothing);
-      // 預設 Lv.13+：國際版的等級，定數由高到低，同定數照歌曲 id
+      await _tapLevel(tester, '13+');
+      // 國際版的等級，定數由高到低，同定數照歌曲 id
       expect(_titles(tester), [
         'KNØCK ØUT!!',
         'CiRCLE CAMPAiGN',
@@ -137,7 +140,7 @@ void main() {
         _app(const SongsScreen(), importer: _trustWithoutConstant()),
       );
       await tester.pumpAndSettle();
-      await _tapLevel(tester, 'Lv.13');
+      await _tapLevel(tester, '13');
 
       // 13.4 → 13（換算 13.0）
       expect(_titles(tester), ['ワードワードワード', 'TRUST']);
@@ -196,7 +199,8 @@ void main() {
       ], region: NetRegion.intl);
       await tester.pumpWidget(_app(const SongsScreen(), db: db));
       await tester.pumpAndSettle();
-      await _tapLevel(tester, 'Lv.13');
+      await _tapLevel(tester, '13');
+      await showUnplayed(tester);
 
       final row = _row(tester, 'TRUST');
       expect(find.byType(SyncPrompt), findsNothing);
