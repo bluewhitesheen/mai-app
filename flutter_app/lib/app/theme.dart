@@ -104,10 +104,10 @@ class MaiColors extends ThemeExtension<MaiColors> {
     utage: _P.utage,
     heat: [
       Color(0xFF36355E),
-      Color(0xFF1F6B45),
-      Color(0xFF23934F),
-      Color(0xFF2FBF63),
-      Color(0xFF5EE58C),
+      Color(0x40FFD23F),
+      Color(0x80FFD23F),
+      Color(0xBFFFD23F),
+      Color(0xFFFFD23F),
     ],
     // 原型 ChartRow.tsx 的 jacketColors：曲繪佔位色塊，依曲名挑一個。
     jacket: [
@@ -209,7 +209,9 @@ class MaiColors extends ThemeExtension<MaiColors> {
   };
 
   /// 熱力圖第 [level] 級的顏色；超出範圍會夾到 0..4。
-  Color heatLevel(int level) => heat[level.clamp(0, heat.length - 1)];
+  /// 1 級以上是同一個黃色、不同的不透明度，蓋在 0 級的底色上。
+  Color heatLevel(int level) =>
+      Color.alphaBlend(heat[level.clamp(0, heat.length - 1)], heat.first);
 
   /// 曲繪佔位色：曲名各字碼位相加，對 [jacket] 取餘數（和原型一樣）。
   Color jacketFor(String title) {

@@ -94,7 +94,7 @@ const double _gap = 2;
 
 const _weekdays = ['日', '一', '二', '三', '四', '五', '六'];
 
-/// 左右兩個月曆：左邊上個月、右邊這個月。顏色越亮玩越多。
+/// 左右兩個月曆：左邊上個月、右邊這個月。黃色越不透明玩越多。
 class HeatmapGrid extends StatelessWidget {
   const HeatmapGrid({super.key, required this.heatmap});
 
@@ -189,9 +189,9 @@ class _DayCell extends StatelessWidget {
             style: AppText.caption
                 .merge(AppText.number)
                 .copyWith(
-                  // 亮綠底用深色字才看得清楚。
+                  // 黃色夠濃的底用深色字才看得清楚。
                   color: switch (level) {
-                    >= 3 => colors.bg,
+                    >= 2 => colors.bg,
                     > 0 => colors.text,
                     _ => colors.textMuted,
                   },
