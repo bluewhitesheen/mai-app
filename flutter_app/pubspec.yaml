@@ -76,6 +76,7 @@ flutter:
   # 內建的歌曲資料（tool/build_catalog.dart 產生，格式見 README「歌曲資料格式」）
   assets:
     - assets/catalog.json
+    - assets/arcades.json
     - assets/covers/
     # 日版 maimaidx.jp 沒送的中繼憑證，dio 連日版時多信任這張
     # （lib/data/net/net_tls.dart）。跟 android/app/src/main/res/raw/ 那份逐位元組相同。

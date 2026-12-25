@@ -3,11 +3,23 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/data/net/net_regions.dart';
+import 'package:mai_app/features/arcades/arcades_screen.dart';
 import 'package:mai_app/features/sync/net_login_screen.dart';
 
 import '../support/app_overrides.dart';
 
 void main() {
+  testWidgets('/arcades 在分頁 shell 外開啟附近機廳', (tester) async {
+    final router = createAppRouter(initialLocation: '/arcades');
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      withTestProviders(MaterialApp.router(routerConfig: router)),
+    );
+    await tester.pump();
+    expect(find.byType(ArcadesScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
   group('登入頁的區域參數', () {
     test('syncLoginFor 帶 region 名稱', () {
       expect(AppRoutes.syncLoginFor(NetRegion.jp), '/sync/login?region=jp');

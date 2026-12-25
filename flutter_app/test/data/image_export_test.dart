@@ -126,12 +126,16 @@ void main() {
       provider,
       contains(r'android:authorities="${applicationId}.images"'),
     );
-    // 不要求相簿或儲存空間的權限
+    // App 只宣告連線和附近機廳所需的權限。
     expect(
       RegExp(r'<uses-permission android:name="([^"]+)"')
           .allMatches(manifest)
           .map((m) => m[1]),
-      ['android.permission.INTERNET'],
+      [
+        'android.permission.INTERNET',
+        'android.permission.ACCESS_COARSE_LOCATION',
+        'android.permission.ACCESS_FINE_LOCATION',
+      ],
     );
   });
 }

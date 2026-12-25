@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/net/net_regions.dart';
 import '../domain/rating.dart';
+import '../features/arcades/arcades_screen.dart';
 import '../features/b50_image/b50_image_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/history/most_played_screen.dart';
@@ -34,6 +35,7 @@ abstract final class AppRoutes {
   static const history = '/history';
   static const mostPlayed = '/most-played';
   static const settings = '/settings';
+  static const arcades = '/arcades';
 
   /// 同步頁，在分頁 shell 外面，用 `context.push(AppRoutes.sync)` 開。
   static const sync = '/sync';
@@ -162,6 +164,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         path: AppRoutes.b50Image,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const B50ImageScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.arcades,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const ArcadesScreen(),
       ),
       GoRoute(
         path: AppRoutes.mostPlayed,

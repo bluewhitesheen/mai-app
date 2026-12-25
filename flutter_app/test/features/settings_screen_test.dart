@@ -4,11 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
+import 'package:mai_app/data/arcades/arcade.dart';
 import 'package:mai_app/data/net/net_regions.dart';
+import 'package:mai_app/features/arcades/arcades_screen.dart';
 import 'package:mai_app/features/settings/setting_row.dart';
 import 'package:mai_app/features/settings/settings_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
 import 'package:mai_app/main.dart';
+import 'package:mai_app/providers/arcades_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
 
 import '../support/app_overrides.dart';
@@ -34,10 +37,11 @@ const _rows = {
   '歌曲資料日期': '2026-12-11',
   '備份與還原': null,
   '清除本機資料': null,
+  '附近機廳': null,
 };
 
 void main() {
-  testWidgets('三組設定和各列都在；還沒做的標「之後」', (tester) async {
+  testWidgets('四組設定和各列都在；還沒做的標「之後」', (tester) async {
     tester.view.physicalSize = const Size(400, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -45,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('設定'), findsOneWidget);
-    for (final group in ['同步', '紀錄', '資料']) {
+    for (final group in ['同步', '紀錄', '資料', '機廳']) {
       expect(find.text(group), findsOneWidget);
     }
     for (final MapEntry(key: label, value: value) in _rows.entries) {
@@ -147,6 +151,43 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
+  testWidgets('從設定開啟附近機廳，上一頁回設定', (tester) async {
+    var loads = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...testAppOverrides(),
+          arcadesProvider.overrideWith((ref) async {
+            loads++;
+            return ArcadeCatalog(sourceDate: '2026-10-26', arcades: []);
+          }),
+        ],
+        child: const MaiApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('設定'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(loads, 0);
+    final entrance = find.text('附近機廳');
+    await tester.scrollUntilVisible(entrance, 200);
+    await tester.ensureVisible(entrance);
+    await tester.pumpAndSettle();
+    await tester.tap(entrance);
+    await tester.pumpAndSettle();
+    expect(find.byType(ArcadesScreen), findsOneWidget);
+    expect(loads, 1);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
   for (final scale in [1.0, 1.3]) {
     testWidgets('360x640、字級 $scale 倍不溢出（捲到底）', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
@@ -160,9 +201,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
-      expect(find.text('清除本機資料'), findsOneWidget);
+      expect(find.text('附近機廳'), findsOneWidget);
       // 值沒被截斷
       for (final v in ['國際版', '逐首抓取', '30 分鐘']) {
+        await tester.scrollUntilVisible(find.text(v), -200);
         final p = tester.renderObject<RenderParagraph>(find.text(v));
         expect(p.didExceedMaxLines, isFalse, reason: v);
       }

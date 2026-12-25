@@ -13,7 +13,7 @@ import '../../providers/play_settings_provider.dart';
 import '../../widgets/widgets.dart';
 import 'setting_row.dart';
 
-/// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料三組。
+/// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料、機廳四組。
 ///
 /// 「伺服器」切換正在看的區域（跟首頁滑卡片一樣）；「登入並同步」進 `/sync`；「補抓遊玩
 /// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；「紀錄」組的設定兩區共用。
@@ -85,6 +85,15 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SettingRow.comingSoon(label: '備份與還原'),
             const SettingRow.comingSoon(label: '清除本機資料'),
+          ],
+        ),
+        _Group(
+          title: '機廳',
+          rows: [
+            SettingRow(
+              label: '附近機廳',
+              onTap: () => context.push(AppRoutes.arcades),
+            ),
           ],
         ),
         Text(

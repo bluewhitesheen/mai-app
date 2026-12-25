@@ -147,6 +147,20 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 - 一般歌曲目前只有 `Link`（maimai）與 `Link（niconico＆ボーカロイド）`。
 - 最後所有 id 一起檢查，撞號就轉檔失敗。
 
+## 更新機廳資料
+
+在 `flutter_app/` 執行，將 `<JP-maimai-Net>` 換成來源專案的路徑：
+
+```bash
+dart run tool/build_arcades.dart <JP-maimai-Net> [--out assets/arcades.json]
+```
+
+工具讀取 `data/arcades.csv` 和 `data/data_date.txt`，依來源順序產生 `assets/arcades.json`。相同輸入會產生相同檔案。營業時間不收：一部分來自 Google，條款不允許長期存放，而且用 Google 地圖打開就看得到最新的。
+
+座標、地址修正與歇業名單維護在 `tool/src/arcade_overrides.dart`，以詳細連結的 sid 為鍵。轉檔會警告並略過座標無效或超出範圍的店，也會警告來源已找不到的人工修正 sid。台灣地址判斷不出縣市時會停止，請先核對來源地址。
+
+轉檔後檢查輸出的間數與警告，執行 `flutter test test/tool/build_arcades_test.dart test/data/arcades`。重新建置 app 後，使用者可在「設定 → 機廳 → 附近機廳」查看新資料。
+
 ## 目錄
 
 ```
