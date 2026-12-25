@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/net/net_collection.dart';
 import '../data/net/net_player_parser.dart';
 import '../data/net/net_regions.dart';
 import '../data/net/player_images.dart';
@@ -9,7 +10,7 @@ final playerImageStoreProvider = Provider<PlayerImageStore>(
   (ref) => FilePlayerImageStore(),
 );
 
-/// 某一區存在本機的大頭貼、段位、Rating 框。
+/// 某一區存在本機的官方圖片。
 final playerImagesProvider = FutureProvider.family<PlayerImages, NetRegion>(
   (ref, region) => ref.watch(playerImageStoreProvider).load(region),
   retry: (_, _) => null,
@@ -25,6 +26,22 @@ Future<void> updatePlayerImages(
 ) async {
   final store = container.read(playerImageStoreProvider);
   await store.update(region, player);
+  _reload(container, region);
+}
+
+/// 同 [updatePlayerImages]，更新名牌或 Frame。
+Future<void> updateCollectionImage(
+  ProviderContainer container,
+  NetRegion region,
+  NetCollectionKind kind,
+  String src,
+) async {
+  final store = container.read(playerImageStoreProvider);
+  await store.updateCollection(region, kind, src);
+  _reload(container, region);
+}
+
+void _reload(ProviderContainer container, NetRegion region) {
   try {
     container.invalidate(playerImagesProvider(region));
   } on StateError {

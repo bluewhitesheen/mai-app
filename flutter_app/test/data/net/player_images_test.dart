@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
@@ -132,6 +133,38 @@ void main() {
     expect(images.courseRank, isNull);
     expect(images.icon, isNotNull);
     expect(requested, hasLength(3));
+  });
+
+  test('稱號底條照稀有度抓；沒看過的稀有度不抓', () async {
+    await store.update(
+      region,
+      const NetPlayer(name: 'P', rating: 1, titleRarity: 'Gold'),
+    );
+    expect(requested, ['$_base/trophy_gold.png']);
+    expect(
+      text((await store.load(region)).titleBase),
+      endsWith('trophy_gold.png'),
+    );
+    await store.update(
+      region,
+      const NetPlayer(name: 'P', rating: 1, titleRarity: 'New'),
+    );
+    expect(requested, hasLength(1));
+    expect((await store.load(region)).titleBase, isNull);
+  });
+
+  test('名牌、Frame 分開更新，抓玩家資料時不會刪掉', () async {
+    for (final (kind, src) in [
+      (NetCollectionKind.nameplate, '$_base/NamePlate/n.png'),
+      (NetCollectionKind.frame, '$_base/Frame/f.png'),
+    ]) {
+      await store.updateCollection(region, kind, src);
+    }
+    await store.update(region, _player());
+    final images = await store.load(region);
+    expect(text(images.nameplate), endsWith('NamePlate/n.png'));
+    expect(text(images.frame), endsWith('Frame/f.png'));
+    expect(text(images.icon), endsWith('aaaa.png'));
   });
 
   test('連續更新照順序做，最後的算數', () async {

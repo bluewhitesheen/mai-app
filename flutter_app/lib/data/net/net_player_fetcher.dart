@@ -1,12 +1,13 @@
-/// 用登入 session 抓玩家資料（名稱、Rating 等）。
+/// 用登入 session 抓玩家資料（名稱、Rating 等）和使用中的名牌、Frame。
 ///
-/// 只抓會員首頁 `/maimai-mobile/home/` 一次，不重試。日版實機確認首頁就有
+/// 玩家資料只抓會員首頁 `/maimai-mobile/home/` 一次，不重試。日版實機確認首頁就有
 /// 玩家名稱和 Rating（2026-12-23）。
 library;
 
 import 'package:flutter/services.dart';
 
 import 'net_client.dart';
+import 'net_collection.dart';
 import 'net_login.dart';
 import 'net_player_parser.dart';
 import 'net_session.dart';
@@ -19,6 +20,12 @@ const String netHomePagePath = '$netHomePath/';
 abstract interface class NetPlayerFetcher {
   /// 失敗丟 [NetFetchException]。
   Future<NetPlayer> fetchPlayer(NetSession session);
+
+  /// 使用中的名牌或 Frame 的圖片網址。抓一頁；失敗丟 [NetFetchException]。
+  Future<String> fetchCollectionImage(
+    NetSession session,
+    NetCollectionKind kind,
+  );
 }
 
 /// 正式的實作：dio（[NetClient]）＋ [parseNetPlayer]。
@@ -36,21 +43,37 @@ class HttpNetPlayerFetcher implements NetPlayerFetcher {
       NetClient.forSession(session, extraPem: extraPem);
 
   @override
-  Future<NetPlayer> fetchPlayer(NetSession session) async {
+  Future<NetPlayer> fetchPlayer(NetSession session) =>
+      _fetch(session, netHomePagePath, NetPageKind.player, parseNetPlayer);
+
+  @override
+  Future<String> fetchCollectionImage(
+    NetSession session,
+    NetCollectionKind kind,
+  ) => _fetch(
+    session,
+    kind.path,
+    NetPageKind.collection,
+    (html) => parseCollectionImage(html, kind),
+  );
+
+  Future<T> _fetch<T>(
+    NetSession session,
+    String path,
+    NetPageKind page,
+    T Function(String html) parse,
+  ) async {
     final asset = netExtraTrustAsset(session.region);
     final extraPem = asset == null
         ? null
         : (await (bundle ?? rootBundle).load(asset)).buffer.asUint8List();
     final client = _clientFor(session, extraPem);
     try {
-      final home = await client.getPage(netHomePagePath);
+      final html = (await client.getPage(path)).html;
       try {
-        return parseNetPlayer(home.html);
+        return parse(html);
       } on FormatException {
-        throw const NetFetchException(
-          NetFetchErrorKind.parse,
-          page: NetPageKind.player,
-        );
+        throw NetFetchException(NetFetchErrorKind.parse, page: page);
       }
     } finally {
       client.close();

@@ -221,7 +221,6 @@ class _RegionCardState extends ConsumerState<_RegionCard> {
       return _syncPrompt(region, widget.onSync);
     }
     return PlayerCard(
-      region: region,
       player: d.player,
       b50: _b50Of(d),
       images:

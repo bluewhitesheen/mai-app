@@ -1,6 +1,6 @@
-/// 玩家卡用的官方圖片：大頭貼、段位、Rating 框。
+/// 玩家卡用的官方圖片：大頭貼、段位、階級、Rating 框、稱號底條、名牌、Frame。
 ///
-/// 圖片網址由會員首頁讀出來（[NetPlayer]），下載後存在
+/// 圖片網址由會員首頁（[NetPlayer]）和收藏品頁（`net_collection.dart`）讀出來，下載後存在
 /// `<app 支援資料夾>/player_images/<區域>/`，離線也能顯示。每種圖只留目前這一張，
 /// 檔名含官方檔名和版本，所以檔案在就是下載過了，不會重抓。
 ///
@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'net_collection.dart';
 import 'net_player_parser.dart';
 import 'net_regions.dart';
 import 'net_tls.dart';
@@ -23,27 +24,49 @@ import 'net_tls.dart';
 /// 存在本機的圖（PNG）；沒有的是 null。
 @immutable
 class PlayerImages {
-  const PlayerImages({this.icon, this.courseRank, this.ratingBase});
+  const PlayerImages({
+    this.icon,
+    this.courseRank,
+    this.classRank,
+    this.ratingBase,
+    this.titleBase,
+    this.nameplate,
+    this.frame,
+  });
 
   static const none = PlayerImages();
 
   final Uint8List? icon;
   final Uint8List? courseRank;
+  final Uint8List? classRank;
   final Uint8List? ratingBase;
+
+  /// 稱號的底條，顏色照稀有度。
+  final Uint8List? titleBase;
+  final Uint8List? nameplate;
+  final Uint8List? frame;
 }
 
-/// 圖片的儲存（測試時換成假的）。兩個方法都不丟例外：少了圖片只是不顯示。
+/// 圖片的儲存（測試時換成假的）。都不丟例外：少了圖片只是不顯示。
 abstract interface class PlayerImageStore {
   Future<PlayerImages> load(NetRegion region);
 
   /// 把 [region] 的圖換成 [player] 這一份。下載失敗的留著舊圖，頁面上沒有的刪掉。
+  /// 名牌和 Frame 不在首頁上，不會動到。
   Future<void> update(NetRegion region, NetPlayer player);
+
+  /// 把 [region] 的名牌或 Frame 換成 [src]。下載失敗的留著舊圖。
+  Future<void> updateCollection(
+    NetRegion region,
+    NetCollectionKind kind,
+    String src,
+  );
 }
 
 /// 下載一張圖；失敗就丟例外。
 typedef PlayerImageDownload = Future<Uint8List> Function(NetRegion, Uri);
 
-/// 一張圖最大多少。實際約 20～30 KB。
+/// 一張圖最大多少。實際約 2～100 KB。
 const int playerImageMaxBytes = 1024 * 1024;
 
 /// 一張圖最多等多久。
@@ -66,6 +89,16 @@ Uri? playerImageUri(NetRegion region, String? src) {
       uri.path.startsWith(_pathPrefix) &&
       uri.path.endsWith('.png');
   return ok ? uri : null;
+}
+
+const _titleRarities = {'normal', 'bronze', 'silver', 'gold', 'rainbow'};
+
+/// 稱號底條的圖片（官方 CSS 的 `.trophy_<稀有度>` 用的那張）；沒看過的稀有度是 null。
+String? titleBaseImagePath(String? rarity) {
+  final name = rarity?.toLowerCase();
+  return _titleRarities.contains(name)
+      ? '${_pathPrefix}trophy_$name.png'
+      : null;
 }
 
 /// 正式的實作。
@@ -101,7 +134,11 @@ class FilePlayerImageStore implements PlayerImageStore {
       return PlayerImages(
         icon: await read(_Kind.icon),
         courseRank: await read(_Kind.course),
+        classRank: await read(_Kind.classRank),
         ratingBase: await read(_Kind.rating),
+        titleBase: await read(_Kind.title),
+        nameplate: await read(_Kind.nameplate),
+        frame: await read(_Kind.frame),
       );
     } catch (e) {
       debugPrint('[images] cannot load: ${e.runtimeType}');
@@ -110,15 +147,34 @@ class FilePlayerImageStore implements PlayerImageStore {
   }
 
   @override
-  Future<void> update(NetRegion region, NetPlayer player) =>
-      _last = _last.then((_) => _update(region, player));
+  Future<void> update(NetRegion region, NetPlayer player) => _enqueue(region, [
+    (_Kind.icon, player.iconUrl),
+    (_Kind.course, player.courseRankImageUrl),
+    (_Kind.classRank, player.classRankImageUrl),
+    (_Kind.rating, player.ratingBaseImageUrl),
+    (_Kind.title, titleBaseImagePath(player.titleRarity)),
+  ]);
 
-  Future<void> _update(NetRegion region, NetPlayer player) async {
-    for (final (kind, src) in [
-      (_Kind.icon, player.iconUrl),
-      (_Kind.course, player.courseRankImageUrl),
-      (_Kind.rating, player.ratingBaseImageUrl),
-    ]) {
+  @override
+  Future<void> updateCollection(
+    NetRegion region,
+    NetCollectionKind kind,
+    String src,
+  ) => _enqueue(region, [
+    (
+      switch (kind) {
+        NetCollectionKind.nameplate => _Kind.nameplate,
+        NetCollectionKind.frame => _Kind.frame,
+      },
+      src,
+    ),
+  ]);
+
+  Future<void> _enqueue(NetRegion region, List<(_Kind, String?)> images) =>
+      _last = _last.then((_) => _update(region, images));
+
+  Future<void> _update(NetRegion region, List<(_Kind, String?)> images) async {
+    for (final (kind, src) in images) {
       try {
         await _updateOne(await _directory(region), region, kind, src);
       } catch (e) {
@@ -170,7 +226,11 @@ class FilePlayerImageStore implements PlayerImageStore {
 enum _Kind {
   icon,
   course,
-  rating;
+  classRank,
+  rating,
+  title,
+  nameplate,
+  frame;
 
   bool owns(String fileName) => fileName.startsWith('${name}_');
 

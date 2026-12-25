@@ -47,7 +47,7 @@ void main() {
 
   final b50 = computeB50(mock.bestRecords);
 
-  testWidgets('首頁顯示玩家名稱、稱號、Rating 與新曲／舊曲', (tester) async {
+  testWidgets('首頁顯示玩家名稱、稱號、Rating', (tester) async {
     await tester.pumpWidget(_wrap(mockHomeScreen()));
     await tester.pumpAndSettle();
 
@@ -55,7 +55,6 @@ void main() {
     expect(find.text(mock.player.name), findsOneWidget);
     expect(find.text(mock.player.title!), findsOneWidget);
     expect(find.text('${b50.total}'), findsOneWidget);
-    expect(find.text('新曲 ${b50.newTotal}\n舊曲 ${b50.oldTotal}'), findsOneWidget);
     expect(find.text('AP 以上'), findsNothing);
     expect(find.text('SSS 以上 · MAS'), findsNothing);
     expect(find.textContaining('上次同步'), findsNothing);
@@ -102,7 +101,15 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final png = samplePng();
     final store = FakePlayerImageStore(
-      PlayerImages(icon: png, courseRank: png, ratingBase: png),
+      PlayerImages(
+        icon: png,
+        courseRank: png,
+        classRank: png,
+        ratingBase: png,
+        titleBase: png,
+        nameplate: png,
+        frame: png,
+      ),
     );
     await tester.pumpWidget(_wrap(mockHomeScreen(images: store)));
     await tester.pumpAndSettle();
@@ -115,18 +122,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('DX Rating ${b50.total}'), findsOneWidget);
     expect(find.bySemanticsLabel('段位'), findsOneWidget);
+    expect(find.bySemanticsLabel('階級'), findsOneWidget);
+    expect(find.text(mock.player.name), findsOneWidget);
+    expect(find.text(mock.player.title!), findsOneWidget);
     expect(find.text('${b50.total}'), findsNothing);
     expect(
       find.text(String.fromCharCode(mock.player.name.runes.first)),
       findsNothing,
     );
-    expect(find.text('新曲 ${b50.newTotal}\n舊曲 ${b50.oldTotal}'), findsOneWidget);
   });
 
   testWidgets('官方圖片壞掉：回到原本的樣子', (tester) async {
     final broken = Uint8List.fromList([1, 2, 3]);
     final store = FakePlayerImageStore(
-      PlayerImages(icon: broken, courseRank: broken, ratingBase: broken),
+      PlayerImages(
+        icon: broken,
+        courseRank: broken,
+        classRank: broken,
+        ratingBase: broken,
+        titleBase: broken,
+        nameplate: broken,
+        frame: broken,
+      ),
     );
     await tester.pumpWidget(_wrap(mockHomeScreen(images: store)));
     for (var i = 0; i < 5; i++) {

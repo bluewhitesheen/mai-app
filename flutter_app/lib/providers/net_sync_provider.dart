@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/net/net_client.dart';
+import '../data/net/net_collection.dart';
 import '../data/net/net_player_parser.dart';
 import '../data/net/net_records_fetcher.dart';
 import '../data/net/net_regions.dart';
+import '../data/net/net_session.dart';
 import 'import_provider.dart';
 import 'net_job_provider.dart';
 import 'net_play_details_provider.dart';
@@ -11,12 +14,13 @@ import 'net_play_stats_provider.dart';
 import 'net_player_provider.dart';
 import 'net_records_provider.dart';
 import 'net_session_provider.dart';
+import 'player_images_provider.dart';
 import 'screen_provider.dart';
 
 export 'net_job_provider.dart' show netSyncWaitProvider;
 
 /// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。最後補的單次明細、
-/// 遊玩次數不算。
+/// 名牌和 Frame、遊玩次數不算。
 final int netSyncPageCount = netAllRecordPages.length + 2;
 
 /// 某一區的「同步」：整個流程還在跑就是 true。
@@ -24,7 +28,8 @@ final int netSyncPageCount = netAllRecordPages.length + 2;
 /// 先抓玩家資料（[netPlayerProvider]），隔 [netRecordPageInterval] 再抓成績
 /// （[netRecordsProvider]，存好後接著抓最近遊玩紀錄）。先抓玩家資料，Rating 快照
 /// 才帶得到這次的官方 Rating。都存好之後，先抓新遊玩的明細（[netPlayDetailsProvider]，
-/// 官方只留最近 50 筆，所以排在前面），最後補遊玩次數（[netPlayStatsProvider]，最多
+/// 官方只留最近 50 筆，所以排在前面），再更新名牌和 Frame 的圖（失敗就用舊的），
+/// 最後補遊玩次數（[netPlayStatsProvider]，最多
 /// 3 分鐘，可以停），它失敗不影響前面的結果。各段的進度和結果看各自的 provider。這一區換 session
 /// （清除、重新登入）就回到 false，後面的也不再抓；切換卡片、登入另一區不受影響。
 final netSyncProvider =
@@ -81,6 +86,8 @@ class NetSyncNotifier extends Notifier<bool> {
               detailError.kind != NetFetchErrorKind.parse)) {
         return;
       }
+      await _updateCollection(session, stale);
+      if (stale()) return;
       await ref
           .read(netPlayStatsProvider(region).notifier)
           .fetchAfterSync(
@@ -91,6 +98,28 @@ class NetSyncNotifier extends Notifier<bool> {
       keepScreenOn(false);
       jobs.end(job);
       if (!stale()) state = false;
+    }
+  }
+
+  /// 更新使用中的名牌和 Frame。只是裝飾，抓不到就留著舊的，不影響同步結果。
+  Future<void> _updateCollection(
+    NetSession session,
+    bool Function() stale,
+  ) async {
+    final container = ref.container;
+    for (final kind in NetCollectionKind.values) {
+      await ref.read(netSyncWaitProvider)(netRecordPageInterval);
+      if (stale()) return;
+      try {
+        final src = await ref
+            .read(netPlayerFetcherProvider)
+            .fetchCollectionImage(session, kind);
+        if (stale()) return;
+        await updateCollectionImage(container, region, kind, src);
+      } catch (e) {
+        debugPrint('[sync] ${kind.name} not updated: ${e.runtimeType}');
+      }
+      if (stale()) return;
     }
   }
 

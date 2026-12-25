@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/data/db/app_database.dart';
+import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
@@ -50,6 +51,15 @@ class FakePlayerImageStore implements PlayerImageStore {
   @override
   Future<void> update(NetRegion region, NetPlayer player) async =>
       updated.add((region, player));
+
+  final collections = <(NetRegion, NetCollectionKind, String)>[];
+
+  @override
+  Future<void> updateCollection(
+    NetRegion region,
+    NetCollectionKind kind,
+    String src,
+  ) async => collections.add((region, kind, src));
 }
 
 /// 給 [ProviderScope.overrides]：資料庫換成 [db]（沒給就開新的記憶體資料庫，

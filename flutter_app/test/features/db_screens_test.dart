@@ -342,7 +342,6 @@ void main() {
       await tester.pumpWidget(_app(const HomeScreen(), db: db));
       await tester.pumpAndSettle();
       expect(find.text('テスト'), findsOneWidget);
-      expect(find.text('DX RATING（官方）'), findsOneWidget);
       expect(find.text('12345'), findsOneWidget);
       expect(find.text('還沒同步成績'), findsNothing);
       expect(find.text('還沒有國際版的成績'), findsOneWidget);

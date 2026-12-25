@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:mai_app/data/net/net_collection.dart';
+import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/db/records_dao.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
@@ -14,7 +16,6 @@ import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/home/heatmap_card.dart';
 import 'package:mai_app/features/home/home_screen.dart';
 import 'package:mai_app/features/home/latest_play_day_card.dart';
-import 'package:mai_app/features/home/player_card.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
@@ -29,6 +30,12 @@ import '../support/app_overrides.dart';
 
 /// 不會回來的玩家資料，讓同步一直停在第一頁。
 class _NeverFetcher implements NetPlayerFetcher {
+  @override
+  Future<String> fetchCollectionImage(
+    NetSession session,
+    NetCollectionKind kind,
+  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+
   @override
   Future<NetPlayer> fetchPlayer(NetSession session) => Future.any(const []);
 }
@@ -156,14 +163,6 @@ void main() {
     expect(expectConsistent(tester), NetRegion.jp);
     expect(find.text('JAPAN').hitTestable(), findsOneWidget);
     expect(find.text('INTL').hitTestable(), findsNothing);
-    // 卡片上標示區域
-    expect(
-      find.descendant(
-        of: find.widgetWithText(PlayerCard, 'JAPAN'),
-        matching: find.widgetWithText(Pill, '日版'),
-      ),
-      findsOneWidget,
-    );
 
     for (final region in NetRegion.values.reversed) {
       await openTab(tester, '首頁');

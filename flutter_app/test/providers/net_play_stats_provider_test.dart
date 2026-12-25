@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
@@ -30,6 +31,21 @@ import '../support/fake_playlog_fetcher.dart';
 import '../support/net_pages.dart';
 
 class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
+  @override
+  Future<String> fetchCollectionImage(
+    NetSession session,
+    NetCollectionKind kind,
+  ) async {
+    collections.add(kind);
+    if (failedCollections.contains(kind)) {
+      throw const NetFetchException(NetFetchErrorKind.parse);
+    }
+    return '/${kind.name}.png';
+  }
+
+  final collections = <NetCollectionKind>[];
+  final failedCollections = <NetCollectionKind>{};
+
   List<NetRecord> masters = const [];
 
   @override
@@ -61,6 +77,7 @@ void main() {
   late FakePlaylogFetcher playlog;
   late List<bool> screen;
   late ProviderContainer c;
+  late FakePlayerImageStore images;
 
   setUp(() {
     db = openTestDatabase();
@@ -69,9 +86,10 @@ void main() {
     fetcher = _Fetcher();
     playlog = FakePlaylogFetcher();
     screen = [];
+    images = FakePlayerImageStore();
     c = ProviderContainer(
       overrides: [
-        ...testAppOverrides(db: db),
+        ...testAppOverrides(db: db, images: images),
         netPlayerFetcherProvider.overrideWithValue(fetcher),
         netRecordsFetcherProvider.overrideWithValue(fetcher),
         netPlaylogFetcherProvider.overrideWithValue(playlog),
@@ -140,6 +158,21 @@ void main() {
       expect(c.read(netJobProvider), isNull);
       expect(c.read(netSyncProvider(intl)), isFalse);
       expect(screen, [true, false]);
+    });
+
+    test('名牌、Frame 在遊玩次數之前更新；抓不到一張不影響其他的', () async {
+      login(intl);
+      serve(rows);
+      fetcher.failedCollections.add(NetCollectionKind.nameplate);
+      site.detail = (_) async {
+        expect(images.collections, [
+          (intl, NetCollectionKind.frame, '/frame.png'),
+        ]);
+        return null;
+      };
+      await sync();
+      expect(fetcher.collections, NetCollectionKind.values);
+      expect(state()!.result!.stop, PlayStatsStop.finished);
     });
 
     test('再同步：沒玩的不重抓；成績變了的重抓；這次沒跑到的下次還記得', () async {

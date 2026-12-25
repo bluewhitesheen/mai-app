@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mai_app/data/net/net_client.dart';
+import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
@@ -45,6 +46,32 @@ void main() {
     expect(p.rating, 12345);
     expect([for (final r in adapter.requests) r.uri.path], [netHomePagePath]);
     expect(adapter.closed, isTrue);
+  });
+
+  test('收藏品頁：只抓那一頁；讀不出來是解析失敗', () async {
+    const kind = NetCollectionKind.frame;
+    final f = fetcher([
+      const FakeNetResponse(
+        200,
+        body:
+            '<div class="collection_setting_block">'
+            '<img src="/maimai-mobile/img/Frame/a.png"></div>',
+      ),
+    ]);
+    expect(
+      await f.fetchCollectionImage(_session(NetRegion.jp), kind),
+      '/maimai-mobile/img/Frame/a.png',
+    );
+    expect([for (final r in adapter.requests) r.uri.path], [kind.path]);
+    await expectLater(
+      fetcher([const FakeNetResponse(200, body: '<p></p>')])
+          .fetchCollectionImage(_session(NetRegion.jp), kind),
+      throwsA(
+        isA<NetFetchException>()
+            .having((e) => e.kind, 'kind', NetFetchErrorKind.parse)
+            .having((e) => e.page, 'page', NetPageKind.collection),
+      ),
+    );
   });
 
   test('首頁讀不出來：解析失敗，不再抓別頁', () async {
