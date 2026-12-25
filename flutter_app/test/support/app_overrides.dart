@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/data/db/app_database.dart';
+import 'package:mai_app/data/net/cover_store.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
+import 'package:mai_app/providers/cover_provider.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
@@ -58,12 +60,27 @@ class FakePlayerImageStore implements PlayerImageStore {
       frames.add((region, src));
 }
 
+/// 不連網的封面：[files] 是 `imageName` → 檔案，沒有的就是沒有封面。
+class FakeCoverStore implements CoverStore {
+  FakeCoverStore([this.files = const {}]);
+
+  final Map<String, File> files;
+
+  @override
+  File? cached(String imageName) => files[imageName];
+
+  @override
+  CoverRequest request(String imageName) =>
+      CoverRequest(Future.value(files[imageName]));
+}
+
 /// 給 [ProviderScope.overrides]：資料庫換成 [db]（沒給就開新的記憶體資料庫，
 /// scope 拆掉時關掉），匯入換成 [importer]（預設 [fixtureImporter]）。
 List<Override> testAppOverrides({
   AppDatabase? db,
   CatalogImporter? importer,
   PlayerImageStore? images,
+  CoverStore? covers,
 }) => [
   appDatabaseProvider.overrideWith((ref) {
     if (db != null) return db;
@@ -72,6 +89,7 @@ List<Override> testAppOverrides({
     return memory;
   }),
   playerImageStoreProvider.overrideWithValue(images ?? FakePlayerImageStore()),
+  coverStoreProvider.overrideWithValue(covers ?? FakeCoverStore()),
   catalogImporterProvider.overrideWithValue(importer ?? fixtureImporter()),
 ];
 

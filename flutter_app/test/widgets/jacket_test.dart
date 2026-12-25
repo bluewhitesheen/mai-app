@@ -1,59 +1,84 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/app/theme.dart';
-import 'package:mai_app/data/songs/bundled_covers.dart';
+import 'package:mai_app/data/net/cover_store.dart';
+import 'package:mai_app/providers/cover_provider.dart';
 import 'package:mai_app/widgets/jacket.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/image_fixture.dart';
 
+/// 測試自己決定每張封面什麼時候下載好。
+class _Store implements CoverStore {
+  final ready = <String, File>{};
+  final requests = <String, Completer<File?>>{};
+  final cancelled = <String>[];
+
+  @override
+  File? cached(String imageName) => ready[imageName];
+
+  @override
+  CoverRequest request(String imageName) => CoverRequest(
+    (requests[imageName] = Completer()).future,
+    () => cancelled.add(imageName),
+  );
+}
+
 void main() {
   const first = 'first.png', second = 'second.png';
+  late Directory dir;
+  late _Store store;
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('mai_jacket');
+    store = _Store();
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
   Finder photo() => find.byWidgetPredicate(
     (widget) => widget is RawImage && widget.image != null,
   );
 
-  Widget app(String? name, AssetBundle bundle) => MaterialApp(
-    theme: buildMaiTheme(),
-    home: const SizedBox.shrink(),
-    builder: (context, _) => DefaultAssetBundle(
-      bundle: bundle,
-      child: Center(
+  Widget app(String? name) => ProviderScope(
+    overrides: [coverStoreProvider.overrideWithValue(store)],
+    child: MaterialApp(
+      theme: buildMaiTheme(),
+      home: const SizedBox.shrink(),
+      builder: (context, _) => Center(
         child: Jacket(title: '歌曲', imageName: name, size: 24),
       ),
     ),
   );
 
-  testWidgets('第一幀前是色塊，封面依顯示大小解碼，換圖時不留舊圖', (tester) async {
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final semantics = tester.ensureSemantics();
-    final data = (await tester.runAsync(largeTestImage))!;
-    final next = Completer<ByteData>();
-    final bundle = TestImageBundle((key) {
-      if (key == coverAsset(first)) return Future.value(data);
-      if (key == coverAsset(second)) return next.future;
-      throw StateError('預期直接載入封面 asset');
-    });
-
-    await tester.pumpWidget(app(first, bundle));
-    expect(find.text('歌'), findsOneWidget);
-    final hasInitialSemantics = find
-        .bySemanticsLabel('歌')
-        .evaluate()
-        .isNotEmpty;
-    semantics.dispose();
-    expect(hasInitialSemantics, isFalse);
-    expect(tester.getSize(find.byType(Jacket)), const Size.square(24));
-
-    for (var i = 0; i < 100 && photo().evaluate().isEmpty; i++) {
+  Future<void> settleImage(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
       await tester.pump();
     }
+  }
+
+  Future<File> cover(WidgetTester tester, String name) async {
+    final data = (await tester.runAsync(largeTestImage))!;
+    return File('${dir.path}/$name')
+      ..writeAsBytesSync(data.buffer.asUint8List());
+  }
+
+  testWidgets('下載好之前是色塊，封面依顯示大小解碼，換圖時不留舊圖', (tester) async {
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final file = await cover(tester, first);
+
+    await tester.pumpWidget(app(first));
+    expect(find.text('歌'), findsOneWidget);
+    expect(find.bySemanticsLabel('歌'), findsNothing);
+    expect(tester.getSize(find.byType(Jacket)), const Size.square(24));
+
+    store.requests[first]!.complete(file);
+    await settleImage(tester);
     expect(tester.widget<RawImage>(photo()).image!.width, 48);
     expect(tester.getSize(find.byType(Jacket)), const Size.square(24));
     expect(
@@ -61,38 +86,46 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.pumpWidget(app(second, bundle));
+    await tester.pumpWidget(app(second));
     expect(photo(), findsNothing);
     expect(find.text('歌'), findsOneWidget);
-    next.completeError(StateError('缺圖'));
+    store.requests[second]!.complete(null);
     await tester.pumpAndSettle();
     expect(find.text('歌'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('無檔名時直接顯示色塊', (tester) async {
-    final bundle = TestImageBundle((_) => throw StateError('不應讀取 asset'));
-    await tester.pumpWidget(app(null, bundle));
+  testWidgets('下載過的直接顯示，不再要一次', (tester) async {
+    store.ready[first] = await cover(tester, first);
+    await tester.pumpWidget(app(first));
+    await settleImage(tester);
+    expect(photo(), findsOneWidget);
+    expect(store.requests, isEmpty);
+  });
+
+  testWidgets('捲走或換歌就取消；晚到的結果不會蓋掉新的', (tester) async {
+    final file = await cover(tester, first);
+    await tester.pumpWidget(app(first));
+    await tester.pumpWidget(app(second));
+    expect(store.cancelled, [first]);
+    store.requests[first]!.complete(file);
+    await settleImage(tester);
+    expect(photo(), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    expect(store.cancelled, [first, second]);
+  });
+
+  testWidgets('無檔名時直接顯示色塊，不要封面', (tester) async {
+    await tester.pumpWidget(app(null));
     expect(find.text('歌'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+    expect(store.requests, isEmpty);
   });
 
   testWidgets('封面壞掉時顯示色塊', (tester) async {
-    final bundle = TestImageBundle((_) async => ByteData(12));
-    await tester.pumpWidget(app(first, bundle));
-    final widget = tester.widget<Image>(find.byType(Image));
-    final stream = widget.image.resolve(ImageConfiguration(bundle: bundle));
-    final failed = Completer<void>();
-    final listener = ImageStreamListener(
-      (image, _) => image.dispose(),
-      onError: (_, _) => failed.complete(),
-    );
-    stream.addListener(listener);
-    addTearDown(() => stream.removeListener(listener));
-    await tester.runAsync(
-      () => failed.future.timeout(const Duration(seconds: 3)),
-    );
-    await tester.pumpAndSettle();
+    store.ready[first] = File('${dir.path}/broken.png')
+      ..writeAsBytesSync(List.filled(12, 0));
+    await tester.pumpWidget(app(first));
+    await settleImage(tester);
     expect(find.text('歌'), findsOneWidget);
     expect(photo(), findsNothing);
     expect(tester.takeException(), isNull);

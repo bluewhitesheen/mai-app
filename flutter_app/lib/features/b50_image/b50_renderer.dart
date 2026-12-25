@@ -1,38 +1,43 @@
 /// 產生 B50 圖片：等封面、離屏畫圖、轉成 PNG（T23）。
 library;
 
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/services.dart';
 
+import '../../data/net/cover_store.dart';
 import '../../data/net/net_regions.dart';
-import '../../data/songs/bundled_covers.dart';
 import 'b50_painter.dart';
 
-/// 缺少或無法解碼的封面不列入結果，由呼叫端畫色塊。
+/// 沒下載過的封面會先下載（一次一張）。缺少或無法解碼的不列入結果，由呼叫端畫色塊。
 /// 回傳的圖由呼叫端 dispose。
+///
+/// 每張開始前呼叫 [onProgress]（從 0 起算）；[isCancelled] 回 true 就不再往下。
 Future<Map<String, ui.Image>> loadB50Covers(
-  Set<String> imageNames, {
-  AssetBundle? bundle,
+  Set<String> imageNames,
+  CoverStore store, {
+  void Function(int index)? onProgress,
+  bool Function()? isCancelled,
 }) async {
-  final assets = bundle ?? rootBundle;
   final covers = <String, ui.Image>{};
   // 避免同時解碼多張原圖，拉高記憶體尖峰。
-  for (final name in imageNames) {
-    final image = await _decodeCover(assets, name);
+  for (final (i, name) in imageNames.indexed) {
+    if (isCancelled?.call() ?? false) break;
+    onProgress?.call(i);
+    final file = store.cached(name) ?? await store.request(name).file;
+    final image = file == null ? null : await _decodeCover(file);
     if (image != null) covers[name] = image;
   }
   return covers;
 }
 
-Future<ui.Image?> _decodeCover(AssetBundle bundle, String name) async {
+Future<ui.Image?> _decodeCover(File file) async {
   const side = b50CoverSize * b50ImageScale;
   try {
-    final data = await bundle.load(coverAsset(name));
     final buffer = await ui.ImmutableBuffer.fromUint8List(
-      Uint8List.sublistView(data),
+      file.readAsBytesSync(),
     );
     // buffer 由它 dispose
     final codec = await ui.instantiateImageCodecWithSize(

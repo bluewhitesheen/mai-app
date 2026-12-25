@@ -1,11 +1,15 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
-import '../data/songs/bundled_covers.dart';
+import '../data/net/cover_store.dart';
+import '../providers/cover_provider.dart';
 
-/// 曲繪。封面還沒顯示、沒有圖或圖壞掉時，是同樣大小的色塊 + 首字。
+/// 曲繪。封面還沒下載、沒有圖或圖壞掉時，是同樣大小的色塊 + 首字。
 /// 色塊顏色依曲名固定（[MaiColors.jacketFor]），同一首歌每次都一樣。
-class Jacket extends StatelessWidget {
+class Jacket extends ConsumerStatefulWidget {
   const Jacket({
     super.key,
     required this.title,
@@ -22,28 +26,72 @@ class Jacket extends StatelessWidget {
   final double size;
 
   @override
+  ConsumerState<Jacket> createState() => _JacketState();
+}
+
+class _JacketState extends ConsumerState<Jacket> {
+  File? _file;
+  CoverRequest? _request;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(Jacket old) {
+    super.didUpdateWidget(old);
+    if (old.imageName != widget.imageName) _load();
+  }
+
+  @override
+  void dispose() {
+    _request?.cancel();
+    super.dispose();
+  }
+
+  void _load() {
+    _request?.cancel();
+    _request = null;
+    _file = null;
+    final name = widget.imageName;
+    if (name == null) return;
+    final store = ref.read(coverStoreProvider);
+    _file = store.cached(name);
+    if (_file != null) return;
+    final request = _request = store.request(name);
+    request.file.then((file) {
+      if (mounted && file != null && identical(request, _request)) {
+        setState(() => _file = file);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final imageName = this.imageName;
-    final block = _TitleBlock(title: title, size: size);
+    final size = widget.size;
+    final block = _TitleBlock(title: widget.title, size: size);
     // 純裝飾，曲名已經在旁邊的文字裡，不給讀螢幕軟體重複念。
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
-        child: imageName == null
-            ? block
-            : Image(
-                key: ValueKey(imageName),
-                image: ResizeImage(
-                  ExactAssetImage(coverAsset(imageName)),
-                  // 用顯示的大小解碼，省記憶體。
-                  width: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
-                ),
-                fit: BoxFit.cover,
-                frameBuilder: (_, image, frame, _) => frame == null
-                    ? block
-                    : ClipRRect(borderRadius: _radius, child: image),
-                errorBuilder: (_, _, _) => block,
-              ),
+        child: switch (_file) {
+          null => block,
+          final file => Image(
+            key: ValueKey(file.path),
+            image: ResizeImage(
+              FileImage(file),
+              // 用顯示的大小解碼，省記憶體。
+              width: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+            ),
+            fit: BoxFit.cover,
+            frameBuilder: (_, image, frame, _) => frame == null
+                ? block
+                : ClipRRect(borderRadius: _radius, child: image),
+            errorBuilder: (_, _, _) => block,
+          ),
+        },
       ),
     );
   }

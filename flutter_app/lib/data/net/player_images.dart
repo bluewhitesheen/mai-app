@@ -235,8 +235,7 @@ Future<Uint8List> downloadPlayerImage(NetRegion region, Uri uri) async {
   }
 }
 
-/// 用 [client] 抓 [uri]，確認是 PNG、沒有超過 [playerImageMaxBytes]。
-@visibleForTesting
+/// 用 [client] 抓 [uri]，確認是 PNG、沒有超過 [playerImageMaxBytes]。封面也用這個。
 Future<Uint8List> fetchPlayerImage(HttpClient client, Uri uri) async {
   final request = await client.getUrl(uri);
   request.followRedirects = false;

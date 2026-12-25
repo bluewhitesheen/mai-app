@@ -1,13 +1,13 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../data/share/image_export.dart';
 import '../../domain/rating.dart';
+import '../../providers/cover_provider.dart';
 import '../../providers/image_export_provider.dart';
 import '../../providers/player_images_provider.dart';
 import '../../providers/user_data_provider.dart';
@@ -47,6 +47,9 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
   ui.Image? _courseRank;
   ui.Image? _ratingBase;
 
+  /// 正在準備第幾張封面（第一次要下載，比較久）。
+  String _coverProgress = '…';
+
   /// 沒拿到、改用色塊的封面數。
   int _missingCovers = 0;
 
@@ -75,7 +78,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     super.didChangeDependencies();
     if (_user == null || _loadingStarted) return;
     _loadingStarted = true;
-    _start(DefaultAssetBundle.of(context));
+    _start();
   }
 
   @override
@@ -102,10 +105,18 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     ratingBase: _ratingBase,
   );
 
-  Future<void> _start(AssetBundle bundle) async {
+  Future<void> _start() async {
     final names = _dataOf(_user!).imageNames;
     final saved = ref.read(playerImagesProvider(_user.region).future);
-    final covers = await loadB50Covers(names, bundle: bundle);
+    final covers = await loadB50Covers(
+      names,
+      ref.read(coverStoreProvider),
+      onProgress: (i) {
+        if (!mounted) return;
+        setState(() => _coverProgress = '${i + 1}／${names.length}');
+      },
+      isCancelled: () => !mounted,
+    );
     final images = await saved;
     final icon = await decodePlayerImage(images.icon);
     final courseRank = await decodePlayerImage(images.courseRank);
@@ -246,7 +257,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
           Center(
             child: LoadingHint(
               loading: true,
-              text: _covers == null ? '準備封面…' : '產生圖片…',
+              text: _covers == null ? '準備封面 $_coverProgress' : '產生圖片…',
             ),
           ),
         ],

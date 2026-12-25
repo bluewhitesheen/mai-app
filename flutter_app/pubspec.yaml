@@ -76,7 +76,8 @@ flutter:
   assets:
     - assets/catalog.json
     - assets/arcades.json
-    - assets/covers/
+    # 官方封面的檔名（沒有圖），tool/build_cover_names.dart 產生。
+    - assets/cover_names.txt
     # 日版 maimaidx.jp 沒送的中繼憑證，dio 連日版時多信任這張
     # （lib/data/net/net_tls.dart）。跟 android/app/src/main/res/raw/ 那份逐位元組相同。
     - assets/certs/globalsign_gcc_r46_ov_tls_ca_2025.pem

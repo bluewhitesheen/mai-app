@@ -1,6 +1,7 @@
 // B50 圖片的入口和預覽頁：載入、隱藏名稱、分享、存檔、失敗、換區。
 // 產圖換成假的（真的在 b50_painter_test.dart 測）。
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -11,7 +12,7 @@ import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/data/share/image_export.dart';
-import 'package:mai_app/data/songs/bundled_covers.dart';
+import 'package:mai_app/data/net/cover_store.dart';
 import 'package:mai_app/domain/player.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/b50_image/b50_image_screen.dart';
@@ -73,6 +74,16 @@ UserData _user(NetRegion region, {bool empty = false, bool player = true}) {
   );
 }
 
+/// 每張封面都等同一個結果。
+class _GatedCovers extends FakeCoverStore {
+  _GatedCovers(this.file);
+
+  final Future<File?> file;
+
+  @override
+  CoverRequest request(String imageName) => CoverRequest(file);
+}
+
 void main() {
   late _FakeExporter exporter;
   late ProviderContainer container;
@@ -93,7 +104,7 @@ void main() {
     String location = AppRoutes.rating,
     Size size = const Size(360, 640),
     double textScale = 1.3,
-    AssetBundle? coverBundle,
+    CoverStore? covers,
     PlayerImages images = PlayerImages.none,
     bool settle = true,
   }) async {
@@ -104,7 +115,10 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     container = ProviderContainer(
       overrides: [
-        ...testAppOverrides(images: FakePlayerImageStore(images)),
+        ...testAppOverrides(
+          images: FakePlayerImageStore(images),
+          covers: covers,
+        ),
         netRegionReadyProvider.overrideWithValue(const AsyncData(null)),
         regionUserDataProvider.overrideWith((ref, region) => user(region)),
         imageExporterProvider.overrideWithValue(exporter),
@@ -120,15 +134,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
-          theme: buildMaiTheme(),
-          routerConfig: router,
-          builder: (_, child) => DefaultAssetBundle(
-            bundle:
-                coverBundle ?? TestImageBundle((_) => throw StateError('缺圖')),
-            child: child!,
-          ),
-        ),
+        child: MaterialApp.router(theme: buildMaiTheme(), routerConfig: router),
       ),
     );
     if (settle) await tester.pumpAndSettle();
@@ -202,7 +208,10 @@ void main() {
   });
 
   testWidgets('載入封面時離開，完成解碼的圖片會釋放', (tester) async {
-    final gate = Completer<ByteData>();
+    final gate = Completer<File?>();
+    final dir = Directory.systemTemp.createTempSync('mai_b50_screen');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final cover = File('${dir.path}/a.webp')..writeAsBytesSync(sampleWebp());
     final disposed = Completer<void>();
     final oldDispose = ui.Image.onDispose;
     ui.Image.onDispose = (image) {
@@ -210,21 +219,17 @@ void main() {
       if (image.width == 1 && !disposed.isCompleted) disposed.complete();
     };
     addTearDown(() => ui.Image.onDispose = oldDispose);
-    final bundle = TestImageBundle((key) {
-      if (key == coverAsset(b50CoverName(0))) return gate.future;
-      throw StateError('缺圖');
-    });
     await open(
       tester,
       location: AppRoutes.b50Image,
-      coverBundle: bundle,
+      covers: _GatedCovers(gate.future),
       settle: false,
     );
     await tester.pump();
-    expect(find.text('準備封面…'), findsOneWidget);
+    expect(find.text('準備封面 1／5'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
-    gate.complete(ByteData.sublistView(sampleWebp()));
+    gate.complete(cover);
     await tester.pump();
     for (var i = 0; i < 100 && !disposed.isCompleted; i++) {
       await tester.runAsync(

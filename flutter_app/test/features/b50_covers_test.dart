@@ -1,34 +1,36 @@
-import 'package:flutter/services.dart';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/songs/bundled_covers.dart';
 import 'package:mai_app/features/b50_image/b50_painter.dart';
 import 'package:mai_app/features/b50_image/b50_renderer.dart';
 
-import '../support/catalog_fixture.dart';
+import '../support/app_overrides.dart';
 import '../support/image_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('mai_b50_covers'));
+  tearDown(() => dir.deleteSync(recursive: true));
 
-  test('從 asset 解碼，依輸出大小縮圖，缺圖和壞圖略過', () async {
-    final large = await largeTestImage(side: 600);
-    final medium = await largeTestImage();
-    final bundle = TestImageBundle((key) async {
-      if (key == coverAsset('large.png')) return large;
-      if (key == coverAsset('medium.png')) return medium;
-      if (key == coverAsset('small.png')) {
-        return ByteData.sublistView(sampleWebp());
-      }
-      if (key == coverAsset('broken.png')) return ByteData(12);
-      throw StateError('缺圖');
-    });
-    final covers = await loadB50Covers({
-      'large.png',
-      'medium.png',
-      'small.png',
-      'broken.png',
-      'missing.png',
-    }, bundle: bundle);
+  File file(String name, List<int> bytes) =>
+      File('${dir.path}/$name')..writeAsBytesSync(bytes);
+
+  test('依輸出大小縮圖，缺圖和壞圖略過', () async {
+    final large = (await largeTestImage(side: 600)).buffer.asUint8List();
+    final medium = (await largeTestImage()).buffer.asUint8List();
+    final progress = <int>[];
+    final covers = await loadB50Covers(
+      {'large.png', 'medium.png', 'small.png', 'broken.png', 'missing.png'},
+      FakeCoverStore({
+        'large.png': file('large.png', large),
+        'medium.png': file('medium.png', medium),
+        'small.png': file('small.png', sampleWebp()),
+        'broken.png': file('broken.png', Uint8List(12)),
+      }),
+      onProgress: progress.add,
+    );
     addTearDown(() {
       for (final image in covers.values) {
         image.dispose();
@@ -42,16 +44,18 @@ void main() {
     expect(covers['large.png']!.width, side);
     expect(covers['medium.png']!.width, side);
     expect(covers['small.png']!.width, 1);
+    expect(progress, [0, 1, 2, 3, 4]);
   });
 
-  test('預設從內建資產讀封面', () async {
-    final name = loadBundledCatalogFile().songs.first.imageName;
-    final covers = await loadB50Covers({name});
-    addTearDown(() {
-      for (final image in covers.values) {
-        image.dispose();
-      }
-    });
-    expect(covers.keys, [name]);
+  test('離開畫面後不再往下抓', () async {
+    var asked = 0;
+    final covers = await loadB50Covers(
+      {'a.png', 'b.png', 'c.png'},
+      FakeCoverStore(),
+      onProgress: (_) => asked++,
+      isCancelled: () => asked == 2,
+    );
+    expect(asked, 2);
+    expect(covers, isEmpty);
   });
 }

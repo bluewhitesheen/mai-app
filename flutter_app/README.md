@@ -6,6 +6,41 @@
 - Android package／iOS bundle id：`dev.yajusenpai.maiapp`
 - 只做 Android 和 iOS
 
+## 自己打包 APK
+
+不想安裝 Release 裡的 APK，可以用原始碼自己打包一份，不需要我們的簽章金鑰。
+
+**1. 準備工具**
+
+- [Git](https://git-scm.com/)
+- [Flutter](https://docs.flutter.dev/get-started/install) 3.50.4 stable
+- [Android Studio](https://developer.android.com/studio)（會一起裝好 Android SDK 和 Java）
+
+裝好後執行 `flutter doctor`，Flutter 和 Android toolchain 兩項都打勾就可以了。如果提示還沒接受 Android 授權，執行 `flutter doctor --android-licenses`。
+
+**2. 下載原始碼並打包**
+
+```bash
+git clone https://github.com/bluewhitesheen/mai-app.git
+cd mai-app/flutter_app
+flutter pub get
+flutter build apk --release --target-platform android-arm64
+```
+
+想打包某個發佈版本，在 `cd` 之前改用 `git clone --branch v1.0.0 https://github.com/bluewhitesheen/mai-app.git`（換成要的版本）。
+
+過程中會出現 `This release build is signed with the DEBUG key. Do not distribute it.`，這是正常的：你沒有我們的金鑰，所以改用你電腦上的測試金鑰簽章。自己用沒問題，不要拿去散布。
+
+**3. 安裝到手機**
+
+APK 在 `build/app/outputs/flutter-apk/app-release.apk`，傳到手機上打開，或用 USB 接上手機後執行：
+
+```bash
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+**自己打包的版本和 Release 版不能互相更新**，因為簽章不同。要換就得先移除舊的 app，裡面的資料會不見。之後要更新，也要在同一台電腦上打包（測試金鑰每台電腦不同）。
+
 ## 第一次設定
 
 1. `flutter doctor`：Flutter 和 Android toolchain 兩項要打勾（Visual Studio 那項不用管）。
@@ -87,7 +122,7 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 app 只讀我們自己的精簡格式（`assets/catalog.json`）。來源是 [JP-maimai-Net](https://github.com/KJLavender/JP-maimai-Net) 的 `data/songs.json`，由發佈端用轉檔工具轉出來：
 
 ```bash
-dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json] [--covers <來源資料夾>] [--allow-missing-ids]
+dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json] [--allow-missing-ids]
 ```
 
 - 同樣的輸入一定產生一模一樣的檔案。
@@ -97,15 +132,15 @@ dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
 - 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/songs_sample.json --out test/fixtures/catalog_sample.json`。
 - 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 songs.json 獨立數出來，不要抄測試的實際輸出。
 
-### 更新歌曲資料與封面
+### 更新歌曲資料
 
 在 `flutter_app/` 執行，將 `<JP-maimai-Net>` 換成來源專案的路徑：
 
 ```bash
-dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --covers <JP-maimai-Net>/data/covers --notes <mai-bot>/data.json
+dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --notes <mai-bot>/data.json
 ```
 
-轉檔會更新 `assets/catalog.json` 和 `assets/covers/`。來源缺圖時會列出檔名，目的地已有的同名封面會保留。約 1700 張封面（約 16 MB）會隨 APK 一起打包。
+轉檔會更新 `assets/catalog.json`。有新歌時，封面檔名清單也要更新，見下面「歌曲封面」。
 
 物量來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot)（zetaraku 格式）。
 只更新既有目錄的物量與資料版本時，可在原檔執行：
@@ -118,6 +153,21 @@ dart run tool/build_catalog.dart --notes-only assets/catalog.json --notes <mai-b
 比對不唯一、來源缺物量或加總不符時，保留該譜面的既有內容。
 
 更新後重建 app 並發佈新版。
+
+### 歌曲封面
+
+repo 和 APK 都不含封面圖。畫面上需要某張封面時，app 才從 maimai DX NET 下載，存在手機的快取資料夾，之後不再重抓。
+一次只抓一張，每張間隔 0.25 秒；捲過去、還沒開始抓的會取消；連續失敗 3 張就停 1 分鐘。拿不到的封面顯示色塊和曲名第一個字。
+
+目錄的 `imageName` 是雜湊值，推不回官方網址，所以 app 內建一份官方檔名清單 `assets/cover_names.txt`（只有檔名，沒有圖）。更新時先下載兩區的官方歌曲清單，再轉檔：
+
+```bash
+curl -o jp.json https://maimai.sega.jp/data/maimai_songs.json
+curl -o intl.json https://maimai.sega.com/assets/data/maimai_songs.json
+dart run tool/build_cover_names.dart jp.json intl.json
+```
+
+已從官方清單刪除的歌多半沒有封面。下載在 `lib/data/net/cover_store.dart`，測試在 `test/data/net/cover_store_test.dart`。
 
 ### 檔案格式
 
@@ -142,7 +192,7 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | `bpm` | 整數，可能是 null |
 | `version` | 歌曲的版本索引 |
 | `releaseDate` | `YYYY-MM-DD` |
-| `imageName` | 封面檔名（sha256 + `.png`，內容可能是 WebP），載入內建封面、對應官方封面用 |
+| `imageName` | 封面檔名（sha256 + `.png`，內容可能是 WebP），用來對應官方封面，見「歌曲封面」 |
 | `locked` | 未解禁，只在 true 時出現 |
 | `comment` | 備註，非空才出現 |
 | `charts` | `[{"type", "difficulty", "jp", "intl", "notes"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`。宴的兩個代碼都是 `utage`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |
