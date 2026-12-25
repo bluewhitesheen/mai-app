@@ -287,6 +287,8 @@ void main() {
             data: const MediaQueryData(
               size: Size(360, 640),
               textScaler: TextScaler.linear(1.3),
+              // 長稱號的跑馬燈不會停，pumpAndSettle 等不完
+              disableAnimations: true,
             ),
             child: screen,
           ),

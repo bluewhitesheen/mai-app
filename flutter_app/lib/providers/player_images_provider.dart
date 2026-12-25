@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/net/net_collection.dart';
 import '../data/net/net_player_parser.dart';
 import '../data/net/net_regions.dart';
 import '../data/net/player_images.dart';
@@ -29,15 +28,14 @@ Future<void> updatePlayerImages(
   _reload(container, region);
 }
 
-/// 同 [updatePlayerImages]，更新名牌或 Frame。
-Future<void> updateCollectionImage(
+/// 同 [updatePlayerImages]，更新 Frame。
+Future<void> updateFrameImage(
   ProviderContainer container,
   NetRegion region,
-  NetCollectionKind kind,
   String src,
 ) async {
   final store = container.read(playerImageStoreProvider);
-  await store.updateCollection(region, kind, src);
+  await store.updateFrame(region, src);
   _reload(container, region);
 }
 

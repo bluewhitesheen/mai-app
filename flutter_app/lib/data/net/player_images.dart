@@ -1,6 +1,6 @@
-/// 玩家卡用的官方圖片：大頭貼、段位、階級、Rating 框、稱號底條、名牌、Frame。
+/// 玩家卡用的官方圖片：大頭貼、段位、階級、Rating 框、稱號底條、Frame。
 ///
-/// 圖片網址由會員首頁（[NetPlayer]）和收藏品頁（`net_collection.dart`）讀出來，下載後存在
+/// 圖片網址由會員首頁（[NetPlayer]）和 Frame 頁（`net_frame.dart`）讀出來，下載後存在
 /// `<app 支援資料夾>/player_images/<區域>/`，離線也能顯示。每種圖只留目前這一張，
 /// 檔名含官方檔名和版本，所以檔案在就是下載過了，不會重抓。
 ///
@@ -16,7 +16,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'net_collection.dart';
 import 'net_player_parser.dart';
 import 'net_regions.dart';
 import 'net_tls.dart';
@@ -30,7 +29,6 @@ class PlayerImages {
     this.classRank,
     this.ratingBase,
     this.titleBase,
-    this.nameplate,
     this.frame,
   });
 
@@ -43,7 +41,6 @@ class PlayerImages {
 
   /// 稱號的底條，顏色照稀有度。
   final Uint8List? titleBase;
-  final Uint8List? nameplate;
   final Uint8List? frame;
 }
 
@@ -52,15 +49,11 @@ abstract interface class PlayerImageStore {
   Future<PlayerImages> load(NetRegion region);
 
   /// 把 [region] 的圖換成 [player] 這一份。下載失敗的留著舊圖，頁面上沒有的刪掉。
-  /// 名牌和 Frame 不在首頁上，不會動到。
+  /// Frame 不在首頁上，不會動到。
   Future<void> update(NetRegion region, NetPlayer player);
 
-  /// 把 [region] 的名牌或 Frame 換成 [src]。下載失敗的留著舊圖。
-  Future<void> updateCollection(
-    NetRegion region,
-    NetCollectionKind kind,
-    String src,
-  );
+  /// 把 [region] 的 Frame 換成 [src]。下載失敗的留著舊圖。
+  Future<void> updateFrame(NetRegion region, String src);
 }
 
 /// 下載一張圖；失敗就丟例外。
@@ -137,7 +130,6 @@ class FilePlayerImageStore implements PlayerImageStore {
         classRank: await read(_Kind.classRank),
         ratingBase: await read(_Kind.rating),
         titleBase: await read(_Kind.title),
-        nameplate: await read(_Kind.nameplate),
         frame: await read(_Kind.frame),
       );
     } catch (e) {
@@ -156,19 +148,8 @@ class FilePlayerImageStore implements PlayerImageStore {
   ]);
 
   @override
-  Future<void> updateCollection(
-    NetRegion region,
-    NetCollectionKind kind,
-    String src,
-  ) => _enqueue(region, [
-    (
-      switch (kind) {
-        NetCollectionKind.nameplate => _Kind.nameplate,
-        NetCollectionKind.frame => _Kind.frame,
-      },
-      src,
-    ),
-  ]);
+  Future<void> updateFrame(NetRegion region, String src) =>
+      _enqueue(region, [(_Kind.frame, src)]);
 
   Future<void> _enqueue(NetRegion region, List<(_Kind, String?)> images) =>
       _last = _last.then((_) => _update(region, images));
@@ -229,7 +210,6 @@ enum _Kind {
   classRank,
   rating,
   title,
-  nameplate,
   frame;
 
   bool owns(String fileName) => fileName.startsWith('${name}_');

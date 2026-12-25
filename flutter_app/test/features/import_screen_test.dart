@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/domain/tab_preferences.dart';
@@ -36,10 +35,8 @@ import '../support/net_pages.dart';
 
 class _PlayerFetcher implements NetPlayerFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+  Future<String> fetchFrameImage(NetSession session) async =>
+      throw const NetFetchException(NetFetchErrorKind.parse);
 
   // late：要在測試的假時間裡才建立。在 setUp 建立的話，完成了也傳不進測試。
   late final Completer<NetPlayer> completer = Completer();

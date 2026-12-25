@@ -6,10 +6,11 @@ import '../../app/theme.dart';
 import '../../data/net/player_images.dart';
 import '../../domain/player.dart';
 import '../../domain/rating.dart';
+import '../../widgets/marquee_text.dart';
 import '../../widgets/rating_plate.dart';
 import '../../widgets/widgets.dart';
 
-/// 首頁的玩家卡，照機台上方螢幕的排法：Frame 當背景，名牌疊在左上。
+/// 首頁的玩家卡，照機台上方螢幕的排法：Frame 當背景，玩家資料疊在上面。
 /// 沒有成績時顯示官方 Rating。
 class PlayerCard extends StatelessWidget {
   const PlayerCard({
@@ -30,11 +31,11 @@ class PlayerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nameplate = Padding(
+    final profile = Padding(
       padding: const EdgeInsets.all(AppSpacing.sm),
       child: SizedBox(
         width: double.infinity,
-        child: _Nameplate(
+        child: _Profile(
           player: player,
           rating: b50?.total ?? player?.officialRating,
           images: images,
@@ -48,21 +49,21 @@ class PlayerCard extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.lg - 1),
           child: switch (images.frame) {
-            null => nameplate,
+            null => profile,
             final frame => Image.memory(
               frame,
               fit: BoxFit.cover,
               gaplessPlayback: true,
               filterQuality: FilterQuality.medium,
               excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => nameplate,
+              errorBuilder: (_, _, _) => profile,
               frameBuilder: (_, child, _, _) => AspectRatio(
                 aspectRatio: _frameAspect,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     child,
-                    Align(alignment: Alignment.topCenter, child: nameplate),
+                    Align(alignment: Alignment.topCenter, child: profile),
                   ],
                 ),
               ),
@@ -74,11 +75,11 @@ class PlayerCard extends StatelessWidget {
   }
 }
 
-/// 名牌：左邊大頭貼，右邊由上到下是 Rating 框和階級、名稱和段位、稱號。
+/// 玩家資料：左邊大頭貼，右邊由上到下是 Rating 框和階級、名稱和段位、稱號。
 ///
 /// 照固定的大小排好，再整塊縮放成卡片的寬度，所以裡面的字不跟系統字級變大。
-class _Nameplate extends StatelessWidget {
-  const _Nameplate({
+class _Profile extends StatelessWidget {
+  const _Profile({
     required this.player,
     required this.rating,
     required this.images,
@@ -88,8 +89,6 @@ class _Nameplate extends StatelessWidget {
   final int? rating;
   final PlayerImages images;
 
-  /// 官方名牌圖是 396×63。這裡比例高很多，字才看得清楚；圖靠右對齊，切掉的是會被
-  /// 大頭貼蓋住的左邊。
   static const _size = Size(330, 78);
   static const _padding = 6.0;
 
@@ -98,84 +97,67 @@ class _Nameplate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
     final name = player?.name;
     return FittedBox(
       fit: BoxFit.fitWidth,
       child: MediaQuery.withNoTextScaling(
-        child: Container(
+        child: SizedBox(
           width: _size.width,
           height: _size.height,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: colors.surfaceAlt,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (images.nameplate case final image?)
-                _image(
-                  image,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.centerRight,
-                ),
-              Padding(
-                padding: const EdgeInsets.all(_padding),
-                child: Row(
-                  spacing: _padding,
+          child: Padding(
+            padding: const EdgeInsets.all(_padding),
+            child: Row(
+              spacing: _padding,
+              children: [
+                _Avatar(name: name ?? '', icon: images.icon),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _Avatar(name: name ?? '', icon: images.icon),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Row(
+                      spacing: AppSpacing.xs,
                       children: [
-                        Row(
-                          spacing: AppSpacing.xs,
-                          children: [
-                            _Rating(rating: rating, plate: images.ratingBase),
-                            if (images.classRank case final image?)
-                              _image(image, height: 23, label: '階級'),
-                          ],
-                        ),
-                        Container(
-                          width: _TitleBar.width,
-                          height: 21,
-                          padding: const EdgeInsets.only(left: 6, right: 1),
-                          decoration: BoxDecoration(
-                            color: _panel,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Row(
-                            spacing: AppSpacing.xs,
-                            children: [
-                              Expanded(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    name ?? '還沒抓玩家資料',
-                                    maxLines: 1,
-                                    style: AppText.heading.copyWith(
-                                      height: 1.2,
-                                      color: _ink,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (images.courseRank case final image?)
-                                _image(image, height: 20, label: '段位'),
-                            ],
-                          ),
-                        ),
-                        if (player?.title case final title?)
-                          _TitleBar(title: title, base: images.titleBase),
+                        _Rating(rating: rating, plate: images.ratingBase),
+                        if (images.classRank case final image?)
+                          _image(image, height: 23, label: '階級'),
                       ],
                     ),
+                    Container(
+                      width: _TitleBar.width,
+                      height: 21,
+                      padding: const EdgeInsets.only(left: 6, right: 1),
+                      decoration: BoxDecoration(
+                        color: _panel,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Row(
+                        spacing: AppSpacing.xs,
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                name ?? '還沒抓玩家資料',
+                                maxLines: 1,
+                                style: AppText.heading.copyWith(
+                                  height: 1.2,
+                                  color: _ink,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (images.courseRank case final image?)
+                            _image(image, height: 20, label: '段位'),
+                        ],
+                      ),
+                    ),
+                    if (player?.title case final title?)
+                      _TitleBar(title: title, base: images.titleBase),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -213,13 +195,28 @@ class _TitleBar extends StatelessWidget {
   static const width = 193.0;
   static const _height = width * 25 / 268;
 
+  /// 照官方 CSS：日文黑體、白字，八個方向各一層黑影當描邊。
+  static final _style = AppText.small.copyWith(
+    fontSize: 11.5,
+    height: 1.2,
+    locale: const Locale('ja'),
+    color: const Color(0xFFFFFFFF),
+    shadows: [
+      for (final dx in const [-_outline, 0.0, _outline])
+        for (final dy in const [-_outline, 0.0, _outline])
+          if (dx != 0 || dy != 0)
+            Shadow(color: const Color(0xFF000000), offset: Offset(dx, dy)),
+    ],
+  );
+  static const _outline = 0.8;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: width,
       height: _height,
       decoration: BoxDecoration(
-        color: base == null ? _Nameplate._panel : null,
+        color: base == null ? _Profile._panel : null,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Stack(
@@ -229,17 +226,7 @@ class _TitleBar extends StatelessWidget {
           Center(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 1),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.small.copyWith(
-                  fontSize: 11,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: _Nameplate._ink,
-                ),
-              ),
+              child: MarqueeText(title, style: _style),
             ),
           ),
         ],
@@ -262,22 +249,19 @@ class _Rating extends StatelessWidget {
       height: 23,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        color: _Nameplate._panel,
+        color: _Profile._panel,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpacing.xs,
         children: [
-          Text(
-            'RATING',
-            style: AppText.caption.copyWith(color: _Nameplate._ink),
-          ),
+          Text('RATING', style: AppText.caption.copyWith(color: _Profile._ink)),
           Text(
             '${rating ?? '-'}',
             style: AppText.heading
                 .merge(AppText.number)
-                .copyWith(height: 1.2, color: _Nameplate._ink),
+                .copyWith(height: 1.2, color: _Profile._ink),
           ),
         ],
       ),

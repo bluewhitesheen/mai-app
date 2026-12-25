@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mai_app/data/net/net_client.dart';
-import 'package:mai_app/data/net/net_collection.dart';
+import 'package:mai_app/data/net/net_frame.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
@@ -48,8 +48,7 @@ void main() {
     expect(adapter.closed, isTrue);
   });
 
-  test('收藏品頁：只抓那一頁；讀不出來是解析失敗', () async {
-    const kind = NetCollectionKind.frame;
+  test('Frame 頁：只抓那一頁；讀不出來是解析失敗', () async {
     final f = fetcher([
       const FakeNetResponse(
         200,
@@ -59,17 +58,17 @@ void main() {
       ),
     ]);
     expect(
-      await f.fetchCollectionImage(_session(NetRegion.jp), kind),
+      await f.fetchFrameImage(_session(NetRegion.jp)),
       '/maimai-mobile/img/Frame/a.png',
     );
-    expect([for (final r in adapter.requests) r.uri.path], [kind.path]);
+    expect([for (final r in adapter.requests) r.uri.path], [netFramePath]);
     await expectLater(
       fetcher([const FakeNetResponse(200, body: '<p></p>')])
-          .fetchCollectionImage(_session(NetRegion.jp), kind),
+          .fetchFrameImage(_session(NetRegion.jp)),
       throwsA(
         isA<NetFetchException>()
             .having((e) => e.kind, 'kind', NetFetchErrorKind.parse)
-            .having((e) => e.page, 'page', NetPageKind.collection),
+            .having((e) => e.page, 'page', NetPageKind.frame),
       ),
     );
   });

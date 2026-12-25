@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
@@ -153,16 +152,10 @@ void main() {
     expect((await store.load(region)).titleBase, isNull);
   });
 
-  test('名牌、Frame 分開更新，抓玩家資料時不會刪掉', () async {
-    for (final (kind, src) in [
-      (NetCollectionKind.nameplate, '$_base/NamePlate/n.png'),
-      (NetCollectionKind.frame, '$_base/Frame/f.png'),
-    ]) {
-      await store.updateCollection(region, kind, src);
-    }
+  test('Frame 分開更新，抓玩家資料時不會刪掉', () async {
+    await store.updateFrame(region, '$_base/Frame/f.png');
     await store.update(region, _player());
     final images = await store.load(region);
-    expect(text(images.nameplate), endsWith('NamePlate/n.png'));
     expect(text(images.frame), endsWith('Frame/f.png'));
     expect(text(images.icon), endsWith('aaaa.png'));
   });

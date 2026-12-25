@@ -107,7 +107,6 @@ void main() {
         classRank: png,
         ratingBase: png,
         titleBase: png,
-        nameplate: png,
         frame: png,
       ),
     );
@@ -141,7 +140,6 @@ void main() {
         classRank: broken,
         ratingBase: broken,
         titleBase: broken,
-        nameplate: broken,
         frame: broken,
       ),
     );

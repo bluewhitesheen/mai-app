@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/import/export_file.dart';
@@ -32,10 +31,8 @@ import '../support/net_pages.dart';
 /// 測試自己決定什麼時候抓完。
 class _PlayerFetcher implements NetPlayerFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+  Future<String> fetchFrameImage(NetSession session) async =>
+      throw const NetFetchException(NetFetchErrorKind.parse);
 
   final Completer<NetPlayer> completer = Completer();
   int calls = 0;

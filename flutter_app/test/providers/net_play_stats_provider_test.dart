@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
@@ -32,19 +31,14 @@ import '../support/net_pages.dart';
 
 class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async {
-    collections.add(kind);
-    if (failedCollections.contains(kind)) {
+  Future<String> fetchFrameImage(NetSession session) async {
+    if (frameFails) {
       throw const NetFetchException(NetFetchErrorKind.parse);
     }
-    return '/${kind.name}.png';
+    return '/frame.png';
   }
 
-  final collections = <NetCollectionKind>[];
-  final failedCollections = <NetCollectionKind>{};
+  bool frameFails = false;
 
   List<NetRecord> masters = const [];
 
@@ -160,18 +154,19 @@ void main() {
       expect(screen, [true, false]);
     });
 
-    test('名牌、Frame 在遊玩次數之前更新；抓不到一張不影響其他的', () async {
+    test('Frame 在遊玩次數之前更新；抓不到不影響遊玩次數', () async {
       login(intl);
       serve(rows);
-      fetcher.failedCollections.add(NetCollectionKind.nameplate);
       site.detail = (_) async {
-        expect(images.collections, [
-          (intl, NetCollectionKind.frame, '/frame.png'),
-        ]);
+        expect(images.frames, [(intl, '/frame.png')]);
         return null;
       };
       await sync();
-      expect(fetcher.collections, NetCollectionKind.values);
+      expect(state()!.result!.stop, PlayStatsStop.finished);
+
+      fetcher.frameFails = true;
+      await sync();
+      expect(images.frames, hasLength(1));
       expect(state()!.result!.stop, PlayStatsStop.finished);
     });
 

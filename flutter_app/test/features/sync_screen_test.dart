@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/db/app_database.dart';
@@ -60,10 +59,8 @@ GoRouter _router() => GoRouter(
 /// 假的抓取：每次呼叫回一個還沒完成的 [Completer]，測試自己決定結果。
 class _FakeFetcher implements NetPlayerFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+  Future<String> fetchFrameImage(NetSession session) async =>
+      throw const NetFetchException(NetFetchErrorKind.parse);
 
   final List<NetSession> calls = [];
   final List<Completer<NetPlayer>> pending = [];
@@ -80,10 +77,8 @@ class _FakeFetcher implements NetPlayerFetcher {
 /// 馬上成功的玩家資料，給只看成績那段的測試用。
 class _InstantFetcher implements NetPlayerFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+  Future<String> fetchFrameImage(NetSession session) async =>
+      throw const NetFetchException(NetFetchErrorKind.parse);
 
   @override
   Future<NetPlayer> fetchPlayer(NetSession session) async =>

@@ -58,7 +58,7 @@ enum NetPageKind {
   playlog('最近遊玩紀錄頁'),
   playDetail('遊玩明細頁'),
   musicDetail('單曲頁'),
-  collection('收藏品頁');
+  frame('Frame 頁');
 
   const NetPageKind(this.label);
   final String label;

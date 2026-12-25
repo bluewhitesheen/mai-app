@@ -7,7 +7,6 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
@@ -31,10 +30,8 @@ import '../support/net_pages.dart';
 
 class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+  Future<String> fetchFrameImage(NetSession session) async =>
+      throw const NetFetchException(NetFetchErrorKind.parse);
 
   NetPlayer player = const NetPlayer(name: 'テスト', rating: 300);
   Future<NetRecordsResult> Function() records = () async =>

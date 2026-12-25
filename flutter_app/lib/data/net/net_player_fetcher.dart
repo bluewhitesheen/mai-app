@@ -1,4 +1,4 @@
-/// 用登入 session 抓玩家資料（名稱、Rating 等）和使用中的名牌、Frame。
+/// 用登入 session 抓玩家資料（名稱、Rating 等）和使用中的 Frame。
 ///
 /// 玩家資料只抓會員首頁 `/maimai-mobile/home/` 一次，不重試。日版實機確認首頁就有
 /// 玩家名稱和 Rating（2026-12-23）。
@@ -7,7 +7,7 @@ library;
 import 'package:flutter/services.dart';
 
 import 'net_client.dart';
-import 'net_collection.dart';
+import 'net_frame.dart';
 import 'net_login.dart';
 import 'net_player_parser.dart';
 import 'net_session.dart';
@@ -21,11 +21,8 @@ abstract interface class NetPlayerFetcher {
   /// 失敗丟 [NetFetchException]。
   Future<NetPlayer> fetchPlayer(NetSession session);
 
-  /// 使用中的名牌或 Frame 的圖片網址。抓一頁；失敗丟 [NetFetchException]。
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  );
+  /// 使用中的 Frame 的圖片網址。抓一頁；失敗丟 [NetFetchException]。
+  Future<String> fetchFrameImage(NetSession session);
 }
 
 /// 正式的實作：dio（[NetClient]）＋ [parseNetPlayer]。
@@ -47,15 +44,8 @@ class HttpNetPlayerFetcher implements NetPlayerFetcher {
       _fetch(session, netHomePagePath, NetPageKind.player, parseNetPlayer);
 
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) => _fetch(
-    session,
-    kind.path,
-    NetPageKind.collection,
-    (html) => parseCollectionImage(html, kind),
-  );
+  Future<String> fetchFrameImage(NetSession session) =>
+      _fetch(session, netFramePath, NetPageKind.frame, parseFrameImage);
 
   Future<T> _fetch<T>(
     NetSession session,

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:mai_app/data/net/net_collection.dart';
 import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/db/app_database.dart';
 import 'package:mai_app/data/db/records_dao.dart';
@@ -31,10 +30,8 @@ import '../support/app_overrides.dart';
 /// 不會回來的玩家資料，讓同步一直停在第一頁。
 class _NeverFetcher implements NetPlayerFetcher {
   @override
-  Future<String> fetchCollectionImage(
-    NetSession session,
-    NetCollectionKind kind,
-  ) async => throw const NetFetchException(NetFetchErrorKind.parse);
+  Future<String> fetchFrameImage(NetSession session) async =>
+      throw const NetFetchException(NetFetchErrorKind.parse);
 
   @override
   Future<NetPlayer> fetchPlayer(NetSession session) => Future.any(const []);
@@ -379,6 +376,12 @@ void main() {
     }
 
     testWidgets('兩張卡高度不同：不溢出、不截斷；沒同步過的那一區顯示它的「去同步」', (tester) async {
+      // 長稱號的跑馬燈不會停，pumpAndSettle 等不完
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       await seed(
         NetRegion.intl,
         name: 'ＷＷＷＷＷＷＷＷ',
