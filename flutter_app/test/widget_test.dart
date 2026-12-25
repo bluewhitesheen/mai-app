@@ -82,7 +82,7 @@ void main() {
 
     await tester.tap(_tab('設定'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('開啟'));
+    await tester.tap(find.text('登入並同步'));
     await tester.pumpAndSettle();
 
     expect(find.byType(SyncScreen), findsOneWidget);
@@ -131,7 +131,7 @@ void main() {
     // 沒有 tab bar、有 AppBar 的同步頁：狀態列由 AppBar 決定，導覽列還是同一套。
     await tester.tap(_tab('設定'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('開啟'));
+    await tester.tap(find.text('登入並同步'));
     await tester.pumpAndSettle();
     expect(find.byType(SyncScreen), findsOneWidget);
     expectMaiStyle();

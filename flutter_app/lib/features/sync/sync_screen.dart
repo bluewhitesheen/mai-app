@@ -8,7 +8,6 @@ import '../../app/theme.dart';
 import '../../data/net/net_client.dart';
 import '../../data/net/net_player_parser.dart';
 import '../../data/net/net_playlog_fetcher.dart';
-import '../../data/net/net_record_parser.dart';
 import '../../data/net/net_records_fetcher.dart';
 import '../../data/net/net_regions.dart';
 import '../../data/net/net_session.dart';
@@ -30,12 +29,13 @@ import 'play_stats_status.dart';
 
 /// 同步頁（`/sync`，在分頁 shell 外面，全螢幕推上來）。
 ///
-/// 顯示正在看的那一區（[netRegionProvider]，最上面可以切換），登入、同步、清除都只
+/// 顯示正在看的那一區（[netRegionProvider]，點最上面或左右滑卡片切換，見 [RegionPager]），登入、同步、清除都只
 /// 影響這一區。未登入時按「登入 maimai DX NET」開這一區的 WebView
-/// （`/sync/login?region=…`），登入完成後回到這裡，顯示「已登入」和讀到的 cookie
-/// 名稱（不顯示值）。兩區可以同時登入。
+/// （`/sync/login?region=…`），登入完成後回到這裡自動開始同步。兩區可以同時登入。
 ///
-/// 已登入時按「同步」（[netSyncProvider]）依序抓玩家資料、一般和宴的成績和最近
+/// 畫面只顯示進度和結果；cookie、各頁筆數、對不到的歌曲這類除錯資訊只寫進 log。
+///
+/// 已登入時也可以按「同步」（[netSyncProvider]）依序抓玩家資料、一般和宴的成績和最近
 /// 遊玩紀錄，抓完存進資料庫，最後補遊玩次數（最多 3 分鐘，可以停）。同步途中可以切到另一區，原本那一區會繼續跑完；兩區不同時
 /// 同步，這時另一區顯示 [_OtherJobNotice]，同步鈕不能按。
 /// 這一區同步過成績之後，下面多一張 [_RatingCompareCard]。
@@ -48,31 +48,26 @@ class SyncScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final region = ref.watch(netRegionProvider);
-    final session = ref.watch(netSessionProvider(region));
-    void openLogin() => context.push(AppRoutes.syncLoginFor(region));
+    Future<void> openLogin(NetRegion region) async {
+      // 登入完成才是 true，按取消是 null。
+      final loggedIn = await context.push<bool>(AppRoutes.syncLoginFor(region));
+      if (!(loggedIn ?? false) || !context.mounted) return;
+      // 登入會讓 netSyncProvider 重建，要在登入之後才讀，不然「同步中」會被重設掉。
+      await ref.read(netSyncProvider(region).notifier).sync();
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('同步 maimai DX NET')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.xl),
           children: [
-            Segmented<NetRegion>(
-              value: region,
+            RegionPager(
+              region: region,
               onChanged: ref.read(netRegionProvider.notifier).select,
-              options: [
-                for (final r in NetRegion.values) SegmentOption(r, r.label),
-              ],
+              cardBuilder: (context, region) =>
+                  _RegionCard(region: region, onLogin: () => openLogin(region)),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            _OtherJobNotice(region: region),
-            if (session == null)
-              _LoggedOutCard(region: region, onLogin: openLogin)
-            else
-              _LoggedInCard(
-                session: session,
-                onRelogin: openLogin,
-                onClear: ref.read(netSessionProvider(region).notifier).clear,
-              ),
             const _RatingCompareCard(),
             // 分享進來的檔案只有 Android 收得到。
             if (defaultTargetPlatform == TargetPlatform.android)
@@ -80,6 +75,34 @@ class SyncScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 一區的登入卡，上面是在等別的工作時的說明。
+class _RegionCard extends ConsumerWidget {
+  const _RegionCard({required this.region, required this.onLogin});
+
+  final NetRegion region;
+  final VoidCallback onLogin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(netSessionProvider(region));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _OtherJobNotice(region: region),
+        Expanded(
+          child: session == null
+              ? _LoggedOutCard(region: region, onLogin: onLogin)
+              : _LoggedInCard(
+                  session: session,
+                  onRelogin: onLogin,
+                  onClear: ref.read(netSessionProvider(region).notifier).clear,
+                ),
+        ),
+      ],
     );
   }
 }
@@ -175,7 +198,7 @@ class _LoggedOutCard extends StatelessWidget {
         ),
         Text(
           '在官方網站登入 maimai DX NET（${region.label}）後，'
-          'app 會讀取登入資訊。',
+          '會自動開始同步。',
           textAlign: TextAlign.center,
           style: AppText.small.copyWith(color: colors.textSecondary),
         ),
@@ -208,7 +231,6 @@ class _LoggedInCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
-    final names = session.cookieNames;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
     return AppCard(
       children: [
@@ -225,29 +247,13 @@ class _LoggedInCard extends ConsumerWidget {
             Pill(label: session.region.label, tone: PillTone.positive),
           ],
         ),
-        Text(
-          '伺服器 ${session.region.label}（${session.region.host}）',
-          style: detail,
-        ),
         Text('登入時間 ${hhmm(session.loggedInAt)}', style: detail),
-        Text(
-          'Cookie ${session.cookies.length} 個（名稱 ${names.length} 種）',
-          style: detail.merge(AppText.number),
-        ),
-        // 只列名稱；值是登入憑證，不顯示。
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [for (final name in names) Pill(label: name)],
-        ),
         _SyncSection(region: session.region),
         if (ref.watch(netDumpEnabledProvider))
           _DumpSection(region: session.region),
         Text(
-          '會依序抓玩家資料、成績和最近遊玩紀錄，抓完前不要關掉 app。'
-          '最後再補遊玩次數，最多 3 分鐘，可以隨時停止。'
-          '遊玩紀錄官方只提供最近 $netPlaylogLimit 筆，要定期同步才會完整。'
-          '登入資訊只放在記憶體，關掉 app 就會清掉；抓到的資料會留著。',
+          '同步完成前不要關掉 app。'
+          '遊玩紀錄官方只提供最近 $netPlaylogLimit 筆，要定期同步才會完整。',
           style: AppText.small.copyWith(color: colors.textMuted),
         ),
         Row(
@@ -357,13 +363,14 @@ class _SyncSection extends ConsumerWidget {
       ),
     if (state.error != null || state.saveError != null)
       Text('這次的成績沒有存進 app，原本的資料沒有變。', style: detail),
-    if (state.pages.isNotEmpty) _RecordsResult(state: state),
+    if (state.saved case final saved?)
+      _RecordsResult(state: state, saved: saved),
     if (state.plays case final plays? when !plays.running)
       _PlaysResult(state: plays),
   ];
 }
 
-/// 同步的進度條和「第幾頁／共 [netSyncPageCount] 頁」。
+/// 同步的進度條和「第幾頁／共 [netSyncPageCount] 頁」（不寫是哪一頁）。
 class _SyncProgress extends StatelessWidget {
   const _SyncProgress({required this.player, required this.records});
 
@@ -374,28 +381,24 @@ class _SyncProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     final records = this.records;
-    // done：已經抓完幾頁；label：正在抓（或等著要抓）的頁面，null 是正在存。
-    final (int done, String? label) = switch (records) {
-      null when player?.isLoading ?? true => (0, '玩家資料'),
-      null => (1, netRecordPages.first.label),
-      NetRecordsState(plays: _?) => (netSyncPageCount - 1, '最近遊玩紀錄'),
-      NetRecordsState(saving: true) => (netSyncPageCount - 1, null),
-      NetRecordsState(:final currentIndex, :final currentLabel) => (
-        (currentIndex ?? 0) + 1,
-        currentLabel ?? netRecordPages.first.label,
-      ),
+    // 已經抓完幾頁；null 是抓完了、正在存。
+    final done = switch (records) {
+      null when player?.isLoading ?? true => 0,
+      null => 1,
+      NetRecordsState(plays: _?) => netSyncPageCount - 1,
+      NetRecordsState(saving: true) => null,
+      NetRecordsState(:final currentIndex) => (currentIndex ?? 0) + 1,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
-        LinearProgressIndicator(value: done / netSyncPageCount),
+        LinearProgressIndicator(
+          value: (done ?? netSyncPageCount - 1) / netSyncPageCount,
+        ),
         Text(
           key: const Key('sync-progress'),
-          label == null
-              ? '成績抓完了，正在存進 app…'
-              : '第 ${done + 1}／$netSyncPageCount 頁（$label），每頁間隔 '
-                    '${netRecordPageInterval.inSeconds} 秒',
+          done == null ? '正在存進 app…' : '第 ${done + 1}／$netSyncPageCount 頁',
           style: AppText.small
               .merge(AppText.number)
               .copyWith(color: colors.textSecondary),
@@ -494,20 +497,10 @@ class _PlaysResult extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpacing.xs,
         children: [
-          if (saved.total == 0)
-            Text('官方頁面上沒有遊玩紀錄', style: detail)
-          else ...[
-            Text('最近遊玩紀錄 ${saved.total} 筆', style: detail),
-            if (saved.unmatchedCount > 0)
-              Text('對不到歌曲資料 ${saved.unmatchedCount} 筆，照樣存著。', style: detail),
-
-            Text(
-              saved.inserted == 0
-                  ? '已存進 app：沒有新的遊玩紀錄'
-                  : '已存進 app：新增 ${saved.inserted} 筆遊玩紀錄',
-              style: detail.copyWith(color: colors.positive),
-            ),
-          ],
+          Text(
+            saved.inserted == 0 ? '沒有新的遊玩紀錄' : '新增 ${saved.inserted} 筆遊玩紀錄',
+            style: detail.copyWith(color: colors.positive),
+          ),
         ],
       ),
     );
@@ -581,10 +574,12 @@ class _DumpSection extends ConsumerWidget {
   }
 }
 
+/// 成績存好之後的結果。
 class _RecordsResult extends StatelessWidget {
-  const _RecordsResult({required this.state});
+  const _RecordsResult({required this.state, required this.saved});
 
   final NetRecordsState state;
+  final SyncWriteResult saved;
 
   @override
   Widget build(BuildContext context) {
@@ -603,82 +598,24 @@ class _RecordsResult extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpacing.xs,
         children: [
-          for (final page in state.pages)
+          Text(
+            key: const Key('sync-records-saved'),
+            '已更新 ${saved.savedCount} 筆成績',
+            style: row.copyWith(color: colors.positive),
+          ),
+          // 會影響 Rating，所以要說；是哪幾首只寫進 log。
+          if (saved.unmatchedSavedCount > 0)
             Text(
-              '${page.spec.label}：${page.records.length} 首，'
-              '有成績 ${page.playedCount} 筆',
+              key: const Key('sync-records-unmatched'),
+              '有 ${saved.unmatchedSavedCount} 筆成績還沒有歌曲資料，暫時不算進 Rating。',
               style: row,
             ),
-          if (state.saved != null &&
-              state.pages.every(
-                (p) => p.spec.difficulty != netUtagePage.difficulty,
-              ))
+          if (state.pages.every(
+            (p) => p.spec.difficulty != netUtagePage.difficulty,
+          ))
             Text(utagePageWarning, style: row),
-          Text(
-            '共 ${state.recordCount} 首，有成績 ${state.playedCount} 筆',
-            style: AppText.body
-                .merge(AppText.number)
-                .copyWith(color: colors.text),
-          ),
-          if (state.saved case final saved?) ...[
-            _UnmatchedList(
-              unmatched: saved.unmatched,
-              savedCount: saved.unmatchedSavedCount,
-            ),
-            Text(
-              key: const Key('sync-records-saved'),
-              '已存進 app：${saved.savedCount} 筆成績',
-              style: row.copyWith(color: colors.positive),
-            ),
-          ],
         ],
       ),
-    );
-  }
-}
-
-/// 對不到歌曲資料的譜面：筆數、曲名和頁面上的原始類別（最多列 [_maxShown] 首，
-/// 曲名和類別都一樣的只列一次）。
-class _UnmatchedList extends StatelessWidget {
-  const _UnmatchedList({required this.unmatched, required this.savedCount});
-
-  final List<NetRecord> unmatched;
-
-  /// [unmatched] 裡有成績、照樣存起來的筆數。
-  final int savedCount;
-
-  static const _maxShown = 10;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    final style = AppText.small.copyWith(color: colors.textSecondary);
-    if (unmatched.isEmpty) {
-      return Text('全部都對得到歌曲資料', style: style);
-    }
-    final songs = {for (final r in unmatched) (r.title, r.category)}.toList();
-    return Column(
-      key: const Key('sync-records-unmatched'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpacing.xs,
-      children: [
-        Text(
-          '對不到歌曲資料 ${unmatched.length} 筆（${songs.length} 首）：',
-          style: style.merge(AppText.number),
-        ),
-        for (final (title, category) in songs.take(_maxShown))
-          Text(
-            category == null ? '・$title' : '・$title（類別：$category）',
-            style: style,
-          ),
-        if (songs.length > _maxShown)
-          Text('…還有 ${songs.length - _maxShown} 首', style: style),
-        if (savedCount > 0)
-          Text(
-            '其中 $savedCount 筆有成績，會先存著，但不算進 Rating。',
-            style: style.merge(AppText.number),
-          ),
-      ],
     );
   }
 }

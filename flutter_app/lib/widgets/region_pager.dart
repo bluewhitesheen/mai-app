@@ -1,11 +1,11 @@
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/theme.dart';
-import '../../data/net/net_regions.dart';
-import '../../widgets/widgets.dart';
+import '../app/theme.dart';
+import '../data/net/net_regions.dart';
+import 'segmented.dart';
 
-/// 首頁上面的玩家卡切換：每區一張卡，左右滑或點上面的切換鈕換區。
+/// 首頁的玩家卡、同步頁的登入卡切換：每區一張卡，左右滑或點上面的切換鈕換區。
 ///
 /// 正在看哪一區由呼叫端管（[region]），這裡只保證卡片跟它一致：
 /// - 滑動：哪一張露出比較多就算哪一區，過半的那一刻就呼叫 [onChanged]，不等停下來，

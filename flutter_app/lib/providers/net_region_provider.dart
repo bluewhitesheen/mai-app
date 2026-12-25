@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/net/net_regions.dart';
 import 'database_provider.dart';
 
-/// 正在看哪一區的卡片，所有畫面都跟著它。只由使用者的選擇決定（首頁、同步頁、設定頁
+/// 正在看哪一區的卡片，所有畫面都跟著它。只由使用者的選擇決定（首頁、同步頁
 /// 切換，或匯入檔案），登入、清除登入都不會改變它。存在資料庫的 `app_settings`，
 /// 重開 app 還在；沒存過是 [defaultNetRegion]。
 ///

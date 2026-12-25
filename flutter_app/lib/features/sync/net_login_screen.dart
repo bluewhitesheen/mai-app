@@ -13,7 +13,8 @@ import '../../providers/net_session_provider.dart';
 ///
 /// 使用者在官方網頁自己登入；導航到會員首頁 `/maimai-mobile/home/`
 /// 就當作登入完成（[isNetLoggedInUrl]），讀出 cookie 存進
-/// [region] 的 [netSessionProvider]，然後關掉這頁回同步頁。
+/// [region] 的 [netSessionProvider]，然後關掉這頁並回傳 true；取消回傳 null。
+/// 同步頁收到 true 就自動開始同步。
 ///
 /// log 只印 host＋path 和 cookie 名稱，不印 query 和 cookie 值。
 class NetLoginScreen extends ConsumerStatefulWidget {
@@ -51,12 +52,15 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
   /// 該關了，但上面蓋著別的頁，等回到最上面再關（見 [_close]）。
   bool _closing = false;
 
+  /// 登入完成了，關掉時回傳 true。
+  bool _loggedIn = false;
+
   /// 關掉這一頁。`context.pop()` 關的是最上面那一頁，而登入完成時上面可能蓋著
   /// 匯入頁（收到分享時 `MaiApp` 推上來的），所以不在最上面就先記著，等
   /// [didChangeDependencies] 看到這一頁回到最上面再關。
   void _close() {
     _closing = !(ModalRoute.isCurrentOf(context) ?? true);
-    if (!_closing) context.pop();
+    if (!_closing) context.pop(_loggedIn ? true : null);
   }
 
   @override
@@ -116,6 +120,7 @@ class _NetLoginScreenState extends ConsumerState<NetLoginScreen> {
             loggedInAt: DateTime.now(),
           ),
         );
+    _loggedIn = true;
     _close();
   }
 

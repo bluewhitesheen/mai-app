@@ -5,17 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../data/net/net_regions.dart';
 import '../../domain/play_settings.dart';
 import '../../providers/catalog_provider.dart';
-import '../../providers/net_region_provider.dart';
 import '../../providers/play_settings_provider.dart';
 import '../../widgets/widgets.dart';
 import 'setting_row.dart';
 
 /// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料、機廳四組。
 ///
-/// 「伺服器」切換正在看的區域（跟首頁滑卡片一樣）；「登入並同步」進 `/sync`；「補抓遊玩
+/// 看哪一區在首頁或同步頁切換，這裡不放。「登入並同步」進 `/sync`；「補抓遊玩
 /// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；「紀錄」組的設定兩區共用。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -23,7 +21,6 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = MaiColors.of(context);
-    final region = ref.watch(netRegionProvider);
     final settings = ref.watch(playSettingsProvider).value;
     final notifier = ref.read(playSettingsProvider.notifier);
     final catalog = ref.watch(catalogMetaProvider);
@@ -34,13 +31,7 @@ class SettingsScreen extends ConsumerWidget {
           title: '同步',
           rows: [
             SettingRow(
-              label: '伺服器',
-              value: region.label,
-              onTap: () => _pickRegion(context, ref, region),
-            ),
-            SettingRow(
               label: '登入並同步',
-              value: '開啟',
               onTap: () => context.push(AppRoutes.sync),
             ),
             SettingRow(
@@ -83,8 +74,6 @@ class SettingsScreen extends ConsumerWidget {
                 _ => '…',
               },
             ),
-            const SettingRow.comingSoon(label: '備份與還原'),
-            const SettingRow.comingSoon(label: '清除本機資料'),
           ],
         ),
         _Group(
@@ -129,23 +118,6 @@ SettingRow _optionRow(
           if (picked != null) await select(picked.$1);
         },
 );
-
-Future<void> _pickRegion(
-  BuildContext context,
-  WidgetRef ref,
-  NetRegion region,
-) async {
-  final regions = ref.read(netRegionProvider.notifier);
-  final picked = await showOptionSheet<NetRegion>(
-    context,
-    title: '伺服器',
-    options: [for (final r in NetRegion.values) PickerOption(r, r.label)],
-    value: region,
-    // 一列一個，像清單。
-    minOptionWidth: double.infinity,
-  );
-  if (picked != null) await regions.select(picked.$1);
-}
 
 /// 一組設定：卡片、標題、幾列 [SettingRow]。
 class _Group extends StatelessWidget {

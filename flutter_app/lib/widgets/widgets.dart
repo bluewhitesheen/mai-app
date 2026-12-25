@@ -9,6 +9,7 @@ export 'loading_hint.dart';
 export 'mai_badge.dart';
 export 'option_picker.dart';
 export 'pill.dart';
+export 'region_pager.dart';
 export 'segmented.dart';
 export 'status_line.dart';
 export 'sync_prompt.dart';

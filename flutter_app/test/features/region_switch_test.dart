@@ -15,7 +15,6 @@ import 'package:mai_app/features/home/heatmap_card.dart';
 import 'package:mai_app/features/home/home_screen.dart';
 import 'package:mai_app/features/home/latest_session_card.dart';
 import 'package:mai_app/features/home/player_card.dart';
-import 'package:mai_app/features/home/region_pager.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/songs/songs_screen.dart';
 import 'package:mai_app/features/sync/sync_screen.dart';
@@ -280,28 +279,42 @@ void main() {
     expect(expectConsistent(tester), NetRegion.jp);
   });
 
-  testWidgets('在設定頁、同步頁換區，回首頁卡片也換了', (tester) async {
+  testWidgets('在同步頁點切換鈕、滑卡片換區，回首頁卡片也換了', (tester) async {
     setSize(tester, const Size(400, 900));
     await seedBoth();
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
-    await openTab(tester, '設定');
-    await tester.tap(find.text('伺服器'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('日版'));
-    await tester.pumpAndSettle();
-    await openTab(tester, '首頁');
+    Future<void> inSync(Future<void> Function() change) async {
+      await tester.tap(find.byTooltip('同步成績'));
+      await tester.pumpAndSettle();
+      await change();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+    }
+
+    final sync = find.byType(SyncScreen);
+    await inSync(
+      () => tester.tap(
+        find.descendant(
+          of: find.descendant(
+            of: sync,
+            matching: find.byType(Segmented<NetRegion>),
+          ),
+          matching: find.text('日版'),
+        ),
+      ),
+    );
     expect(expectConsistent(tester), NetRegion.jp);
 
-    await tester.tap(find.byTooltip('同步成績'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: find.byType(SyncScreen), matching: find.text('國際版')),
+    await inSync(
+      () => tester.fling(
+        find.descendant(of: sync, matching: find.byType(RegionPager)),
+        const Offset(300, 0),
+        1000,
+      ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CloseButton));
-    await tester.pumpAndSettle();
     expect(expectConsistent(tester), NetRegion.intl);
   });
 

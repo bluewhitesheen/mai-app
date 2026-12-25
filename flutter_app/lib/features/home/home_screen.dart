@@ -18,7 +18,6 @@ import '../../widgets/widgets.dart';
 import 'heatmap_card.dart';
 import 'latest_session_card.dart';
 import 'player_card.dart';
-import 'region_pager.dart';
 
 /// 首頁分頁（原型 `app/src/app/(tabs)/index.tsx`）：每區一張玩家卡（[RegionPager]，
 /// 可以左右滑），下面是正在看的那一區的每日遊玩熱力圖和最近一次遊玩。資料從

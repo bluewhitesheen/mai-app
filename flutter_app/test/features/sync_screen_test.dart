@@ -241,7 +241,8 @@ ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(SyncScreen)));
 
 /// 「同步」按鈕（跑的時候文字會變成「同步中…」）。
-Finder get _syncButton => find.widgetWithText(FilledButton, '同步');
+Finder get _syncButton =>
+    find.ancestor(of: _text('同步'), matching: find.byType(FilledButton));
 
 /// 按「同步」，並讓馬上成功的玩家資料寫完、走到抓成績那段。
 Future<void> _pressSync(WidgetTester tester) async {
@@ -257,25 +258,53 @@ Future<void> _settleRunning(WidgetTester tester) async {
   }
 }
 
+/// 兩區的卡片都在（左右滑切換），所以只找正在看的那一張，和卡片以外的東西。
+Finder _shown(Finder finder) => _ShownFinder(finder);
+
+class _ShownFinder extends ChainedFinder {
+  _ShownFinder(super.parent);
+
+  @override
+  String get description => '${parent.describeMatch(Plurality.many)}（正在看的卡片）';
+
+  @override
+  Iterable<Element> filter(Iterable<Element> parentCandidates) =>
+      parentCandidates.where((element) {
+        NetRegion? card;
+        NetRegion? viewed;
+        element.visitAncestorElements((ancestor) {
+          final widget = ancestor.widget;
+          if (widget.key case final ValueKey<NetRegion> key) card = key.value;
+          if (widget is RegionPager) viewed = widget.region;
+          return viewed == null;
+        });
+        return card == null || card == viewed;
+      });
+}
+
+Finder _text(String text) => _shown(find.text(text));
+Finder _containing(Pattern text) => _shown(find.textContaining(text));
+Finder _key(Key key) => _shown(find.byKey(key));
+
 /// 最上面的區域切換。
 Finder get _regionPicker => find.byType(Segmented<NetRegion>);
 
 Future<void> _pickRegion(WidgetTester tester, NetRegion region) async {
   await tester.tap(
-    find.descendant(of: _regionPicker, matching: find.text(region.label)),
+    find.descendant(of: _regionPicker, matching: _text(region.label)),
   );
   await tester.pump();
 }
 
 /// 按登入（或重新登入），回傳假登入頁顯示的區域名稱，再關掉回同步頁。
 Future<String> _openLogin(WidgetTester tester, String button) async {
-  await tester.tap(find.text(button));
+  await tester.tap(_text(button));
   await tester.pumpAndSettle();
   final label = tester
-      .widget<Text>(find.textContaining('login:'))
+      .widget<Text>(_containing('login:'))
       .data!
       .substring('login:'.length);
-  GoRouter.of(tester.element(find.textContaining('login:'))).pop();
+  GoRouter.of(tester.element(_containing('login:'))).pop();
   await tester.pumpAndSettle();
   expect(find.byType(SyncScreen), findsOneWidget);
   return label;
@@ -283,10 +312,10 @@ Future<String> _openLogin(WidgetTester tester, String button) async {
 
 /// 同 [_openLogin]，但同步正在跑，進度圈不會停。
 Future<String> _openLoginRunning(WidgetTester tester) async {
-  await tester.tap(find.text('登入 maimai DX NET'));
+  await tester.tap(_text('登入 maimai DX NET'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
-  final login = find.textContaining('login:');
+  final login = _containing('login:');
   final label = tester.widget<Text>(login).data!.substring('login:'.length);
   GoRouter.of(tester.element(login)).pop();
   await tester.pump();
@@ -333,9 +362,9 @@ NetSession _jpAgain() => NetSession(
 void main() {
   testWidgets('沒登入：顯示「尚未登入」和登入按鈕', (tester) async {
     await tester.pumpWidget(_wrap());
-    expect(find.text('尚未登入'), findsOneWidget);
-    expect(find.text('登入 maimai DX NET'), findsOneWidget);
-    expect(find.text('已登入'), findsNothing);
+    expect(_text('尚未登入'), findsOneWidget);
+    expect(_text('登入 maimai DX NET'), findsOneWidget);
+    expect(_text('已登入'), findsNothing);
   });
 
   testWidgets('區域預設是國際版，按登入開國際版的登入頁', (tester) async {
@@ -344,7 +373,7 @@ void main() {
     final picker = tester.widget<Segmented<NetRegion>>(_regionPicker);
     expect(picker.value, NetRegion.intl);
     expect([for (final o in picker.options) o.label], ['國際版', '日版']);
-    expect(find.textContaining('（國際版）後'), findsOneWidget);
+    expect(_containing('（國際版）後'), findsOneWidget);
 
     expect(await _openLogin(tester, '登入 maimai DX NET'), 'intl');
   });
@@ -356,7 +385,7 @@ void main() {
       tester.widget<Segmented<NetRegion>>(_regionPicker).value,
       NetRegion.jp,
     );
-    expect(find.textContaining('（日版）後'), findsOneWidget);
+    expect(_containing('（日版）後'), findsOneWidget);
     expect(_container(tester).read(netRegionProvider), NetRegion.jp);
 
     expect(await _openLogin(tester, '登入 maimai DX NET'), 'jp');
@@ -370,6 +399,28 @@ void main() {
     expect(await _openLogin(tester, '登入 maimai DX NET'), 'intl');
   });
 
+  testWidgets('左右滑「尚未登入」的卡片換伺服器，登入開那一區；切換鈕照樣能點', (tester) async {
+    await tester.pumpWidget(_wrap());
+    NetRegion viewed() => _container(tester).read(netRegionProvider);
+    Future<void> swipe(double dx) async {
+      await tester.fling(_text('尚未登入'), Offset(dx, 0), 1000);
+      await tester.pumpAndSettle();
+    }
+
+    await swipe(-300);
+    expect(viewed(), NetRegion.jp);
+    expect(_containing('（日版）後').hitTestable(), findsOneWidget);
+    expect(await _openLogin(tester, '登入 maimai DX NET'), 'jp');
+
+    await swipe(300);
+    expect(viewed(), NetRegion.intl);
+    expect(_containing('（國際版）後').hitTestable(), findsOneWidget);
+
+    await _pickRegion(tester, NetRegion.jp);
+    expect(viewed(), NetRegion.jp);
+    expect(_containing('（日版）後').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('登入、清除都不會改變正在看的區域；兩區各自登入，清除只清這一區', (tester) async {
     await tester.pumpWidget(_wrap());
     NetRegion shown() =>
@@ -378,51 +429,82 @@ void main() {
     _loginOnly(tester, _jpSession);
     await tester.pump();
     expect(shown(), NetRegion.intl);
-    expect(find.text('尚未登入'), findsOneWidget);
+    expect(_text('尚未登入'), findsOneWidget);
     expect(await _openLogin(tester, '登入 maimai DX NET'), 'intl');
 
     // 切到日版：已登入，可以再切換，重新登入也是日版
     await _pickRegion(tester, NetRegion.jp);
-    expect(find.text('已登入'), findsOneWidget);
-    expect(find.text('伺服器 日版（maimaidx.jp）'), findsOneWidget);
+    expect(_text('已登入'), findsOneWidget);
     expect(await _openLogin(tester, '重新登入'), 'jp');
 
     _loginOnly(tester, _session);
     await _pickRegion(tester, NetRegion.intl);
-    expect(find.text('伺服器 國際版（maimaidx-eng.com）'), findsOneWidget);
-    await tester.tap(find.text('清除'));
+    expect(_text('已登入'), findsOneWidget);
+    await tester.tap(_text('清除'));
     await tester.pump();
     expect(shown(), NetRegion.intl);
-    expect(find.text('尚未登入'), findsOneWidget);
+    expect(_text('尚未登入'), findsOneWidget);
     final c = _container(tester);
     expect(c.read(netSessionProvider(NetRegion.intl)), isNull);
     expect(c.read(netSessionProvider(NetRegion.jp)), same(_jpSession));
     await _pickRegion(tester, NetRegion.jp);
-    expect(find.text('已登入'), findsOneWidget);
+    expect(_text('已登入'), findsOneWidget);
   });
 
-  testWidgets('登入後：顯示「已登入」、cookie 數量和名稱，不顯示值', (tester) async {
+  testWidgets('登入後：顯示「已登入」和時間，不顯示 cookie 和網址', (tester) async {
     await tester.pumpWidget(_wrap());
     _login(tester);
     await tester.pump();
 
-    expect(find.text('已登入'), findsOneWidget);
-    expect(find.text('尚未登入'), findsNothing);
+    expect(_text('已登入'), findsOneWidget);
+    expect(_text('尚未登入'), findsNothing);
     // 切換鈕和「已登入」右邊的標籤
-    expect(find.text('國際版'), findsNWidgets(2));
-    expect(find.text('登入時間 21:05'), findsOneWidget);
-    expect(find.text('Cookie 3 個（名稱 3 種）'), findsOneWidget);
-    for (final name in ['userId', 'clal']) {
-      expect(find.text(name), findsOneWidget);
+    expect(_text('國際版'), findsNWidgets(2));
+    expect(_text('登入時間 21:05'), findsOneWidget);
+    for (final internal in ['Cookie', 'userId', 'clal', 'SECRET', 'maimaidx']) {
+      expect(_containing(internal), findsNothing, reason: internal);
     }
-    expect(find.textContaining('SECRET'), findsNothing);
     expect(tester.takeException(), isNull);
 
     // 清除後回到未登入
-    await tester.tap(find.text('清除'));
+    await tester.tap(_text('清除'));
     await tester.pump();
-    expect(find.text('尚未登入'), findsOneWidget);
+    expect(_text('尚未登入'), findsOneWidget);
   });
+
+  for (final finished in [true, false]) {
+    testWidgets(finished ? '登入完成回來就自動同步' : '取消登入：不會開始同步', (tester) async {
+      final fetcher = _FakeFetcher();
+      await tester.pumpWidget(_wrap(fetcher: fetcher));
+      // 開了登入頁之後同步頁被蓋住，先拿好。
+      final container = _container(tester);
+      // 重新登入取消時，原本的登入還在，也不能同步。
+      if (!finished) {
+        _login(tester);
+        await tester.pump();
+      }
+      await tester.tap(_text(finished ? '登入 maimai DX NET' : '重新登入'));
+      await tester.pumpAndSettle();
+      if (finished) {
+        container
+            .read(netSessionProvider(NetRegion.intl).notifier)
+            .loggedIn(_session);
+      }
+      GoRouter.of(tester.element(_containing('login:')))
+          .pop(finished ? true : null);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(fetcher.calls, finished ? [same(_session)] : isEmpty);
+      expect(_text('同步中…'), finished ? findsOneWidget : findsNothing);
+      if (finished) {
+        fetcher.pending.single.completeError(
+          const NetFetchException(NetFetchErrorKind.sessionExpired),
+        );
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 
   group('同步：玩家資料', () {
     Finder fetchButton() => _syncButton;
@@ -441,12 +523,12 @@ void main() {
       await tester.tap(fetchButton());
       await tester.pump();
       expect(fetcher.calls, [same(_jpSession)]);
-      expect(find.text('同步中…'), findsOneWidget);
+      expect(_text('同步中…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('第 1／8 頁（玩家資料），每頁間隔 2 秒'), findsOneWidget);
+      expect(_text('第 1／8 頁'), findsOneWidget);
 
       // loading 時再按不會重複送
-      await tester.tap(find.text('同步中…'), warnIfMissed: false);
+      await tester.tap(_text('同步中…'), warnIfMissed: false);
       await tester.pump();
       expect(fetcher.calls, hasLength(1));
 
@@ -454,9 +536,9 @@ void main() {
         const NetPlayer(name: 'テストプレイヤー', rating: 15234, title: 'テストの称号'),
       );
       await tester.pump();
-      expect(find.text('テストプレイヤー'), findsOneWidget);
-      expect(find.text('テストの称号'), findsOneWidget);
-      expect(find.text('Rating 15234'), findsOneWidget);
+      expect(_text('テストプレイヤー'), findsOneWidget);
+      expect(_text('テストの称号'), findsOneWidget);
+      expect(_text('Rating 15234'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -481,8 +563,8 @@ void main() {
           NetFetchException(kind, page: NetPageKind.player),
         );
         await tester.pump();
-        expect(find.byKey(const Key('sync-player-error')), findsOneWidget);
-        expect(find.textContaining(text), findsOneWidget);
+        expect(_key(const Key('sync-player-error')), findsOneWidget);
+        expect(_containing(text), findsOneWidget);
         expect(tester.takeException(), isNull);
         await _settleRunning(tester);
         if (kind == NetFetchErrorKind.parse) {
@@ -490,12 +572,12 @@ void main() {
           expect(records.calls, hasLength(1));
           records.calls.single.completer.complete(_fullResult());
           await tester.pumpAndSettle();
-          expect(find.byKey(const Key('sync-player-error')), findsOneWidget);
-          expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+          expect(_key(const Key('sync-player-error')), findsOneWidget);
+          expect(_key(const Key('sync-records-saved')), findsOneWidget);
           await tester.ensureVisible(fetchButton());
         } else {
           expect(records.calls, isEmpty);
-          expect(find.text('成績還沒抓，app 裡原本的成績沒有變。'), findsOneWidget);
+          expect(_text('成績還沒抓，app 裡原本的成績沒有變。'), findsOneWidget);
         }
 
         await tester.tap(fetchButton());
@@ -515,7 +597,7 @@ void main() {
         const NetFetchException(NetFetchErrorKind.http, statusCode: 503),
       );
       await tester.pump();
-      expect(find.textContaining('HTTP 503'), findsOneWidget);
+      expect(_containing('HTTP 503'), findsOneWidget);
     });
 
     testWidgets('沒料到的例外也不會當掉，顯示未預期的錯誤', (tester) async {
@@ -527,8 +609,8 @@ void main() {
       await tester.pump();
       fetcher.pending.single.completeError(StateError('boom'));
       await tester.pump();
-      expect(find.textContaining('未預期的錯誤'), findsOneWidget);
-      expect(find.textContaining('boom'), findsNothing);
+      expect(_containing('未預期的錯誤'), findsOneWidget);
+      expect(_containing('boom'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -542,24 +624,24 @@ void main() {
       await tester.pump();
       fetcher.pending.single.complete(const NetPlayer(name: 'P1', rating: 1));
       await _settleRunning(tester);
-      expect(find.text('P1'), findsOneWidget);
+      expect(_text('P1'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('清除'));
-      await tester.tap(find.text('清除'));
+      await tester.ensureVisible(_text('清除'));
+      await tester.tap(_text('清除'));
       await tester.pump();
       _login(tester, _jpSession);
       await tester.pump();
-      expect(find.text('P1'), findsNothing);
+      expect(_text('P1'), findsNothing);
       // 清除前送出的請求還沒回來：不能並行，等它回來才能再同步
       expect(tester.widget<ButtonStyleButton>(fetchButton()).onPressed, isNull);
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
       await tester.pump();
-      expect(find.textContaining('日版上一次的工作正在停止'), findsOneWidget);
+      expect(_containing('日版上一次的工作正在停止'), findsOneWidget);
       records.calls.single.completer.complete(
         const NetRecordsResult(pages: []),
       );
       await tester.pump();
-      expect(find.byKey(const Key('sync-other-job')), findsNothing);
+      expect(_key(const Key('sync-other-job')), findsNothing);
 
       // 抓到一半這一區換 session
       await tester.ensureVisible(fetchButton());
@@ -569,7 +651,7 @@ void main() {
       await tester.pump();
       fetcher.pending.last.complete(const NetPlayer(name: 'OLD', rating: 2));
       await tester.pump();
-      expect(find.text('OLD'), findsNothing);
+      expect(_text('OLD'), findsNothing);
       expect(_container(tester).read(netPlayerProvider(NetRegion.jp)), isNull);
       expect(tester.takeException(), isNull);
     });
@@ -587,7 +669,7 @@ void main() {
       expect(recordsButton(), findsNothing);
     });
 
-    testWidgets('按下去：顯示第幾頁／共幾頁，完成後顯示每個難度和總筆數', (tester) async {
+    testWidgets('按下去：顯示第幾頁／共幾頁，完成後只顯示更新幾筆', (tester) async {
       final fetcher = _FakeRecordsFetcher();
       await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
       _login(tester, _jpSession);
@@ -597,25 +679,23 @@ void main() {
       expect(fetcher.calls, hasLength(1));
       final call = fetcher.calls.single;
       expect(call.session, same(_jpSession));
-      expect(find.text('同步中…'), findsOneWidget);
+      expect(_text('同步中…'), findsOneWidget);
       // 玩家資料抓完了，成績第一頁還沒回報進度
-      expect(find.text('Rating 283'), findsOneWidget);
-      expect(find.text('第 2／8 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      expect(_text('Rating 283'), findsOneWidget);
+      expect(_text('第 2／8 頁'), findsOneWidget);
 
       // 抓成績中再按不會重複送
-      await tester.tap(find.text('同步中…'), warnIfMissed: false);
+      await tester.tap(_text('同步中…'), warnIfMissed: false);
       await tester.pump();
       expect(fetcher.calls, hasLength(1));
 
       call.onPageStart!(0, specs[0]);
       await tester.pump();
-      expect(find.text('第 2／8 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      expect(_text('第 2／8 頁'), findsOneWidget);
       call.onPageDone!(_recordPage(specs[0], played: 3, unplayed: 2));
       call.onPageStart!(1, specs[1]);
       await tester.pump();
-      expect(find.text('第 3／8 頁（ADVANCED），每頁間隔 2 秒'), findsOneWidget);
-      // 抓完的頁面先顯示出來
-      expect(find.text('BASIC：5 首，有成績 3 筆'), findsOneWidget);
+      expect(_text('第 3／8 頁'), findsOneWidget);
 
       final pages = [
         _recordPage(specs[0], played: 3, unplayed: 2),
@@ -627,29 +707,21 @@ void main() {
       call.completer.complete(NetRecordsResult(pages: pages));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('sync-records-result')), findsOneWidget);
-      expect(find.text('BASIC：5 首，有成績 3 筆'), findsOneWidget);
-      expect(find.text('ADVANCED：4 首，有成績 4 筆'), findsOneWidget);
-      expect(find.text('EXPERT：3 首，有成績 2 筆'), findsOneWidget);
-      expect(find.text('MASTER：2 首，有成績 1 筆'), findsOneWidget);
-      expect(find.text('Re:MASTER：1 首，有成績 0 筆'), findsOneWidget);
-      expect(find.text('共 15 首，有成績 10 筆'), findsOneWidget);
-      expect(find.text('宴的成績頁讀不懂，這次沒有更新'), findsOneWidget);
+      expect(_key(const Key('sync-records-result')), findsOneWidget);
+      expect(_containing('BASIC'), findsNothing);
+      expect(_text('宴的成績頁讀不懂，這次沒有更新'), findsOneWidget);
       // 對曲名：只有 MASTER 的 Song 0～2 對得到
-      expect(find.byKey(const Key('sync-records-unmatched')), findsOneWidget);
-      expect(find.text('對不到歌曲資料 13 筆（5 首）：'), findsOneWidget);
-      for (final t in ['Song 0', 'Song 1', 'Song 2', 'Song 3', 'Song 4']) {
-        expect(find.text('・$t'), findsOneWidget);
-      }
-      expect(find.text('其中 9 筆有成績，會先存著，但不算進 Rating。'), findsOneWidget);
-      expect(find.text('已存進 app：10 筆成績'), findsOneWidget);
-      expect(find.byKey(const Key('sync-progress')), findsNothing);
-      expect(find.byKey(const Key('sync-records-error')), findsNothing);
+      expect(_key(const Key('sync-records-unmatched')), findsOneWidget);
+      expect(_text('有 9 筆成績還沒有歌曲資料，暫時不算進 Rating。'), findsOneWidget);
+      expect(_containing('Song'), findsNothing);
+      expect(_text('已更新 10 筆成績'), findsOneWidget);
+      expect(_key(const Key('sync-progress')), findsNothing);
+      expect(_key(const Key('sync-records-error')), findsNothing);
       expect(enabled(tester, recordsButton()), isTrue);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('對不到的清單列出頁面上的原始類別；曲名和類別都一樣才合併', (tester) async {
+    testWidgets('對不到的譜面都沒有成績：不影響 Rating，不用說', (tester) async {
       final fetcher = _FakeRecordsFetcher();
       await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
       _login(tester, _jpSession);
@@ -676,9 +748,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('對不到歌曲資料 10 筆（2 首）：'), findsOneWidget);
-      expect(find.text('・Link（類別：NEW & GENRE™）'), findsOneWidget);
-      expect(find.text('・Link（類別：maimai）'), findsOneWidget);
+      expect(_text('已更新 0 筆成績'), findsOneWidget);
+      expect(_key(const Key('sync-records-unmatched')), findsNothing);
+      expect(_containing('Link'), findsNothing);
     });
 
     testWidgets('中途登入失效：顯示錯誤和已抓到的部分，可以再按', (tester) async {
@@ -698,20 +770,18 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byKey(const Key('sync-records-error')), findsOneWidget);
-      expect(find.textContaining('登入已失效'), findsOneWidget);
-      expect(find.textContaining('成績抓到 2／6 頁'), findsOneWidget);
-      expect(find.text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
-      expect(find.text('BASIC：2 首，有成績 2 筆'), findsOneWidget);
-      expect(find.text('共 3 首，有成績 3 筆'), findsOneWidget);
+      expect(_key(const Key('sync-records-error')), findsOneWidget);
+      expect(_containing('登入已失效'), findsOneWidget);
+      expect(_containing('成績抓到 2／6 頁'), findsOneWidget);
+      expect(_text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
+      expect(_key(const Key('sync-records-result')), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.pump();
       await _pressSync(tester);
       expect(fetcher.calls, hasLength(2));
       // 重新開始時舊的結果清掉
-      expect(find.byKey(const Key('sync-records-error')), findsNothing);
-      expect(find.text('BASIC：2 首，有成績 2 筆'), findsNothing);
+      expect(_key(const Key('sync-records-error')), findsNothing);
     });
 
     testWidgets('解析失敗講的是成績清單頁；第一頁就失敗不顯示頁數', (tester) async {
@@ -730,8 +800,8 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('讀不懂成績清單頁，官方網頁可能改版了。'), findsOneWidget);
-      expect(find.byKey(const Key('sync-records-result')), findsNothing);
+      expect(_text('讀不懂成績清單頁，官方網頁可能改版了。'), findsOneWidget);
+      expect(_key(const Key('sync-records-result')), findsNothing);
     });
 
     testWidgets('fetcher 丟出沒料到的例外也不會當掉', (tester) async {
@@ -742,8 +812,8 @@ void main() {
       await _pressSync(tester);
       fetcher.calls.single.completer.completeError(StateError('boom'));
       await tester.pump();
-      expect(find.textContaining('未預期的錯誤'), findsOneWidget);
-      expect(find.textContaining('boom'), findsNothing);
+      expect(_containing('未預期的錯誤'), findsOneWidget);
+      expect(_containing('boom'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -778,7 +848,7 @@ void main() {
       // 中間等待時還是「同步中」：不能再按、不能匯入
       expect(waits, [netRecordPageInterval]);
       expect(fetcher.calls, isEmpty);
-      expect(find.text('同步中…'), findsOneWidget);
+      expect(_text('同步中…'), findsOneWidget);
       expect(c.read(syncBusyProvider), isTrue);
       await c.read(netSyncProvider(NetRegion.jp).notifier).sync();
       expect(playerFetcher.calls, hasLength(1));
@@ -801,8 +871,8 @@ void main() {
       _login(tester, _jpSession);
       await tester.pump();
       await _pressSync(tester);
-      await tester.ensureVisible(find.text('清除'));
-      await tester.tap(find.text('清除'));
+      await tester.ensureVisible(_text('清除'));
+      await tester.tap(_text('清除'));
       await tester.pump();
       _login(tester, _jpAgain());
       gate.complete();
@@ -821,8 +891,8 @@ void main() {
       final call = fetcher.calls.single;
       expect(call.isCancelled!(), isFalse);
 
-      await tester.ensureVisible(find.text('清除'));
-      await tester.tap(find.text('清除'));
+      await tester.ensureVisible(_text('清除'));
+      await tester.tap(_text('清除'));
       await tester.pump();
       expect(call.isCancelled!(), isTrue);
 
@@ -837,14 +907,14 @@ void main() {
       );
       await tester.pump();
       expect(_container(tester).read(netRecordsProvider(NetRegion.jp)), isNull);
-      expect(find.byKey(const Key('sync-records-result')), findsNothing);
-      expect(find.text('同步中…'), findsNothing);
+      expect(_key(const Key('sync-records-result')), findsNothing);
+      expect(_text('同步中…'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('兩區同時登入', () {
-    final notice = find.byKey(const Key('sync-other-job'));
+    final notice = _key(const Key('sync-other-job'));
     bool canSync(WidgetTester tester) =>
         tester.widget<ButtonStyleButton>(_syncButton).onPressed != null;
 
@@ -880,9 +950,9 @@ void main() {
 
       // 玩家資料還在抓就切走：國際版還沒登入，也看得到正在同步日版
       await show(tester, NetRegion.intl);
-      expect(find.text('正在同步日版，完成後才能同步國際版。'), findsOneWidget);
-      expect(find.text('尚未登入'), findsOneWidget);
-      expect(find.byKey(const Key('sync-progress')), findsNothing);
+      expect(_text('正在同步日版，完成後才能同步國際版。'), findsOneWidget);
+      expect(_text('尚未登入'), findsOneWidget);
+      expect(_key(const Key('sync-progress')), findsNothing);
 
       // 登入國際版不會打斷日版
       expect(await _openLoginRunning(tester), 'intl');
@@ -893,12 +963,12 @@ void main() {
       await _settleRunning(tester);
       expect(records.calls.single.session, same(_jpSession));
       expect(records.calls.single.isCancelled!(), isFalse);
-      expect(find.text('已登入'), findsOneWidget);
+      expect(_text('已登入'), findsOneWidget);
       expect(notice, findsOneWidget);
-      expect(find.text('同步中…'), findsNothing);
+      expect(_text('同步中…'), findsNothing);
       expect(canSync(tester), isFalse);
       for (final key in ['sync-progress', 'sync-player-result']) {
-        expect(find.byKey(Key(key)), findsNothing);
+        expect(_key(Key(key)), findsNothing);
       }
       // 直接呼叫也不會並行
       final c = _container(tester);
@@ -911,7 +981,7 @@ void main() {
       // 切回日版看得到進度，再切走
       await show(tester, NetRegion.jp);
       expect(notice, findsNothing);
-      expect(find.text('第 2／8 頁（BASIC），每頁間隔 2 秒'), findsOneWidget);
+      expect(_text('第 2／8 頁'), findsOneWidget);
       await show(tester, NetRegion.intl);
 
       records.calls.single.completer.complete(_fullResult());
@@ -925,17 +995,17 @@ void main() {
         'sync-plays-result',
         'sync-rating-compare',
       ]) {
-        expect(find.byKey(Key(key)), findsNothing, reason: key);
+        expect(_key(Key(key)), findsNothing, reason: key);
       }
-      expect(find.text('JPNAME'), findsNothing);
+      expect(_text('JPNAME'), findsNothing);
       expect(await db.recordsDao.hasBestRecords(NetRegion.jp), isTrue);
       expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isFalse);
       expect(await db.userDao.playerProfile(NetRegion.intl), isNull);
 
       // 日版的結果還在，寫進去的資料也重讀了
       await show(tester, NetRegion.jp);
-      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
-      expect(find.text('Rating 核對（日版）'), findsOneWidget);
+      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_text('Rating 核對（日版）'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -956,7 +1026,7 @@ void main() {
           _fullResult(masterPlayed: played),
         );
         await tester.pumpAndSettle();
-        expect(find.text('已存進 app：$played 筆成績'), findsOneWidget);
+        expect(_text('已更新 $played 筆成績'), findsOneWidget);
       }
       for (final (region, played) in [(NetRegion.jp, 1), (NetRegion.intl, 2)]) {
         final rows = await db.recordsDao.bestRecordsWithCharts(region);
@@ -964,12 +1034,12 @@ void main() {
       }
 
       // 正在看國際版：清除國際版，日版的登入和結果都還在
-      await tester.tap(find.text('清除'));
+      await tester.tap(_text('清除'));
       await tester.pumpAndSettle();
-      expect(find.text('尚未登入'), findsOneWidget);
+      expect(_text('尚未登入'), findsOneWidget);
       await show(tester, NetRegion.jp);
-      expect(find.text('已登入'), findsOneWidget);
-      expect(find.text('已存進 app：1 筆成績'), findsOneWidget);
+      expect(_text('已登入'), findsOneWidget);
+      expect(_text('已更新 1 筆成績'), findsOneWidget);
       expect(canSync(tester), isTrue);
     });
 
@@ -981,9 +1051,9 @@ void main() {
       _login(tester, _jpSession);
       await tester.pump();
       await _pressSync(tester);
-      await tester.tap(find.text('清除'));
+      await tester.tap(_text('清除'));
       await show(tester, NetRegion.intl);
-      expect(find.text('日版上一次的工作正在停止，停下來才能再同步。'), findsOneWidget);
+      expect(_text('日版上一次的工作正在停止，停下來才能再同步。'), findsOneWidget);
       expect(canSync(tester), isFalse);
       expect(_container(tester).read(syncBusyProvider), isTrue);
 
@@ -1000,11 +1070,11 @@ void main() {
       _login(tester);
       _login(tester, _jpSession);
       await tester.pump();
-      final button = find.widgetWithText(FilledButton, '存下單曲頁');
+      final button = _shown(find.widgetWithText(FilledButton, '存下單曲頁'));
       await tester.tap(button);
       await show(tester, NetRegion.intl);
-      expect(find.text('正在存下日版的頁面，完成後才能同步國際版。'), findsOneWidget);
-      expect(find.byKey(const Key('sync-dump-progress')), findsNothing);
+      expect(_text('正在存下日版的頁面，完成後才能同步國際版。'), findsOneWidget);
+      expect(_key(const Key('sync-dump-progress')), findsNothing);
       expect(canSync(tester), isFalse);
       expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
       expect(_container(tester).read(syncBusyProvider), isTrue);
@@ -1012,7 +1082,7 @@ void main() {
 
       dumper.completer.complete(const NetDumpResult(savedFiles: ['a.html']));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('sync-dump-saved')), findsNothing);
+      expect(_key(const Key('sync-dump-saved')), findsNothing);
       expect(canSync(tester), isTrue);
     });
   });
@@ -1055,7 +1125,7 @@ void main() {
       await tester.pump();
       expect(netDumpBuildFlag, isFalse);
       expect(_syncButton, findsOneWidget);
-      expect(find.textContaining('存下'), findsNothing);
+      expect(_containing('存下'), findsNothing);
       await _container(tester)
           .read(netDumpProvider(NetRegion.intl).notifier)
           .dump();
@@ -1067,7 +1137,7 @@ void main() {
       final dumper = _FakeDumper();
       await press(tester, dumper);
       expect(dumper.calls, [same(_session)]);
-      expect(find.text('準備中…'), findsOneWidget);
+      expect(_text('準備中…'), findsOneWidget);
       expect(enabled(tester, '同步'), isFalse);
       // 直接呼叫也不會並行
       final c = _container(tester);
@@ -1081,14 +1151,14 @@ void main() {
 
       dumper.onPageStart!(2, 9, '單曲頁 1');
       await tester.pump();
-      expect(find.text('第 3／9 頁（單曲頁 1），每頁間隔 2 秒'), findsOneWidget);
+      expect(_text('第 3／9 頁（單曲頁 1），每頁間隔 2 秒'), findsOneWidget);
 
       dumper.completer.complete(
         NetDumpResult(savedFiles: netDumpFileNames(NetRegion.intl)),
       );
       await tester.pump();
-      expect(find.text('已存下 9 頁，全部完成。'), findsOneWidget);
-      expect(find.byKey(const Key('sync-dump-progress')), findsNothing);
+      expect(_text('已存下 9 頁，全部完成。'), findsOneWidget);
+      expect(_key(const Key('sync-dump-progress')), findsNothing);
       expect(enabled(tester, '存下單曲頁'), isTrue);
       expect(enabled(tester, '同步'), isTrue);
       expect(tester.takeException(), isNull);
@@ -1104,9 +1174,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('已存下 2 頁，有些頁沒存到：'), findsOneWidget);
-      expect(find.text('Rating 對象曲頁：官方伺服器回應異常'), findsOneWidget);
-      expect(find.textContaining('已停止'), findsNothing);
+      expect(_text('已存下 2 頁，有些頁沒存到：'), findsOneWidget);
+      expect(_text('Rating 對象曲頁：官方伺服器回應異常'), findsOneWidget);
+      expect(_containing('已停止'), findsNothing);
     });
 
     testWidgets('登入失效：寫出原因和已停止；例外也不會當掉', (tester) async {
@@ -1119,16 +1189,16 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('一頁都沒有存下來。'), findsOneWidget);
-      expect(find.text('最近遊玩紀錄：登入已失效'), findsOneWidget);
-      expect(find.text('已停止，後面的頁沒有抓。'), findsOneWidget);
+      expect(_text('一頁都沒有存下來。'), findsOneWidget);
+      expect(_text('最近遊玩紀錄：登入已失效'), findsOneWidget);
+      expect(_text('已停止，後面的頁沒有抓。'), findsOneWidget);
 
       await tester.tap(button);
       await tester.pump();
       dumper.completer.completeError(StateError('boom'));
       await tester.pump();
-      expect(find.textContaining('未預期的錯誤'), findsOneWidget);
-      expect(find.textContaining('boom'), findsNothing);
+      expect(_containing('未預期的錯誤'), findsOneWidget);
+      expect(_containing('boom'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -1136,7 +1206,7 @@ void main() {
       final dumper = _FakeDumper();
       await press(tester, dumper);
       expect(dumper.isCancelled!(), isFalse);
-      await tester.tap(find.text('清除'));
+      await tester.tap(_text('清除'));
       await tester.pump();
       expect(dumper.isCancelled!(), isTrue);
       dumper.completer.complete(const NetDumpResult(savedFiles: ['a.html']));
@@ -1159,7 +1229,7 @@ void main() {
       );
       _login(tester);
       await tester.pumpAndSettle();
-      expect(find.textContaining('官方只提供最近 50 筆'), findsOneWidget);
+      expect(_containing('官方只提供最近 50 筆'), findsOneWidget);
       await _pressSync(tester);
       records.calls.single.completer.complete(_fullResult());
     }
@@ -1171,9 +1241,9 @@ void main() {
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 20));
       }
-      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
-      expect(find.text('第 8／8 頁（最近遊玩紀錄），每頁間隔 2 秒'), findsOneWidget);
-      expect(find.byKey(const Key('sync-plays-result')), findsNothing);
+      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_text('第 8／8 頁'), findsOneWidget);
+      expect(_key(const Key('sync-plays-result')), findsNothing);
       expect(button, findsNothing);
 
       gate.complete([
@@ -1181,9 +1251,7 @@ void main() {
         netPlay('ない曲', track: 2, playedAt: played),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('最近遊玩紀錄 2 筆'), findsOneWidget);
-      expect(find.text('對不到歌曲資料 1 筆，照樣存著。'), findsOneWidget);
-      expect(find.text('已存進 app：新增 2 筆遊玩紀錄'), findsOneWidget);
+      expect(_text('新增 2 筆遊玩紀錄'), findsOneWidget);
       expect(button, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1201,18 +1269,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
-      expect(find.byKey(const Key('sync-records-error')), findsNothing);
-      expect(find.byKey(const Key('sync-plays-error')), findsOneWidget);
-      expect(find.text('遊玩紀錄：讀不懂最近遊玩紀錄頁，官方網頁可能改版了。'), findsOneWidget);
-      expect(find.text('成績已經存好了，只有這次的遊玩紀錄沒有存。'), findsOneWidget);
+      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_key(const Key('sync-records-error')), findsNothing);
+      expect(_key(const Key('sync-plays-error')), findsOneWidget);
+      expect(_text('遊玩紀錄：讀不懂最近遊玩紀錄頁，官方網頁可能改版了。'), findsOneWidget);
+      expect(_text('成績已經存好了，只有這次的遊玩紀錄沒有存。'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('遊玩次數（同步的最後一段）', () {
-    final progress = find.byKey(const Key('play-stats-progress'));
-    final result = find.byKey(const Key('play-stats-result'));
+    final progress = _key(const Key('play-stats-progress'));
+    final result = _key(const Key('play-stats-result'));
 
     /// 三首有成績的 MASTER，都有 idx。
     NetRecordsResult listed() => NetRecordsResult(
@@ -1266,29 +1334,29 @@ void main() {
     testWidgets('成績先顯示完成，再顯示第幾首；停止後顯示剩幾首', (tester) async {
       final gates = <Completer<void>>[];
       final site = await start(tester, gates);
-      expect(find.text('成績已經存好了，正在補遊玩次數。'), findsOneWidget);
-      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
-      expect(find.byKey(const Key('sync-plays-result')), findsOneWidget);
-      expect(find.byKey(const Key('sync-progress')), findsNothing);
-      expect(find.text('遊玩次數：已抓 0／3 首'), findsOneWidget);
-      expect(find.textContaining('最多抓 3 分鐘'), findsOneWidget);
-      expect(find.text('同步中…'), findsOneWidget);
+      expect(_text('成績已經存好了，正在補遊玩次數。'), findsOneWidget);
+      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_key(const Key('sync-plays-result')), findsOneWidget);
+      expect(_key(const Key('sync-progress')), findsNothing);
+      expect(_text('遊玩次數：已抓 0／3 首'), findsOneWidget);
+      expect(_containing('最多抓 3 分鐘'), findsOneWidget);
+      expect(_text('同步中…'), findsOneWidget);
 
       gates.last.complete();
       await _settleRunning(tester);
-      expect(find.text('遊玩次數：已抓 1／3 首'), findsOneWidget);
+      expect(_text('遊玩次數：已抓 1／3 首'), findsOneWidget);
 
-      await tester.tap(find.text('停止'));
+      await tester.tap(_text('停止'));
       await tester.pump();
-      expect(find.text('停止中…'), findsOneWidget);
+      expect(_text('停止中…'), findsOneWidget);
       gates.last.complete();
       await tester.pumpAndSettle();
       expect(site.details, hasLength(2));
       expect(progress, findsNothing);
       expect(result, findsOneWidget);
-      expect(find.text('遊玩次數：抓了 2 首'), findsOneWidget);
-      expect(find.text('已停止，還剩 1 首，下次同步接著抓。'), findsOneWidget);
-      expect(find.byKey(const Key('play-stats-error')), findsNothing);
+      expect(_text('遊玩次數：抓了 2 首'), findsOneWidget);
+      expect(_text('已停止，還剩 1 首，下次同步接著抓。'), findsOneWidget);
+      expect(_key(const Key('play-stats-error')), findsNothing);
       expect(_syncButton, findsOneWidget);
     });
 
@@ -1299,23 +1367,23 @@ void main() {
         const NetFetchException(NetFetchErrorKind.sessionExpired),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('遊玩次數：登入已失效'), findsOneWidget);
-      expect(find.text('成績已經存好了，不受影響。'), findsOneWidget);
-      expect(find.text('還剩 3 首，下次同步接著抓。'), findsOneWidget);
-      expect(find.byKey(const Key('sync-records-error')), findsNothing);
-      expect(find.byKey(const Key('sync-records-saved')), findsOneWidget);
+      expect(_containing('遊玩次數：登入已失效'), findsOneWidget);
+      expect(_text('成績已經存好了，不受影響。'), findsOneWidget);
+      expect(_text('還剩 3 首，下次同步接著抓。'), findsOneWidget);
+      expect(_key(const Key('sync-records-error')), findsNothing);
+      expect(_key(const Key('sync-records-saved')), findsOneWidget);
     });
 
     testWidgets('清除登入：進度收掉，請求回來後就沒有工作了', (tester) async {
       final gates = <Completer<void>>[];
       await start(tester, gates);
-      await tester.tap(find.text('清除'));
+      await tester.tap(_text('清除'));
       await _settleRunning(tester);
       expect(progress, findsNothing);
-      expect(find.text('國際版上一次的工作正在停止，停下來才能再同步。'), findsOneWidget);
+      expect(_text('國際版上一次的工作正在停止，停下來才能再同步。'), findsOneWidget);
       gates.last.complete();
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('sync-other-job')), findsNothing);
+      expect(_key(const Key('sync-other-job')), findsNothing);
       expect(result, findsNothing);
     });
 
@@ -1334,7 +1402,7 @@ void main() {
             .fetchAll(),
       );
       await _settleRunning(tester);
-      expect(find.text('正在抓國際版的遊玩次數，完成或停止後才能同步。'), findsOneWidget);
+      expect(_text('正在抓國際版的遊玩次數，完成或停止後才能同步。'), findsOneWidget);
       expect(tester.widget<ButtonStyleButton>(_syncButton).onPressed, isNull);
       expect(progress, findsNothing);
       gates.last.completeError(
@@ -1342,7 +1410,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(result, findsNothing);
-      expect(find.byKey(const Key('sync-other-job')), findsNothing);
+      expect(_key(const Key('sync-other-job')), findsNothing);
     });
 
     testWidgets('360x640、字級 1.3 倍不溢出（抓的時候和失敗後）', (tester) async {
@@ -1367,7 +1435,7 @@ void main() {
   });
 
   group('Rating 核對', () {
-    final card = find.byKey(const Key('sync-rating-compare'));
+    final card = _key(const Key('sync-rating-compare'));
 
     testWidgets('同步完：並列兩個 Rating 和差值；清除登入後還在', (tester) async {
       tester.view.physicalSize = const Size(400, 3000);
@@ -1392,22 +1460,22 @@ void main() {
       records.calls.single.completer.complete(_fullResult());
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
-      expect(find.text('Rating 核對（日版）'), findsOneWidget);
+      expect(_text('Rating 核對（日版）'), findsOneWidget);
       // 13.0 × 100% × 21.6 = 280
-      expect(find.text('280'), findsOneWidget);
-      expect(find.text('還沒抓'), findsOneWidget);
+      expect(_text('280'), findsOneWidget);
+      expect(_text('還沒抓'), findsOneWidget);
 
       await _pressSync(tester);
       player.pending.last.complete(const NetPlayer(name: 'P', rating: 283));
       await _settleRunning(tester);
       records.calls.last.completer.complete(_fullResult());
       await tester.pumpAndSettle();
-      expect(find.text('283'), findsOneWidget);
-      expect(find.text('-3'), findsOneWidget);
+      expect(_text('283'), findsOneWidget);
+      expect(_text('-3'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // 清除後還是看日版；切到國際版沒有成績，不能顯示日版的
-      await tester.tap(find.text('清除'));
+      await tester.tap(_text('清除'));
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
       await _pickRegion(tester, NetRegion.intl);
@@ -1442,7 +1510,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-    expect(find.byKey(const Key('sync-rating-compare')), findsOneWidget);
+    expect(_key(const Key('sync-rating-compare')), findsOneWidget);
   });
 
   testWidgets('抓完但沒有歌曲資料：顯示沒存進去的原因', (tester) async {
@@ -1471,10 +1539,10 @@ void main() {
     await _pressSync(tester);
     fetcher.calls.single.completer.complete(_fullResult());
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('sync-records-save-error')), findsOneWidget);
-    expect(find.textContaining('沒有歌曲資料'), findsOneWidget);
-    expect(find.text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
-    expect(find.byKey(const Key('sync-records-saved')), findsNothing);
+    expect(_key(const Key('sync-records-save-error')), findsOneWidget);
+    expect(_containing('沒有歌曲資料'), findsOneWidget);
+    expect(_text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
+    expect(_key(const Key('sync-records-saved')), findsNothing);
   });
 
   for (final scale in [1.0, 1.3]) {
@@ -1490,7 +1558,7 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('重新登入'), findsOneWidget);
+      expect(_text('重新登入'), findsOneWidget);
     });
   }
 }
