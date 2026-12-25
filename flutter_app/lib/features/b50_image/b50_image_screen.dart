@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../../data/share/image_export.dart';
 import '../../domain/rating.dart';
 import '../../providers/image_export_provider.dart';
+import '../../providers/player_images_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'b50_painter.dart';
@@ -40,6 +41,11 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
 
   /// 解碼好的封面；null 是還在等。
   Map<String, ui.Image>? _covers;
+
+  /// 解碼好的大頭貼、段位、Rating 框；沒有的是 null。
+  ui.Image? _icon;
+  ui.Image? _courseRank;
+  ui.Image? _ratingBase;
 
   /// 沒拿到、改用色塊的封面數。
   int _missingCovers = 0;
@@ -77,6 +83,9 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     for (final image in _covers?.values ?? const <ui.Image>[]) {
       image.dispose();
     }
+    _icon?.dispose();
+    _courseRank?.dispose();
+    _ratingBase?.dispose();
     // 一張約 35 MB，不要留在快取裡
     _image?.evict();
     super.dispose();
@@ -87,18 +96,30 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     regionLabel: user.region.label,
     b50: _b50,
     createdAt: _createdAt,
+    // 大頭貼也認得出是誰，跟名稱一起隱藏。
+    icon: _showName ? _icon : null,
+    courseRank: _courseRank,
+    ratingBase: _ratingBase,
   );
 
   Future<void> _start(AssetBundle bundle) async {
     final names = _dataOf(_user!).imageNames;
+    final saved = ref.read(playerImagesProvider(_user.region).future);
     final covers = await loadB50Covers(names, bundle: bundle);
+    final images = await saved;
+    final icon = await decodePlayerImage(images.icon);
+    final courseRank = await decodePlayerImage(images.courseRank);
+    final ratingBase = await decodePlayerImage(images.ratingBase);
     if (!mounted) {
-      for (final image in covers.values) {
-        image.dispose();
+      for (final image in [...covers.values, icon, courseRank, ratingBase]) {
+        image?.dispose();
       }
       return;
     }
     _covers = covers;
+    _icon = icon;
+    _courseRank = courseRank;
+    _ratingBase = ratingBase;
     _missingCovers = names.length - covers.length;
     await _render();
   }
@@ -252,7 +273,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
               if (user.player != null)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('顯示玩家名稱'),
+                  title: Text(_icon == null ? '顯示玩家名稱' : '顯示玩家名稱和大頭貼'),
                   value: _showName,
                   onChanged: _setShowName,
                 ),

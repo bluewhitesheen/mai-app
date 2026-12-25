@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../domain/rating.dart';
 import '../../widgets/chart_row.dart';
+import '../../widgets/rating_plate.dart';
 
 /// 圖片上的內容。
 class B50ImageData {
@@ -19,6 +20,9 @@ class B50ImageData {
     required this.regionLabel,
     required this.b50,
     required this.createdAt,
+    this.icon,
+    this.courseRank,
+    this.ratingBase,
   });
 
   /// null 就不顯示名稱（使用者選擇隱藏，或沒有玩家資料）
@@ -30,6 +34,11 @@ class B50ImageData {
 
   /// 產生日期
   final DateTime createdAt;
+
+  /// 官方的大頭貼、段位、Rating 框，解碼好的；null 就不畫。由呼叫端 dispose。
+  final ui.Image? icon;
+  final ui.Image? courseRank;
+  final ui.Image? ratingBase;
 
   /// 圖上會用到的封面檔名
   Set<String> get imageNames => {
@@ -144,7 +153,17 @@ class _B50Painter {
       RRect.fromRectAndRadius(panel, const Radius.circular(18)),
       Paint()..color = _colors.surface,
     );
-    final left = panel.left + 28;
+    var left = panel.left + 28;
+    if (_data.icon case final icon?) {
+      const side = 114.0;
+      final rect = Rect.fromLTWH(panel.left + 18, top + 18, side, side);
+      _canvas
+        ..save()
+        ..clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(14)));
+      _image(icon, rect);
+      _canvas.restore();
+      left = rect.right + 22;
+    }
     _text(
       _data.playerName ?? 'B50',
       x: left,
@@ -162,7 +181,7 @@ class _B50Painter {
       foreground: _colors.text,
     );
     final d = _data.createdAt;
-    _text(
+    final date = _text(
       '${d.year}/${_two(d.month)}/${_two(d.day)} 產生',
       x: region.right + 14,
       baseline: top + 118,
@@ -170,7 +189,56 @@ class _B50Painter {
       color: _colors.textSecondary,
     );
 
+    if (_data.courseRank case final course?) {
+      const height = 44.0;
+      _image(
+        course,
+        Rect.fromLTWH(
+          date.right + 16,
+          top + 111 - height / 2,
+          height * course.width / course.height,
+          height,
+        ),
+      );
+    }
+
     final right = panel.right - 28;
+    _total(top, right);
+    _text(
+      '舊曲 ${_data.b50.oldTotal} ＋ 新曲 ${_data.b50.newTotal}',
+      x: right,
+      baseline: top + 122,
+      size: 22,
+      weight: FontWeight.w600,
+      color: _colors.textSecondary,
+      align: _Align.right,
+    );
+  }
+
+  /// 總分：有官方的框就放進框裡，沒有就是大數字。
+  void _total(double top, double right) {
+    final plate = _data.ratingBase;
+    final digits = RatingPlateLayout.digits(_data.b50.total);
+    if (plate != null && digits != null) {
+      const height = 84.0;
+      final scale = height / RatingPlateLayout.size.height;
+      final width = RatingPlateLayout.size.width * scale;
+      final rect = Rect.fromLTWH(right - width, top + 12, width, height);
+      _image(plate, rect);
+      final size = RatingPlateLayout.digitSize * scale;
+      for (final (digit, center) in digits) {
+        _text(
+          digit,
+          x: rect.left + center.dx * scale,
+          baseline: rect.top + center.dy * scale + size * 0.355,
+          size: size,
+          weight: FontWeight.w800,
+          color: RatingPlateLayout.digitColor,
+          align: _Align.center,
+        );
+      }
+      return;
+    }
     final total = _text(
       '${_data.b50.total}',
       x: right,
@@ -188,16 +256,14 @@ class _B50Painter {
       color: _colors.textSecondary,
       align: _Align.right,
     );
-    _text(
-      '舊曲 ${_data.b50.oldTotal} ＋ 新曲 ${_data.b50.newTotal}',
-      x: right,
-      baseline: top + 120,
-      size: 22,
-      weight: FontWeight.w600,
-      color: _colors.textSecondary,
-      align: _Align.right,
-    );
   }
+
+  void _image(ui.Image image, Rect rect) => _canvas.drawImageRect(
+    image,
+    Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+    rect,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
 
   void _section(double top, String title, String count) {
     final baseline = top + 39;

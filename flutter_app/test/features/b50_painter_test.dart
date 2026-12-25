@@ -1,6 +1,7 @@
 // B50 圖片的版面，用真字型（Roboto）量：格數、內容、沒有截斷或互相壓到、輸出固定。
 //
-// 想看實際的圖：設環境變數 B50_TEST_PNG=<要存的檔案> 再跑這個檔案。
+// 想看實際的圖：設環境變數 B50_TEST_PNG=<要存的檔案> 再跑這個檔案。要連官方圖片一起看，
+// 再設 B50_TEST_IMAGES=<資料夾>，裡面放 icon.png、course.png、rating.png。
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -16,11 +17,20 @@ import 'package:material_ui/material_ui.dart';
 import '../support/b50_fixture.dart';
 import '../support/real_fonts.dart';
 
-B50ImageData _data({B50? b50, String? name = 'ＴＥＳＴＮＡＭＥ'}) => B50ImageData(
+typedef _Official = ({ui.Image icon, ui.Image course, ui.Image rating});
+
+B50ImageData _data({
+  B50? b50,
+  String? name = 'ＴＥＳＴＮＡＭＥ',
+  _Official? official,
+}) => B50ImageData(
   playerName: name,
   regionLabel: NetRegion.intl.label,
   b50: b50 ?? fakeB50(),
   createdAt: DateTime(2026, 1, 2, 3, 4, 5),
+  icon: official?.icon,
+  courseRank: official?.course,
+  ratingBase: official?.rating,
 );
 
 /// 畫一次，回傳所有文字
@@ -115,8 +125,7 @@ void main() {
     expect(strings.where((s) => s.endsWith(' 14+')), hasLength(1));
   });
 
-  test('文字不互相重疊、不超出圖片', () {
-    final texts = _texts(_data());
+  void expectNoOverlap(List<B50ImageText> texts) {
     for (final (i, a) in texts.indexed) {
       expect(a.rect.left, greaterThanOrEqualTo(30));
       expect(a.rect.right, lessThanOrEqualTo(b50ImageWidth - 30));
@@ -138,6 +147,42 @@ void main() {
         expect(ra.overlaps(rb), isFalse, reason: '${a.text} / ${b.text}');
       }
     }
+  }
+
+  test('文字不互相重疊、不超出圖片', () => expectNoOverlap(_texts(_data())));
+
+  testWidgets('有官方圖片：總分一格一個數字，文字不重疊', (tester) async {
+    await tester.runAsync(() async {
+      final official = (
+        icon: await _solid(const Color(0xff12ab34), 112, 112),
+        course: await _solid(Colors.purple, 175, 70),
+        rating: await _solid(Colors.grey, 296, 86),
+      );
+      final data = _data(name: 'ＷＷＷＷＷＷＷＷＷＷＷＷ', official: official);
+      final texts = _texts(data);
+      expectNoOverlap(texts);
+      final strings = [for (final t in texts) t.text];
+      expect(strings, isNot(contains('${data.b50.total}')));
+      final digits = '${data.b50.total}'.split('');
+      final first = strings.indexOf(digits.first);
+      expect(strings.sublist(first, first + digits.length), digits);
+      final name = texts.first.rect;
+      expect(name.left, greaterThan(30 + 18 + 114));
+
+      // 大頭貼真的畫上去了
+      final codec = await ui.instantiateImageCodec(
+        await renderB50Png(data, {}),
+      );
+      final image = (await codec.getNextFrame()).image;
+      final pixels = (await image.toByteData())!;
+      final offset = (105 * 2 * image.width + 105 * 2) * 4;
+      expect(pixels.getUint32(offset), 0x12ab34ff);
+      image.dispose();
+      codec.dispose();
+      official.icon.dispose();
+      official.course.dispose();
+      official.rating.dispose();
+    });
   });
 
   test('不滿 50 首、沒有新曲：位置不變，其他格空著', () {
@@ -235,7 +280,19 @@ void main() {
             190,
           ),
       };
-      File(path).writeAsBytesSync(await renderB50Png(_data(), covers));
+      final dir = Platform.environment['B50_TEST_IMAGES'];
+      Future<ui.Image> load(String name) async =>
+          (await decodePlayerImage(File('$dir/$name.png').readAsBytesSync()))!;
+      final official = dir == null
+          ? null
+          : (
+              icon: await load('icon'),
+              course: await load('course'),
+              rating: await load('rating'),
+            );
+      File(
+        path,
+      ).writeAsBytesSync(await renderB50Png(_data(official: official), covers));
       for (final image in covers.values) {
         image.dispose();
       }

@@ -59,6 +59,22 @@ Future<ui.Image?> _decodeCover(AssetBundle bundle, String name) async {
   }
 }
 
+/// 解碼存在本機的官方圖片；沒有或不能解碼是 null。由呼叫端 dispose。
+Future<ui.Image?> decodePlayerImage(Uint8List? png) async {
+  if (png == null) return null;
+  try {
+    final codec = await ui.instantiateImageCodec(png);
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  } catch (e) {
+    debugPrint('[b50] cannot decode player image: ${e.runtimeType}');
+    return null;
+  }
+}
+
 /// 產生 PNG 的函式（[renderB50Png]）。測試會換成假的。
 final b50RendererProvider =
     Provider<Future<Uint8List> Function(B50ImageData, Map<String, ui.Image>)>(

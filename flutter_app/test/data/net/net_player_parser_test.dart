@@ -22,6 +22,7 @@ const _fixtures = {
           'https://maimaidx.jp/maimai-mobile/img/course/course_rank_test.png',
       classRankImageUrl:
           'https://maimaidx.jp/maimai-mobile/img/class/class_rank_test.png',
+      ratingBaseImageUrl: 'https://maimaidx.jp/maimai-mobile/img/rating_base_bronze.png?ver=1.70',
     ),
   ),
   NetRegion.intl: (
@@ -35,6 +36,7 @@ const _fixtures = {
       iconUrl: 'https://maimaidx-eng.com/maimai-mobile/img/Icon/0123456789abcdef.png',
       courseRankImageUrl: 'https://maimaidx-eng.com/maimai-mobile/img/course/course_rank_test.png',
       classRankImageUrl: 'https://maimaidx-eng.com/maimai-mobile/img/class/class_rank_test.png',
+      ratingBaseImageUrl: 'https://maimaidx-eng.com/maimai-mobile/img/rating_base_bronze.png?ver=1.65',
     ),
   ),
 };
@@ -51,7 +53,7 @@ void main() {
         expect(p.rating, e.rating);
       });
 
-      test('額外欄位：稱號、稀有度、星數、頭像、段位、階級', () {
+      test('額外欄位：稱號、稀有度、星數、頭像、段位、階級、Rating 框', () {
         final p = parseNetPlayer(html);
         expect(p.title, e.title);
         expect(p.titleRarity, e.titleRarity);
@@ -59,6 +61,7 @@ void main() {
         expect(p.iconUrl, e.iconUrl);
         expect(p.courseRankImageUrl, e.courseRankImageUrl);
         expect(p.classRankImageUrl, e.classRankImageUrl);
+        expect(p.ratingBaseImageUrl, e.ratingBaseImageUrl);
       });
 
       test('首頁不會被當成登入頁', () {
@@ -72,7 +75,9 @@ void main() {
               '',
             )
             .replaceAll(
-              RegExp(r'<img[^>]*(/img/(Icon|course|class)/|icon_star)[^>]*>'),
+              RegExp(
+                r'<img[^>]*(/img/(Icon|course|class)/|rating_base_|icon_star)[^>]*>',
+              ),
               '',
             );
         final p = parseNetPlayer(stripped);
@@ -84,6 +89,7 @@ void main() {
         expect(p.iconUrl, isNull);
         expect(p.courseRankImageUrl, isNull);
         expect(p.classRankImageUrl, isNull);
+        expect(p.ratingBaseImageUrl, isNull);
       });
 
       test('名稱或 Rating 不見了丟 FormatException', () {

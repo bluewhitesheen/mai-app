@@ -14,15 +14,18 @@ import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
+import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/providers/net_job_provider.dart';
 import 'package:mai_app/providers/net_player_provider.dart';
 import 'package:mai_app/providers/net_records_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
 import 'package:mai_app/providers/net_session_provider.dart';
+import 'package:mai_app/providers/player_images_provider.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
 
 import '../support/app_overrides.dart';
 import '../support/fake_playlog_fetcher.dart';
+import '../support/image_fixture.dart';
 import '../support/net_pages.dart';
 
 class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
@@ -59,10 +62,10 @@ void main() {
   });
   tearDown(() => db.close());
 
-  ProviderContainer container() {
+  ProviderContainer container({PlayerImageStore? images}) {
     final c = ProviderContainer(
       overrides: [
-        ...testAppOverrides(db: db),
+        ...testAppOverrides(db: db, images: images),
         netPlayerFetcherProvider.overrideWithValue(fetcher),
         netRecordsFetcherProvider.overrideWithValue(fetcher),
         netPlaylogFetcherProvider.overrideWithValue(playlog),
@@ -89,6 +92,19 @@ void main() {
     ProviderContainer c, [
     NetRegion region = NetRegion.intl,
   ]) => c.read(netRecordsProvider(region).notifier).fetch();
+
+  test('玩家資料存好後更新圖片，畫面重讀', () async {
+    final store = FakePlayerImageStore();
+    final c = container(images: store);
+    const region = NetRegion.intl;
+    c.listen(playerImagesProvider(region), (_, _) {});
+    expect((await c.read(playerImagesProvider(region).future)).icon, isNull);
+    login(c, region);
+    store.images = PlayerImages(icon: samplePng());
+    await c.read(netPlayerProvider(region).notifier).fetch();
+    expect(store.updated.single, (region, fetcher.player));
+    expect((await c.read(playerImagesProvider(region).future)).icon, isNotNull);
+  });
 
   test('同步成功：寫進資料庫，userDataProvider 跟著更新', () async {
     final c = container();

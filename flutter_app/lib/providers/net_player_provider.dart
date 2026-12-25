@@ -11,6 +11,7 @@ import 'database_provider.dart';
 import 'import_provider.dart';
 import 'net_job_provider.dart';
 import 'net_session_provider.dart';
+import 'player_images_provider.dart';
 import 'user_data_provider.dart';
 
 /// 抓玩家資料用的實作（widget 測試換成假的）。
@@ -89,6 +90,8 @@ class NetPlayerNotifier extends Notifier<AsyncValue<NetPlayer>?> {
           fetchedAt: DateTime.now(),
         );
         container.invalidate(regionUserDataProvider(session.region));
+        // 等它抓完才往下，不跟後面的頁面同時送請求。
+        await updatePlayerImages(container, session.region, player);
       } on SyncWriteException catch (e, st) {
         debugPrint('[sync] save player failed: $e');
         result = AsyncError<NetPlayer>(e, st);

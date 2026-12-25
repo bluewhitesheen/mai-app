@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/data/net/net_regions.dart';
+import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/domain/rating_trend.dart';
 import 'package:mai_app/features/history/history_screen.dart';
@@ -44,26 +45,27 @@ RatingScreen mockRatingScreen({
 );
 
 /// 首頁：國際版是假資料，日版沒同步過。資料一開始就在，不用等。
-Widget mockHomeScreen({DateTime? now}) => ProviderScope(
-  overrides: [
-    ...testAppOverrides(),
-    netRegionReadyProvider.overrideWithValue(const AsyncData(null)),
-    regionUserDataProvider.overrideWith(
-      (ref, region) => region == NetRegion.intl
-          ? mockUserData()
-          : UserData(
-              region: region,
-              hasRecords: false,
-              player: null,
-              charts: const [],
-              bestRecords: const [],
-              plays: const [],
-              ratingSnapshots: const [],
-            ),
-    ),
-  ],
-  child: HomeScreen(now: now),
-);
+Widget mockHomeScreen({DateTime? now, PlayerImageStore? images}) =>
+    ProviderScope(
+      overrides: [
+        ...testAppOverrides(images: images),
+        netRegionReadyProvider.overrideWithValue(const AsyncData(null)),
+        regionUserDataProvider.overrideWith(
+          (ref, region) => region == NetRegion.intl
+              ? mockUserData()
+              : UserData(
+                  region: region,
+                  hasRecords: false,
+                  player: null,
+                  charts: const [],
+                  bestRecords: const [],
+                  plays: const [],
+                  ratingSnapshots: const [],
+                ),
+        ),
+      ],
+      child: HomeScreen(now: now),
+    );
 
 HistoryScreen mockHistoryScreen({DateTime? now}) =>
     HistoryScreen(now: now, data: mockUserData());

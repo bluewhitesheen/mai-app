@@ -12,6 +12,7 @@ import 'package:mai_app/data/net/net_player_fetcher.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/net_session.dart';
+import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/data/sync/sync_writer.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
@@ -77,10 +78,13 @@ void main() {
   SharedFile good(String name, ExportFile file) =>
       shared(name, () async => file);
 
-  ProviderContainer container({CatalogImporter? importer}) {
+  ProviderContainer container({
+    CatalogImporter? importer,
+    PlayerImageStore? images,
+  }) {
     final c = ProviderContainer(
       overrides: [
-        ...testAppOverrides(db: db, importer: importer),
+        ...testAppOverrides(db: db, importer: importer, images: images),
         shareInboxProvider.overrideWithValue(inbox),
         exportFileReaderProvider.overrideWithValue((path) => files[path]!()),
         importClockProvider.overrideWithValue(() => now),
@@ -111,6 +115,24 @@ void main() {
 
   ImportNotifier notifier(ProviderContainer c) =>
       c.read(importProvider.notifier);
+
+  test('匯入後更新圖片；玩家資料比較舊就不更新', () async {
+    final store = FakePlayerImageStore();
+    inbox.item = good('a', exportFile(exportedAt: now));
+    final c = container(images: store);
+    await until<ImportPreview>(c);
+    expect(store.updated, isEmpty);
+    await notifier(c).confirm();
+    expect(store.updated.single.$1, NetRegion.intl);
+
+    notifier(c).dismiss();
+    inbox.put(
+      good('b', exportFile(exportedAt: now.subtract(const Duration(days: 1)))),
+    );
+    await until<ImportPreview>(c);
+    await notifier(c).confirm();
+    expect(store.updated, hasLength(1));
+  });
 
   test('冷啟動就有檔案：預覽，不自動寫；按匯入才寫，畫面資料跟著更新', () async {
     inbox.item = good('a', exportFile(exportedAt: now));

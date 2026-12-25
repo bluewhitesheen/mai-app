@@ -13,6 +13,7 @@ import 'catalog_provider.dart';
 import 'database_provider.dart';
 import 'net_job_provider.dart';
 import 'net_region_provider.dart';
+import 'player_images_provider.dart';
 import 'user_data_provider.dart';
 
 /// 收別的 app 分享進來的檔案、打開官網（widget 測試換成假的）。
@@ -296,6 +297,12 @@ class ImportNotifier extends Notifier<ImportState?> {
       );
       if (!ref.mounted) return;
       ref.invalidate(regionUserDataProvider(result.region));
+      if (result.plan.writesPlayer) {
+        // 圖片在背景抓，匯入不用等它。
+        unawaited(
+          updatePlayerImages(ref.container, result.region, shown.file.player),
+        );
+      }
       // 切到那一區，首頁才會顯示剛匯入的資料。兩區的登入都不受影響。
       await ref.read(netRegionProvider.notifier).select(result.region);
       if (!ref.mounted) return;

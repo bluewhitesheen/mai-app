@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/app/router.dart';
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/data/net/net_regions.dart';
+import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/data/share/image_export.dart';
 import 'package:mai_app/data/songs/bundled_covers.dart';
 import 'package:mai_app/domain/player.dart';
@@ -93,6 +94,7 @@ void main() {
     Size size = const Size(360, 640),
     double textScale = 1.3,
     AssetBundle? coverBundle,
+    PlayerImages images = PlayerImages.none,
     bool settle = true,
   }) async {
     tester.view.physicalSize = size;
@@ -102,7 +104,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     container = ProviderContainer(
       overrides: [
-        ...testAppOverrides(),
+        ...testAppOverrides(images: FakePlayerImageStore(images)),
         netRegionReadyProvider.overrideWithValue(const AsyncData(null)),
         regionUserDataProvider.overrideWith((ref, region) => user(region)),
         imageExporterProvider.overrideWithValue(exporter),
@@ -237,6 +239,33 @@ void main() {
     await tester.tap(find.text('分享'));
     await tester.pump();
     expect(exporter.shared.single.$1, sampleWebp());
+  });
+
+  testWidgets('官方圖片傳給產圖；隱藏名稱時大頭貼也隱藏', (tester) async {
+    final png = samplePng();
+    await open(
+      tester,
+      images: PlayerImages(icon: png, courseRank: png, ratingBase: png),
+    );
+    await tester.tap(entry);
+    // 解碼要真的時間
+    for (var i = 0; i < 20 && rendered.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+    expect(rendered.single.icon, isNotNull);
+    expect(rendered.single.courseRank, isNotNull);
+    expect(rendered.single.ratingBase, isNotNull);
+
+    await tester.tap(find.text('顯示玩家名稱和大頭貼'));
+    await tester.pumpAndSettle();
+    expect(rendered.last.playerName, isNull);
+    expect(rendered.last.icon, isNull);
+    expect(rendered.last.courseRank, isNotNull);
+    expect(rendered.last.ratingBase, isNotNull);
   });
 
   testWidgets('連續切換名稱：先產生的比較慢好，也不會蓋掉後面的', (tester) async {

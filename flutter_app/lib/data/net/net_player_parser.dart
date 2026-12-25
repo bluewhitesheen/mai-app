@@ -7,7 +7,7 @@
 /// - 能讀就讀、讀不到是 null（不會失敗）：稱號 `.trophy_block` 裡的
 ///   `.trophy_inner_block`（稀有度取 `trophy_<稀有度>` class）、星數（`icon_star`
 ///   圖片後面的 `×N`）、頭像 `img/Icon/`、段位 `img/course/`、階級 `img/class/`
-///   的圖片網址。
+///   的圖片網址、Rating 框 `img/rating_base_`。
 ///
 /// 國際版的 fixture 拿到後，結構真的不同再把差異隔離到各區自己的小函式。
 library;
@@ -26,6 +26,7 @@ class NetPlayer {
     this.iconUrl,
     this.courseRankImageUrl,
     this.classRankImageUrl,
+    this.ratingBaseImageUrl,
   });
 
   final String name;
@@ -49,6 +50,9 @@ class NetPlayer {
 
   /// 階級（クラス）的圖片網址（檔名對應哪個階級還沒整理）。
   final String? classRankImageUrl;
+
+  /// Rating 框的圖片網址（顏色照 Rating 分段，數字另外疊上去）。
+  final String? ratingBaseImageUrl;
 
   @override
   String toString() => 'NetPlayer(rating $rating)';
@@ -82,6 +86,7 @@ NetPlayer parseNetPlayer(String html) {
     iconUrl: _imgSrc(block, '/img/Icon/'),
     courseRankImageUrl: _imgSrc(block, '/img/course/'),
     classRankImageUrl: _imgSrc(block, '/img/class/'),
+    ratingBaseImageUrl: _imgSrc(block, '/img/rating_base_'),
   );
 }
 

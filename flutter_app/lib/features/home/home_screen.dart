@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
+import '../../data/net/player_images.dart';
 import '../../domain/completion.dart';
 import '../../domain/heatmap.dart';
 import '../../domain/play_settings.dart';
@@ -13,6 +14,7 @@ import '../../domain/sessions.dart';
 import '../../providers/net_region_provider.dart';
 import '../../providers/net_sync_provider.dart';
 import '../../providers/play_settings_provider.dart';
+import '../../providers/player_images_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import 'heatmap_card.dart';
@@ -219,6 +221,8 @@ class _RegionCardState extends ConsumerState<_RegionCard> {
       region: region,
       player: d.player,
       stats: _statsOf(d),
+      images:
+          ref.watch(playerImagesProvider(region)).value ?? PlayerImages.none,
       lastSync: d.lastSync,
       now: widget.now,
       onSync: widget.onSync,
