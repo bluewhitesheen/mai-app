@@ -73,6 +73,10 @@ void main() {
   });
 
   testWidgets('重新排序再切回分頁時捲動位置還在', (tester) async {
+    // 用較矮的畫面，讓縮短後的首頁內容仍有捲動範圍。
+    tester.view.physicalSize = const Size(360, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(withTestProviders(const MaiApp()));
     await tester.pumpAndSettle();
 

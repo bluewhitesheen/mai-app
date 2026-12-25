@@ -4,6 +4,50 @@ import 'package:mai_app/data/songs/catalog.dart';
 import '../../support/catalog_fixture.dart';
 
 void main() {
+  group('物量', () {
+    Map<String, Object?> fixtureWithNotes(Object? notes) {
+      final json = loadCatalogSampleJson();
+      final song = (json['songs'] as List).first as Map;
+      final chart = (song['charts'] as List).first as Map;
+      chart['notes'] = notes;
+      return json;
+    }
+
+    test('解析後保留物量，未提供物量時為 null', () {
+      final catalog = parseCatalog(fixtureWithNotes([1, 2, 3, 0, 4]));
+      expect(catalog.charts.first.notes, [1, 2, 3, 0, 4]);
+      expect(catalog.charts[1].notes, isNull);
+      expect(() => catalog.charts.first.notes![0] = 0, throwsUnsupportedError);
+      expect(loadCatalogSample().charts.first.notes, isNull);
+    });
+
+    test('物量格式錯誤時丟出 FormatException', () {
+      for (final notes in [
+        '12304',
+        [1, 2, 3, 4],
+        [1, 2, 3, 0.0, 4],
+        [1, 2, 3, null, 4],
+        [1, 2, 3, -1, 4],
+      ]) {
+        expect(
+          () => parseCatalog(fixtureWithNotes(notes)),
+          throwsFormatException,
+        );
+      }
+    });
+
+    test('內建資料只有宴譜面缺物量', () {
+      final charts = loadBundledCatalogFile().charts;
+      final missing = charts.where((chart) => chart.notes == null);
+      expect(missing, hasLength(107));
+      expect(
+        missing.map((chart) => chart.type),
+        everyElement(ChartTypeCode.utage),
+      );
+      expect(charts.length - missing.length, 7364);
+    });
+  });
+
   group('fixture', () {
     final catalog = loadCatalogSample();
 
@@ -239,7 +283,7 @@ void main() {
     final catalog = loadBundledCatalogFile();
 
     expect(catalog.formatVersion, catalogFormatVersion);
-    expect(catalog.dataVersion, '2026-12-19+3910ae50f412');
+    expect(catalog.dataVersion, '2026-12-19+47dc3de4c455');
     expect(catalog.sourceDate, '2026-12-19');
 
     // songs.json 2026-12-19：含宴 1821 首、7471 譜面

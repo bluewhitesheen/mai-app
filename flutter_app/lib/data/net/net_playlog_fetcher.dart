@@ -3,9 +3,8 @@
 /// 只抓清單頁 [netPlaylogPath] 一次，不重試。官方只留最近 50 筆，更早的抓不到，
 /// 所以要定期同步才會完整。
 ///
-/// 不抓明細頁（`playlogDetail`）：清單頁已經有畫面要的全部欄位，明細頁只多了
-/// 各音符的判定數、FAST／LATE、最大連擊、當時的 Rating、旅行夥伴和對戰對手，
-/// 而且一筆要一個請求（50 筆就是 50 個）。
+/// 各音符的判定數在明細頁，存好這裡的紀錄之後才一筆一筆抓
+/// （`data/sync/play_detail_sync.dart`）。
 library;
 
 import 'package:flutter/foundation.dart';

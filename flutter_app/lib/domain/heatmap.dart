@@ -1,12 +1,8 @@
-/// 首頁「每日遊玩」熱力圖：每天玩幾首 → 0..4 級，排成「週 × 星期」的格子。
-/// 從原型 `app/src/app/(tabs)/index.tsx` 的 `heat` 計算移植。
+/// 首頁「每日遊玩」熱力圖：每天玩幾首 → 0..4 級，排成上個月和這個月的月曆。
 library;
 
 import 'dates.dart';
 import 'play.dart';
-
-/// 預設顯示約半年的遊玩紀錄。
-const int defaultHeatmapWeeks = 26;
 
 /// 一天玩 [count] 首 → 熱力等級 0..4：0、1–5、6–8、9–11、12 以上。
 int heatLevelForCount(int count) {
@@ -27,63 +23,58 @@ Map<DateTime, int> dailyPlayCounts(Iterable<Play> plays, {int startHour = 0}) {
   return counts;
 }
 
-class Heatmap {
-  const Heatmap({
-    required this.start,
-    required this.todayCount,
+/// 一個月的月曆。
+class HeatmapMonth {
+  const HeatmapMonth({
+    required this.year,
+    required this.month,
     required this.levels,
-    required this.monthStarts,
   });
+
+  final int year;
+  final int month;
+
+  /// 每天一格，`levels[日 - 1]`。0..4 是熱力等級；-1 是還沒到的日子。
+  final List<int> levels;
+
+  /// 1 號之前要空幾格（週日開始）。
+  int get leadingBlanks => DateTime(year, month).weekday % 7;
+}
+
+class Heatmap {
+  const Heatmap({required this.todayCount, required this.months});
 
   final int todayCount;
 
-  /// 第一格（第 0 週的週日）。
-  final DateTime start;
-
-  /// `levels[週][星期]`，星期 0 = 週日 … 6 = 週六。
-  /// 0..4 是熱力等級；-1 是還沒到的日子（今天之後），畫成空白。
-  final List<List<int>> levels;
-
-  /// 有某月 1 號的週：(週索引, 月份 1..12)，由舊到新。用來在下面標月份。
-  final List<({int week, int month})> monthStarts;
-
-  int get weeks => levels.length;
+  /// 上個月、這個月。
+  final List<HeatmapMonth> months;
 }
 
-/// 以 [today] 所在的那一週為最後一欄，往回排 [weeks] 週，每週從週日開始。
+/// [today] 所在的月份和前一個月。
 Heatmap buildHeatmap(
   Iterable<Play> plays, {
   required DateTime today,
   int startHour = 0,
-  int weeks = defaultHeatmapWeeks,
 }) {
   final counts = dailyPlayCounts(plays, startHour: startHour);
   final t = playDay(today, startHour);
-  // DateTime.weekday：週一 = 1 … 週日 = 7；換成週日 = 0。
-  final dow = t.weekday % 7;
-  // 用年月日相加（DateTime 會自動進位），不用固定 24 小時，避開夏令時間。
-  DateTime dayAt(int offset) =>
-      DateTime(t.year, t.month, t.day - dow - (weeks - 1) * 7 + offset);
-
-  final levels = <List<int>>[];
-  final monthStarts = <({int week, int month})>[];
-  for (var w = 0; w < weeks; w++) {
-    final week = <int>[];
-    for (var d = 0; d < 7; d++) {
-      final date = dayAt(w * 7 + d);
-      if (date.isAfter(t)) {
-        week.add(-1);
-        continue;
-      }
-      week.add(heatLevelForCount(counts[date] ?? 0));
-      if (date.day == 1) monthStarts.add((week: w, month: date.month));
-    }
-    levels.add(List.unmodifiable(week));
-  }
+  HeatmapMonth monthOf(DateTime first) => HeatmapMonth(
+    year: first.year,
+    month: first.month,
+    levels: List.unmodifiable([
+      // 下個月的第 0 天就是這個月的最後一天。
+      for (var d = 1; d <= DateTime(first.year, first.month + 1, 0).day; d++)
+        switch (DateTime(first.year, first.month, d)) {
+          final date when date.isAfter(t) => -1,
+          final date => heatLevelForCount(counts[date] ?? 0),
+        },
+    ]),
+  );
   return Heatmap(
-    start: dayAt(0),
     todayCount: counts[t] ?? 0,
-    levels: List.unmodifiable(levels),
-    monthStarts: List.unmodifiable(monthStarts),
+    months: List.unmodifiable([
+      monthOf(DateTime(t.year, t.month - 1)),
+      monthOf(DateTime(t.year, t.month)),
+    ]),
   );
 }

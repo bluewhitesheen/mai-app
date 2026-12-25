@@ -13,7 +13,7 @@
 
   資料庫：實際位置是 files/mai_app.sqlite（getApplicationSupportDirectory，
   /data/user/0/<package>/files/，domain 是 file）。使用者 2026-12-22 決定跟著備份：
-  遊玩紀錄與 Rating 走勢是 app 自己累積的，丟了重抓不回來；裡面沒有登入資料。
+  遊玩紀錄與 Rating 快照是 app 自己累積的，丟了重抓不回來；裡面沒有登入資料。
   所以這裡不排除。哪天改成不備份，兩份規則都要加
   <exclude domain="file" path="mai_app.sqlite" />（連同 -wal、-shm、-journal）。
 -->

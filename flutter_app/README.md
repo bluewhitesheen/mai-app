@@ -80,6 +80,7 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 - v1 → v2：`best_records`、`plays`、`rating_snapshots` 加上 `region`（國際版、日版是不同帳號，成績分開存），新增 `player_profiles`、`app_settings`。v1 的 app 沒寫過使用者資料，所以那三張表直接重建；歌曲資料不動。
 - v2 → v3：`plays` 加 `is_new_best`（官方頁面的 NEW RECORD，官方只留最近 50 筆，不存就補不回來）。只加欄位，資料都不動。
 - v3 → v4：新增 `chart_play_stats`（官方單曲頁的遊玩次數、最後遊玩時間）和 `music_detail_pages`（每首歌的單曲頁抓過沒、要不要再抓）。只加新表，資料都不動。
+- v4 → v5：新增 `play_details`（官方明細頁的判定數，官方只留最近 50 筆），`charts` 加 `notes`（物量，重新匯入歌曲資料時填）。原有資料都不動。
 
 ## 歌曲資料格式
 
@@ -101,10 +102,20 @@ dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
 在 `flutter_app/` 執行，將 `<JP-maimai-Net>` 換成來源專案的路徑：
 
 ```bash
-dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --covers <JP-maimai-Net>/data/covers
+dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --covers <JP-maimai-Net>/data/covers --notes <mai-bot>/data.json
 ```
 
 轉檔會更新 `assets/catalog.json` 和 `assets/covers/`。來源缺圖時會列出檔名，目的地已有的同名封面會保留。約 1700 張封面（約 16 MB）會隨 APK 一起打包。
+
+物量來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot)（zetaraku 格式）。
+只更新既有目錄的物量與資料版本時，可在原檔執行：
+
+```bash
+dart run tool/build_catalog.dart --notes-only assets/catalog.json --notes <mai-bot>/data.json
+```
+
+提供 `--notes` 時，工具會列出有物量、缺物量的譜面數，以及仍缺物量的一般歌曲曲名。
+比對不唯一、來源缺物量或加總不符時，保留該譜面的既有內容。
 
 更新後重建 app 並發佈新版。
 
@@ -134,7 +145,8 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | `imageName` | 封面檔名（sha256 + `.png`，內容可能是 WebP），載入內建封面、對應官方封面用 |
 | `locked` | 未解禁，只在 true 時出現 |
 | `comment` | 備註，非空才出現 |
-| `charts` | `[{"type", "difficulty", "jp", "intl"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`。宴的兩個代碼都是 `utage`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |
+| `charts` | `[{"type", "difficulty", "jp", "intl", "notes"}]`：`type` 是 `dx`／`std`；`difficulty` 是 `basic`～`remaster`。宴的兩個代碼都是 `utage`；`jp`／`intl` 各是 `[等級, 定數 或 null, 版本索引, 是否收錄]` |
+| `charts[].notes` | 選填，`[tap, hold, slide, touch, break]`，各為非負整數，沒有 touch 時填 0 |
 
 - 每首宴只有一張譜面，保留原等級（如 `13+?`），定數固定為 null。宴可查成績，不計 Rating、B50 和首頁 AP 統計。備註含「バディ」的宴是 Buddy，顯示合計達成率，評價按一半計算。
 - 一般譜面定數是 null：上游只有用等級估的值（估計旗標是 1），沒有真正的定數。

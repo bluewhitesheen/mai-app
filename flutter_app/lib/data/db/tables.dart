@@ -4,7 +4,7 @@
 /// - **目錄資料**（`songs`、`charts`、`versions`、`catalog_meta`）：從我們的精簡格式
 ///   （`assets/catalog.json`，格式見 `flutter_app/README.md`「歌曲資料格式」）
 ///   匯入，可以整批換掉。
-/// - **使用者資料**（`best_records`、`plays`、`rating_snapshots`、
+/// - **使用者資料**（`best_records`、`plays`、`play_details`、`rating_snapshots`、
 ///   `player_profiles`、`chart_play_stats`、`music_detail_pages`、`app_settings`）：
 ///   換目錄時不動。除了 `app_settings` 都有 `region`（`NetRegion.name`：`intl`／`jp`），
 ///   兩區是不同的帳號，資料不能混。
@@ -85,6 +85,9 @@ class Charts extends Table {
   /// 新曲枠（B15），匯入時依各地區的目前版本算好
   BoolColumn get isNewJp => boolean().withDefault(const Constant(false))();
   BoolColumn get isNewIntl => boolean().withDefault(const Constant(false))();
+
+  /// 物量 `tap,hold,slide,touch,break`，例如 `312,45,173,0,2`；沒有資料是 null
+  TextColumn get notes => text().nullable()();
 
   /// 新的目錄資料裡沒有這個譜面
   BoolColumn get removed => boolean().withDefault(const Constant(false))();
@@ -230,6 +233,35 @@ class Plays extends Table {
   /// 官方封面檔名；對同名歌用（`catalogImageName`）
   TextColumn get rawImageName => text().nullable()();
   DateTimeColumn get importedAt => dateTime()();
+}
+
+/// 一次遊玩的判定數（官方明細頁 `record/playlogDetail/`，T39）。
+///
+/// 官方只留最近 50 筆，所以同步時就抓。沒有列是還沒抓到（或已經抓不到了）。
+@DataClassName('DbPlayDetail')
+class PlayDetails extends Table {
+  /// `plays.id`
+  IntColumn get playId => integer()();
+
+  /// 五種音符各一欄，存 `CP,P,GREAT,GOOD,MISS`，例如 `156,127,24,2,3`；
+  /// 譜面沒有這種音符是 null
+  TextColumn get tap => text().nullable()();
+  TextColumn get hold => text().nullable()();
+  TextColumn get slide => text().nullable()();
+  TextColumn get touch => text().nullable()();
+  TextColumn get breaks => text().nullable()();
+  IntColumn get fast => integer().nullable()();
+  IntColumn get late => integer().nullable()();
+  IntColumn get maxCombo => integer().nullable()();
+  IntColumn get maxComboTotal => integer().nullable()();
+
+  /// 一個人玩的時候沒有
+  IntColumn get maxSync => integer().nullable()();
+  IntColumn get maxSyncTotal => integer().nullable()();
+  DateTimeColumn get fetchedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {playId};
 }
 
 /// 每次同步後的 Rating 快照。換目錄時不回頭重算

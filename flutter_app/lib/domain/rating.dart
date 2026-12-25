@@ -66,6 +66,7 @@ class Chart {
     this.isBuddy = false,
     this.imageName,
     this.version,
+    this.notes,
   });
 
   final String id;
@@ -77,6 +78,9 @@ class Chart {
   /// 封面檔名；null 是不知道（對不到歌曲資料的紀錄），畫面顯示色塊。
   final String? imageName;
   final ChartVersion? version;
+
+  /// 物量，依序為 TAP、HOLD、SLIDE、TOUCH、BREAK；沒有資料是 null。
+  final List<int>? notes;
   final ChartType type;
   bool get isUtage => type == ChartType.utage;
   final bool isBuddy;
@@ -189,6 +193,19 @@ int _toAch(double achievement) => (achievement * 10000).round();
 
 String rankOf(double achievement, {Chart? chart}) =>
     _lookup(_toAch(achievement) ~/ (chart?.isBuddy == true ? 2 : 1)).$3;
+
+/// 下一個評價及仍需的達成率（×10000）。同評價的係數分界共用一個門檻。
+({String rank, int remaining})? nextRankOf(int achievement, {Chart? chart}) {
+  final multiplier = chart?.isBuddy == true ? 2 : 1;
+  final current = _lookup(achievement ~/ multiplier).$3;
+  for (final (threshold, _, rank) in _rankTable.reversed) {
+    final required = threshold * multiplier;
+    if (rank != current && required > achievement) {
+      return (rank: rank, remaining: required - achievement);
+    }
+  }
+  return null;
+}
 
 int chartRating(double constant, double achievement) {
   final c = (constant * 10).round();

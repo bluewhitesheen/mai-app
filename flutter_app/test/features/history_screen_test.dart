@@ -232,10 +232,14 @@ void main() {
         textScale: 1.3,
       ),
     );
-    for (final text in ['12/25（五）', '昨天', '1 首 · 2 次', '2 道']) {
+    for (final text in [
+      '12:00 – 12:01',
+      '昨天．2026/12/25 Fri',
+      '1 首 · 2 次',
+      '2 道',
+    ]) {
       expect(find.text(text), findsOneWidget);
     }
-    expect(find.textContaining('12:0'), findsNothing);
     expect(find.textContaining('分'), findsNothing);
     expect(find.textContaining('新紀錄'), findsNothing);
     expect(tester.takeException(), isNull);

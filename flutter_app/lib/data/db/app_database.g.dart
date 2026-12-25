@@ -878,6 +878,15 @@ class $ChartsTable extends Charts with TableInfo<$ChartsTable, DbChart> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _removedMeta = const VerificationMeta(
     'removed',
   );
@@ -908,6 +917,7 @@ class $ChartsTable extends Charts with TableInfo<$ChartsTable, DbChart> {
     inIntl,
     isNewJp,
     isNewIntl,
+    notes,
     removed,
   ];
   @override
@@ -1023,6 +1033,12 @@ class $ChartsTable extends Charts with TableInfo<$ChartsTable, DbChart> {
         isNewIntl.isAcceptableOrUnknown(data['is_new_intl']!, _isNewIntlMeta),
       );
     }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
     if (data.containsKey('removed')) {
       context.handle(
         _removedMeta,
@@ -1090,6 +1106,10 @@ class $ChartsTable extends Charts with TableInfo<$ChartsTable, DbChart> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_new_intl'],
       )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
       removed: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}removed'],
@@ -1130,6 +1150,9 @@ class DbChart extends DataClass implements Insertable<DbChart> {
   final bool isNewJp;
   final bool isNewIntl;
 
+  /// 物量 `tap,hold,slide,touch,break`，例如 `312,45,173,0,2`；沒有資料是 null
+  final String? notes;
+
   /// 新的目錄資料裡沒有這個譜面
   final bool removed;
   const DbChart({
@@ -1146,6 +1169,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
     required this.inIntl,
     required this.isNewJp,
     required this.isNewIntl,
+    this.notes,
     required this.removed,
   });
   @override
@@ -1172,6 +1196,9 @@ class DbChart extends DataClass implements Insertable<DbChart> {
     map['in_intl'] = Variable<bool>(inIntl);
     map['is_new_jp'] = Variable<bool>(isNewJp);
     map['is_new_intl'] = Variable<bool>(isNewIntl);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
     map['removed'] = Variable<bool>(removed);
     return map;
   }
@@ -1199,6 +1226,9 @@ class DbChart extends DataClass implements Insertable<DbChart> {
       inIntl: Value(inIntl),
       isNewJp: Value(isNewJp),
       isNewIntl: Value(isNewIntl),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
       removed: Value(removed),
     );
   }
@@ -1222,6 +1252,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
       inIntl: serializer.fromJson<bool>(json['inIntl']),
       isNewJp: serializer.fromJson<bool>(json['isNewJp']),
       isNewIntl: serializer.fromJson<bool>(json['isNewIntl']),
+      notes: serializer.fromJson<String?>(json['notes']),
       removed: serializer.fromJson<bool>(json['removed']),
     );
   }
@@ -1242,6 +1273,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
       'inIntl': serializer.toJson<bool>(inIntl),
       'isNewJp': serializer.toJson<bool>(isNewJp),
       'isNewIntl': serializer.toJson<bool>(isNewIntl),
+      'notes': serializer.toJson<String?>(notes),
       'removed': serializer.toJson<bool>(removed),
     };
   }
@@ -1260,6 +1292,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
     bool? inIntl,
     bool? isNewJp,
     bool? isNewIntl,
+    Value<String?> notes = const Value.absent(),
     bool? removed,
   }) => DbChart(
     songId: songId ?? this.songId,
@@ -1277,6 +1310,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
     inIntl: inIntl ?? this.inIntl,
     isNewJp: isNewJp ?? this.isNewJp,
     isNewIntl: isNewIntl ?? this.isNewIntl,
+    notes: notes.present ? notes.value : this.notes,
     removed: removed ?? this.removed,
   );
   DbChart copyWithCompanion(ChartsCompanion data) {
@@ -1304,6 +1338,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
       inIntl: data.inIntl.present ? data.inIntl.value : this.inIntl,
       isNewJp: data.isNewJp.present ? data.isNewJp.value : this.isNewJp,
       isNewIntl: data.isNewIntl.present ? data.isNewIntl.value : this.isNewIntl,
+      notes: data.notes.present ? data.notes.value : this.notes,
       removed: data.removed.present ? data.removed.value : this.removed,
     );
   }
@@ -1324,6 +1359,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
           ..write('inIntl: $inIntl, ')
           ..write('isNewJp: $isNewJp, ')
           ..write('isNewIntl: $isNewIntl, ')
+          ..write('notes: $notes, ')
           ..write('removed: $removed')
           ..write(')'))
         .toString();
@@ -1344,6 +1380,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
     inIntl,
     isNewJp,
     isNewIntl,
+    notes,
     removed,
   );
   @override
@@ -1363,6 +1400,7 @@ class DbChart extends DataClass implements Insertable<DbChart> {
           other.inIntl == this.inIntl &&
           other.isNewJp == this.isNewJp &&
           other.isNewIntl == this.isNewIntl &&
+          other.notes == this.notes &&
           other.removed == this.removed);
 }
 
@@ -1380,6 +1418,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
   final Value<bool> inIntl;
   final Value<bool> isNewJp;
   final Value<bool> isNewIntl;
+  final Value<String?> notes;
   final Value<bool> removed;
   final Value<int> rowid;
   const ChartsCompanion({
@@ -1396,6 +1435,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
     this.inIntl = const Value.absent(),
     this.isNewJp = const Value.absent(),
     this.isNewIntl = const Value.absent(),
+    this.notes = const Value.absent(),
     this.removed = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1413,6 +1453,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
     required bool inIntl,
     this.isNewJp = const Value.absent(),
     this.isNewIntl = const Value.absent(),
+    this.notes = const Value.absent(),
     this.removed = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : songId = Value(songId),
@@ -1436,6 +1477,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
     Expression<bool>? inIntl,
     Expression<bool>? isNewJp,
     Expression<bool>? isNewIntl,
+    Expression<String>? notes,
     Expression<bool>? removed,
     Expression<int>? rowid,
   }) {
@@ -1453,6 +1495,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
       if (inIntl != null) 'in_intl': inIntl,
       if (isNewJp != null) 'is_new_jp': isNewJp,
       if (isNewIntl != null) 'is_new_intl': isNewIntl,
+      if (notes != null) 'notes': notes,
       if (removed != null) 'removed': removed,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1472,6 +1515,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
     Value<bool>? inIntl,
     Value<bool>? isNewJp,
     Value<bool>? isNewIntl,
+    Value<String?>? notes,
     Value<bool>? removed,
     Value<int>? rowid,
   }) {
@@ -1489,6 +1533,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
       inIntl: inIntl ?? this.inIntl,
       isNewJp: isNewJp ?? this.isNewJp,
       isNewIntl: isNewIntl ?? this.isNewIntl,
+      notes: notes ?? this.notes,
       removed: removed ?? this.removed,
       rowid: rowid ?? this.rowid,
     );
@@ -1536,6 +1581,9 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
     if (isNewIntl.present) {
       map['is_new_intl'] = Variable<bool>(isNewIntl.value);
     }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
     if (removed.present) {
       map['removed'] = Variable<bool>(removed.value);
     }
@@ -1561,6 +1609,7 @@ class ChartsCompanion extends UpdateCompanion<DbChart> {
           ..write('inIntl: $inIntl, ')
           ..write('isNewJp: $isNewJp, ')
           ..write('isNewIntl: $isNewIntl, ')
+          ..write('notes: $notes, ')
           ..write('removed: $removed, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -4427,6 +4476,754 @@ class PlaysCompanion extends UpdateCompanion<DbPlay> {
   }
 }
 
+class $PlayDetailsTable extends PlayDetails
+    with TableInfo<$PlayDetailsTable, DbPlayDetail> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlayDetailsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _playIdMeta = const VerificationMeta('playId');
+  @override
+  late final GeneratedColumn<int> playId = GeneratedColumn<int>(
+    'play_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tapMeta = const VerificationMeta('tap');
+  @override
+  late final GeneratedColumn<String> tap = GeneratedColumn<String>(
+    'tap',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _holdMeta = const VerificationMeta('hold');
+  @override
+  late final GeneratedColumn<String> hold = GeneratedColumn<String>(
+    'hold',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _slideMeta = const VerificationMeta('slide');
+  @override
+  late final GeneratedColumn<String> slide = GeneratedColumn<String>(
+    'slide',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _touchMeta = const VerificationMeta('touch');
+  @override
+  late final GeneratedColumn<String> touch = GeneratedColumn<String>(
+    'touch',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _breaksMeta = const VerificationMeta('breaks');
+  @override
+  late final GeneratedColumn<String> breaks = GeneratedColumn<String>(
+    'breaks',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fastMeta = const VerificationMeta('fast');
+  @override
+  late final GeneratedColumn<int> fast = GeneratedColumn<int>(
+    'fast',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lateMeta = const VerificationMeta('late');
+  @override
+  late final GeneratedColumn<int> late = GeneratedColumn<int>(
+    'late',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxComboMeta = const VerificationMeta(
+    'maxCombo',
+  );
+  @override
+  late final GeneratedColumn<int> maxCombo = GeneratedColumn<int>(
+    'max_combo',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxComboTotalMeta = const VerificationMeta(
+    'maxComboTotal',
+  );
+  @override
+  late final GeneratedColumn<int> maxComboTotal = GeneratedColumn<int>(
+    'max_combo_total',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxSyncMeta = const VerificationMeta(
+    'maxSync',
+  );
+  @override
+  late final GeneratedColumn<int> maxSync = GeneratedColumn<int>(
+    'max_sync',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxSyncTotalMeta = const VerificationMeta(
+    'maxSyncTotal',
+  );
+  @override
+  late final GeneratedColumn<int> maxSyncTotal = GeneratedColumn<int>(
+    'max_sync_total',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    playId,
+    tap,
+    hold,
+    slide,
+    touch,
+    breaks,
+    fast,
+    late,
+    maxCombo,
+    maxComboTotal,
+    maxSync,
+    maxSyncTotal,
+    fetchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'play_details';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbPlayDetail> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('play_id')) {
+      context.handle(
+        _playIdMeta,
+        playId.isAcceptableOrUnknown(data['play_id']!, _playIdMeta),
+      );
+    }
+    if (data.containsKey('tap')) {
+      context.handle(
+        _tapMeta,
+        tap.isAcceptableOrUnknown(data['tap']!, _tapMeta),
+      );
+    }
+    if (data.containsKey('hold')) {
+      context.handle(
+        _holdMeta,
+        hold.isAcceptableOrUnknown(data['hold']!, _holdMeta),
+      );
+    }
+    if (data.containsKey('slide')) {
+      context.handle(
+        _slideMeta,
+        slide.isAcceptableOrUnknown(data['slide']!, _slideMeta),
+      );
+    }
+    if (data.containsKey('touch')) {
+      context.handle(
+        _touchMeta,
+        touch.isAcceptableOrUnknown(data['touch']!, _touchMeta),
+      );
+    }
+    if (data.containsKey('breaks')) {
+      context.handle(
+        _breaksMeta,
+        breaks.isAcceptableOrUnknown(data['breaks']!, _breaksMeta),
+      );
+    }
+    if (data.containsKey('fast')) {
+      context.handle(
+        _fastMeta,
+        fast.isAcceptableOrUnknown(data['fast']!, _fastMeta),
+      );
+    }
+    if (data.containsKey('late')) {
+      context.handle(
+        _lateMeta,
+        late.isAcceptableOrUnknown(data['late']!, _lateMeta),
+      );
+    }
+    if (data.containsKey('max_combo')) {
+      context.handle(
+        _maxComboMeta,
+        maxCombo.isAcceptableOrUnknown(data['max_combo']!, _maxComboMeta),
+      );
+    }
+    if (data.containsKey('max_combo_total')) {
+      context.handle(
+        _maxComboTotalMeta,
+        maxComboTotal.isAcceptableOrUnknown(
+          data['max_combo_total']!,
+          _maxComboTotalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('max_sync')) {
+      context.handle(
+        _maxSyncMeta,
+        maxSync.isAcceptableOrUnknown(data['max_sync']!, _maxSyncMeta),
+      );
+    }
+    if (data.containsKey('max_sync_total')) {
+      context.handle(
+        _maxSyncTotalMeta,
+        maxSyncTotal.isAcceptableOrUnknown(
+          data['max_sync_total']!,
+          _maxSyncTotalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {playId};
+  @override
+  DbPlayDetail map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbPlayDetail(
+      playId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}play_id'],
+      )!,
+      tap: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tap'],
+      ),
+      hold: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hold'],
+      ),
+      slide: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slide'],
+      ),
+      touch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}touch'],
+      ),
+      breaks: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}breaks'],
+      ),
+      fast: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fast'],
+      ),
+      late: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}late'],
+      ),
+      maxCombo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_combo'],
+      ),
+      maxComboTotal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_combo_total'],
+      ),
+      maxSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_sync'],
+      ),
+      maxSyncTotal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_sync_total'],
+      ),
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlayDetailsTable createAlias(String alias) {
+    return $PlayDetailsTable(attachedDatabase, alias);
+  }
+}
+
+class DbPlayDetail extends DataClass implements Insertable<DbPlayDetail> {
+  /// `plays.id`
+  final int playId;
+
+  /// 五種音符各一欄，存 `CP,P,GREAT,GOOD,MISS`，例如 `156,127,24,2,3`；
+  /// 譜面沒有這種音符是 null
+  final String? tap;
+  final String? hold;
+  final String? slide;
+  final String? touch;
+  final String? breaks;
+  final int? fast;
+  final int? late;
+  final int? maxCombo;
+  final int? maxComboTotal;
+
+  /// 一個人玩的時候沒有
+  final int? maxSync;
+  final int? maxSyncTotal;
+  final DateTime fetchedAt;
+  const DbPlayDetail({
+    required this.playId,
+    this.tap,
+    this.hold,
+    this.slide,
+    this.touch,
+    this.breaks,
+    this.fast,
+    this.late,
+    this.maxCombo,
+    this.maxComboTotal,
+    this.maxSync,
+    this.maxSyncTotal,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['play_id'] = Variable<int>(playId);
+    if (!nullToAbsent || tap != null) {
+      map['tap'] = Variable<String>(tap);
+    }
+    if (!nullToAbsent || hold != null) {
+      map['hold'] = Variable<String>(hold);
+    }
+    if (!nullToAbsent || slide != null) {
+      map['slide'] = Variable<String>(slide);
+    }
+    if (!nullToAbsent || touch != null) {
+      map['touch'] = Variable<String>(touch);
+    }
+    if (!nullToAbsent || breaks != null) {
+      map['breaks'] = Variable<String>(breaks);
+    }
+    if (!nullToAbsent || fast != null) {
+      map['fast'] = Variable<int>(fast);
+    }
+    if (!nullToAbsent || late != null) {
+      map['late'] = Variable<int>(late);
+    }
+    if (!nullToAbsent || maxCombo != null) {
+      map['max_combo'] = Variable<int>(maxCombo);
+    }
+    if (!nullToAbsent || maxComboTotal != null) {
+      map['max_combo_total'] = Variable<int>(maxComboTotal);
+    }
+    if (!nullToAbsent || maxSync != null) {
+      map['max_sync'] = Variable<int>(maxSync);
+    }
+    if (!nullToAbsent || maxSyncTotal != null) {
+      map['max_sync_total'] = Variable<int>(maxSyncTotal);
+    }
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  PlayDetailsCompanion toCompanion(bool nullToAbsent) {
+    return PlayDetailsCompanion(
+      playId: Value(playId),
+      tap: tap == null && nullToAbsent ? const Value.absent() : Value(tap),
+      hold: hold == null && nullToAbsent ? const Value.absent() : Value(hold),
+      slide: slide == null && nullToAbsent
+          ? const Value.absent()
+          : Value(slide),
+      touch: touch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(touch),
+      breaks: breaks == null && nullToAbsent
+          ? const Value.absent()
+          : Value(breaks),
+      fast: fast == null && nullToAbsent ? const Value.absent() : Value(fast),
+      late: late == null && nullToAbsent ? const Value.absent() : Value(late),
+      maxCombo: maxCombo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxCombo),
+      maxComboTotal: maxComboTotal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxComboTotal),
+      maxSync: maxSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxSync),
+      maxSyncTotal: maxSyncTotal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxSyncTotal),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory DbPlayDetail.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbPlayDetail(
+      playId: serializer.fromJson<int>(json['playId']),
+      tap: serializer.fromJson<String?>(json['tap']),
+      hold: serializer.fromJson<String?>(json['hold']),
+      slide: serializer.fromJson<String?>(json['slide']),
+      touch: serializer.fromJson<String?>(json['touch']),
+      breaks: serializer.fromJson<String?>(json['breaks']),
+      fast: serializer.fromJson<int?>(json['fast']),
+      late: serializer.fromJson<int?>(json['late']),
+      maxCombo: serializer.fromJson<int?>(json['maxCombo']),
+      maxComboTotal: serializer.fromJson<int?>(json['maxComboTotal']),
+      maxSync: serializer.fromJson<int?>(json['maxSync']),
+      maxSyncTotal: serializer.fromJson<int?>(json['maxSyncTotal']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'playId': serializer.toJson<int>(playId),
+      'tap': serializer.toJson<String?>(tap),
+      'hold': serializer.toJson<String?>(hold),
+      'slide': serializer.toJson<String?>(slide),
+      'touch': serializer.toJson<String?>(touch),
+      'breaks': serializer.toJson<String?>(breaks),
+      'fast': serializer.toJson<int?>(fast),
+      'late': serializer.toJson<int?>(late),
+      'maxCombo': serializer.toJson<int?>(maxCombo),
+      'maxComboTotal': serializer.toJson<int?>(maxComboTotal),
+      'maxSync': serializer.toJson<int?>(maxSync),
+      'maxSyncTotal': serializer.toJson<int?>(maxSyncTotal),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  DbPlayDetail copyWith({
+    int? playId,
+    Value<String?> tap = const Value.absent(),
+    Value<String?> hold = const Value.absent(),
+    Value<String?> slide = const Value.absent(),
+    Value<String?> touch = const Value.absent(),
+    Value<String?> breaks = const Value.absent(),
+    Value<int?> fast = const Value.absent(),
+    Value<int?> late = const Value.absent(),
+    Value<int?> maxCombo = const Value.absent(),
+    Value<int?> maxComboTotal = const Value.absent(),
+    Value<int?> maxSync = const Value.absent(),
+    Value<int?> maxSyncTotal = const Value.absent(),
+    DateTime? fetchedAt,
+  }) => DbPlayDetail(
+    playId: playId ?? this.playId,
+    tap: tap.present ? tap.value : this.tap,
+    hold: hold.present ? hold.value : this.hold,
+    slide: slide.present ? slide.value : this.slide,
+    touch: touch.present ? touch.value : this.touch,
+    breaks: breaks.present ? breaks.value : this.breaks,
+    fast: fast.present ? fast.value : this.fast,
+    late: late.present ? late.value : this.late,
+    maxCombo: maxCombo.present ? maxCombo.value : this.maxCombo,
+    maxComboTotal: maxComboTotal.present
+        ? maxComboTotal.value
+        : this.maxComboTotal,
+    maxSync: maxSync.present ? maxSync.value : this.maxSync,
+    maxSyncTotal: maxSyncTotal.present ? maxSyncTotal.value : this.maxSyncTotal,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  DbPlayDetail copyWithCompanion(PlayDetailsCompanion data) {
+    return DbPlayDetail(
+      playId: data.playId.present ? data.playId.value : this.playId,
+      tap: data.tap.present ? data.tap.value : this.tap,
+      hold: data.hold.present ? data.hold.value : this.hold,
+      slide: data.slide.present ? data.slide.value : this.slide,
+      touch: data.touch.present ? data.touch.value : this.touch,
+      breaks: data.breaks.present ? data.breaks.value : this.breaks,
+      fast: data.fast.present ? data.fast.value : this.fast,
+      late: data.late.present ? data.late.value : this.late,
+      maxCombo: data.maxCombo.present ? data.maxCombo.value : this.maxCombo,
+      maxComboTotal: data.maxComboTotal.present
+          ? data.maxComboTotal.value
+          : this.maxComboTotal,
+      maxSync: data.maxSync.present ? data.maxSync.value : this.maxSync,
+      maxSyncTotal: data.maxSyncTotal.present
+          ? data.maxSyncTotal.value
+          : this.maxSyncTotal,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbPlayDetail(')
+          ..write('playId: $playId, ')
+          ..write('tap: $tap, ')
+          ..write('hold: $hold, ')
+          ..write('slide: $slide, ')
+          ..write('touch: $touch, ')
+          ..write('breaks: $breaks, ')
+          ..write('fast: $fast, ')
+          ..write('late: $late, ')
+          ..write('maxCombo: $maxCombo, ')
+          ..write('maxComboTotal: $maxComboTotal, ')
+          ..write('maxSync: $maxSync, ')
+          ..write('maxSyncTotal: $maxSyncTotal, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    playId,
+    tap,
+    hold,
+    slide,
+    touch,
+    breaks,
+    fast,
+    late,
+    maxCombo,
+    maxComboTotal,
+    maxSync,
+    maxSyncTotal,
+    fetchedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbPlayDetail &&
+          other.playId == this.playId &&
+          other.tap == this.tap &&
+          other.hold == this.hold &&
+          other.slide == this.slide &&
+          other.touch == this.touch &&
+          other.breaks == this.breaks &&
+          other.fast == this.fast &&
+          other.late == this.late &&
+          other.maxCombo == this.maxCombo &&
+          other.maxComboTotal == this.maxComboTotal &&
+          other.maxSync == this.maxSync &&
+          other.maxSyncTotal == this.maxSyncTotal &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class PlayDetailsCompanion extends UpdateCompanion<DbPlayDetail> {
+  final Value<int> playId;
+  final Value<String?> tap;
+  final Value<String?> hold;
+  final Value<String?> slide;
+  final Value<String?> touch;
+  final Value<String?> breaks;
+  final Value<int?> fast;
+  final Value<int?> late;
+  final Value<int?> maxCombo;
+  final Value<int?> maxComboTotal;
+  final Value<int?> maxSync;
+  final Value<int?> maxSyncTotal;
+  final Value<DateTime> fetchedAt;
+  const PlayDetailsCompanion({
+    this.playId = const Value.absent(),
+    this.tap = const Value.absent(),
+    this.hold = const Value.absent(),
+    this.slide = const Value.absent(),
+    this.touch = const Value.absent(),
+    this.breaks = const Value.absent(),
+    this.fast = const Value.absent(),
+    this.late = const Value.absent(),
+    this.maxCombo = const Value.absent(),
+    this.maxComboTotal = const Value.absent(),
+    this.maxSync = const Value.absent(),
+    this.maxSyncTotal = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+  });
+  PlayDetailsCompanion.insert({
+    this.playId = const Value.absent(),
+    this.tap = const Value.absent(),
+    this.hold = const Value.absent(),
+    this.slide = const Value.absent(),
+    this.touch = const Value.absent(),
+    this.breaks = const Value.absent(),
+    this.fast = const Value.absent(),
+    this.late = const Value.absent(),
+    this.maxCombo = const Value.absent(),
+    this.maxComboTotal = const Value.absent(),
+    this.maxSync = const Value.absent(),
+    this.maxSyncTotal = const Value.absent(),
+    required DateTime fetchedAt,
+  }) : fetchedAt = Value(fetchedAt);
+  static Insertable<DbPlayDetail> custom({
+    Expression<int>? playId,
+    Expression<String>? tap,
+    Expression<String>? hold,
+    Expression<String>? slide,
+    Expression<String>? touch,
+    Expression<String>? breaks,
+    Expression<int>? fast,
+    Expression<int>? late,
+    Expression<int>? maxCombo,
+    Expression<int>? maxComboTotal,
+    Expression<int>? maxSync,
+    Expression<int>? maxSyncTotal,
+    Expression<DateTime>? fetchedAt,
+  }) {
+    return RawValuesInsertable({
+      if (playId != null) 'play_id': playId,
+      if (tap != null) 'tap': tap,
+      if (hold != null) 'hold': hold,
+      if (slide != null) 'slide': slide,
+      if (touch != null) 'touch': touch,
+      if (breaks != null) 'breaks': breaks,
+      if (fast != null) 'fast': fast,
+      if (late != null) 'late': late,
+      if (maxCombo != null) 'max_combo': maxCombo,
+      if (maxComboTotal != null) 'max_combo_total': maxComboTotal,
+      if (maxSync != null) 'max_sync': maxSync,
+      if (maxSyncTotal != null) 'max_sync_total': maxSyncTotal,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+    });
+  }
+
+  PlayDetailsCompanion copyWith({
+    Value<int>? playId,
+    Value<String?>? tap,
+    Value<String?>? hold,
+    Value<String?>? slide,
+    Value<String?>? touch,
+    Value<String?>? breaks,
+    Value<int?>? fast,
+    Value<int?>? late,
+    Value<int?>? maxCombo,
+    Value<int?>? maxComboTotal,
+    Value<int?>? maxSync,
+    Value<int?>? maxSyncTotal,
+    Value<DateTime>? fetchedAt,
+  }) {
+    return PlayDetailsCompanion(
+      playId: playId ?? this.playId,
+      tap: tap ?? this.tap,
+      hold: hold ?? this.hold,
+      slide: slide ?? this.slide,
+      touch: touch ?? this.touch,
+      breaks: breaks ?? this.breaks,
+      fast: fast ?? this.fast,
+      late: late ?? this.late,
+      maxCombo: maxCombo ?? this.maxCombo,
+      maxComboTotal: maxComboTotal ?? this.maxComboTotal,
+      maxSync: maxSync ?? this.maxSync,
+      maxSyncTotal: maxSyncTotal ?? this.maxSyncTotal,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (playId.present) {
+      map['play_id'] = Variable<int>(playId.value);
+    }
+    if (tap.present) {
+      map['tap'] = Variable<String>(tap.value);
+    }
+    if (hold.present) {
+      map['hold'] = Variable<String>(hold.value);
+    }
+    if (slide.present) {
+      map['slide'] = Variable<String>(slide.value);
+    }
+    if (touch.present) {
+      map['touch'] = Variable<String>(touch.value);
+    }
+    if (breaks.present) {
+      map['breaks'] = Variable<String>(breaks.value);
+    }
+    if (fast.present) {
+      map['fast'] = Variable<int>(fast.value);
+    }
+    if (late.present) {
+      map['late'] = Variable<int>(late.value);
+    }
+    if (maxCombo.present) {
+      map['max_combo'] = Variable<int>(maxCombo.value);
+    }
+    if (maxComboTotal.present) {
+      map['max_combo_total'] = Variable<int>(maxComboTotal.value);
+    }
+    if (maxSync.present) {
+      map['max_sync'] = Variable<int>(maxSync.value);
+    }
+    if (maxSyncTotal.present) {
+      map['max_sync_total'] = Variable<int>(maxSyncTotal.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlayDetailsCompanion(')
+          ..write('playId: $playId, ')
+          ..write('tap: $tap, ')
+          ..write('hold: $hold, ')
+          ..write('slide: $slide, ')
+          ..write('touch: $touch, ')
+          ..write('breaks: $breaks, ')
+          ..write('fast: $fast, ')
+          ..write('late: $late, ')
+          ..write('maxCombo: $maxCombo, ')
+          ..write('maxComboTotal: $maxComboTotal, ')
+          ..write('maxSync: $maxSync, ')
+          ..write('maxSyncTotal: $maxSyncTotal, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $RatingSnapshotsTable extends RatingSnapshots
     with TableInfo<$RatingSnapshotsTable, DbRatingSnapshot> {
   @override
@@ -6442,6 +7239,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CatalogMetaTable catalogMeta = $CatalogMetaTable(this);
   late final $BestRecordsTable bestRecords = $BestRecordsTable(this);
   late final $PlaysTable plays = $PlaysTable(this);
+  late final $PlayDetailsTable playDetails = $PlayDetailsTable(this);
   late final $RatingSnapshotsTable ratingSnapshots = $RatingSnapshotsTable(
     this,
   );
@@ -6498,6 +7296,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     catalogMeta,
     bestRecords,
     plays,
+    playDetails,
     ratingSnapshots,
     playerProfiles,
     chartPlayStats,
@@ -6863,6 +7662,7 @@ typedef $$ChartsTableCreateCompanionBuilder = ChartsCompanion Function({
   required bool inIntl,
   Value<bool> isNewJp,
   Value<bool> isNewIntl,
+  Value<String?> notes,
   Value<bool> removed,
   Value<int> rowid,
 });
@@ -6880,6 +7680,7 @@ typedef $$ChartsTableUpdateCompanionBuilder = ChartsCompanion Function({
   Value<bool> inIntl,
   Value<bool> isNewJp,
   Value<bool> isNewIntl,
+  Value<String?> notes,
   Value<bool> removed,
   Value<int> rowid,
 });
@@ -6955,6 +7756,11 @@ class $$ChartsTableFilterComposer
 
   ColumnFilters<bool> get isNewIntl => $composableBuilder(
     column: $table.isNewIntl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7038,6 +7844,11 @@ class $$ChartsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get removed => $composableBuilder(
     column: $table.removed,
     builder: (column) => ColumnOrderings(column),
@@ -7102,6 +7913,9 @@ class $$ChartsTableAnnotationComposer
   GeneratedColumn<bool> get isNewIntl =>
       $composableBuilder(column: $table.isNewIntl, builder: (column) => column);
 
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
   GeneratedColumn<bool> get removed =>
       $composableBuilder(column: $table.removed, builder: (column) => column);
 }
@@ -7147,6 +7961,7 @@ class $$ChartsTableTableManager
                 Value<bool> inIntl = const Value.absent(),
                 Value<bool> isNewJp = const Value.absent(),
                 Value<bool> isNewIntl = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<bool> removed = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChartsCompanion(
@@ -7163,6 +7978,7 @@ class $$ChartsTableTableManager
                 inIntl: inIntl,
                 isNewJp: isNewJp,
                 isNewIntl: isNewIntl,
+                notes: notes,
                 removed: removed,
                 rowid: rowid,
               ),
@@ -7181,6 +7997,7 @@ class $$ChartsTableTableManager
                 required bool inIntl,
                 Value<bool> isNewJp = const Value.absent(),
                 Value<bool> isNewIntl = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<bool> removed = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChartsCompanion.insert(
@@ -7197,6 +8014,7 @@ class $$ChartsTableTableManager
                 inIntl: inIntl,
                 isNewJp: isNewJp,
                 isNewIntl: isNewIntl,
+                notes: notes,
                 removed: removed,
                 rowid: rowid,
               ),
@@ -8598,6 +9416,365 @@ typedef $$PlaysTableProcessedTableManager =
       DbPlay,
       PrefetchHooks Function()
     >;
+typedef $$PlayDetailsTableCreateCompanionBuilder =
+    PlayDetailsCompanion Function({
+      Value<int> playId,
+      Value<String?> tap,
+      Value<String?> hold,
+      Value<String?> slide,
+      Value<String?> touch,
+      Value<String?> breaks,
+      Value<int?> fast,
+      Value<int?> late,
+      Value<int?> maxCombo,
+      Value<int?> maxComboTotal,
+      Value<int?> maxSync,
+      Value<int?> maxSyncTotal,
+      required DateTime fetchedAt,
+    });
+typedef $$PlayDetailsTableUpdateCompanionBuilder =
+    PlayDetailsCompanion Function({
+      Value<int> playId,
+      Value<String?> tap,
+      Value<String?> hold,
+      Value<String?> slide,
+      Value<String?> touch,
+      Value<String?> breaks,
+      Value<int?> fast,
+      Value<int?> late,
+      Value<int?> maxCombo,
+      Value<int?> maxComboTotal,
+      Value<int?> maxSync,
+      Value<int?> maxSyncTotal,
+      Value<DateTime> fetchedAt,
+    });
+
+class $$PlayDetailsTableFilterComposer
+    extends Composer<_$AppDatabase, $PlayDetailsTable> {
+  $$PlayDetailsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get playId => $composableBuilder(
+    column: $table.playId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tap => $composableBuilder(
+    column: $table.tap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hold => $composableBuilder(
+    column: $table.hold,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slide => $composableBuilder(
+    column: $table.slide,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get touch => $composableBuilder(
+    column: $table.touch,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get breaks => $composableBuilder(
+    column: $table.breaks,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fast => $composableBuilder(
+    column: $table.fast,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get late => $composableBuilder(
+    column: $table.late,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxCombo => $composableBuilder(
+    column: $table.maxCombo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxComboTotal => $composableBuilder(
+    column: $table.maxComboTotal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxSync => $composableBuilder(
+    column: $table.maxSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxSyncTotal => $composableBuilder(
+    column: $table.maxSyncTotal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlayDetailsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlayDetailsTable> {
+  $$PlayDetailsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get playId => $composableBuilder(
+    column: $table.playId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tap => $composableBuilder(
+    column: $table.tap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hold => $composableBuilder(
+    column: $table.hold,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slide => $composableBuilder(
+    column: $table.slide,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get touch => $composableBuilder(
+    column: $table.touch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get breaks => $composableBuilder(
+    column: $table.breaks,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fast => $composableBuilder(
+    column: $table.fast,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get late => $composableBuilder(
+    column: $table.late,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxCombo => $composableBuilder(
+    column: $table.maxCombo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxComboTotal => $composableBuilder(
+    column: $table.maxComboTotal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxSync => $composableBuilder(
+    column: $table.maxSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxSyncTotal => $composableBuilder(
+    column: $table.maxSyncTotal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlayDetailsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlayDetailsTable> {
+  $$PlayDetailsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get playId =>
+      $composableBuilder(column: $table.playId, builder: (column) => column);
+
+  GeneratedColumn<String> get tap =>
+      $composableBuilder(column: $table.tap, builder: (column) => column);
+
+  GeneratedColumn<String> get hold =>
+      $composableBuilder(column: $table.hold, builder: (column) => column);
+
+  GeneratedColumn<String> get slide =>
+      $composableBuilder(column: $table.slide, builder: (column) => column);
+
+  GeneratedColumn<String> get touch =>
+      $composableBuilder(column: $table.touch, builder: (column) => column);
+
+  GeneratedColumn<String> get breaks =>
+      $composableBuilder(column: $table.breaks, builder: (column) => column);
+
+  GeneratedColumn<int> get fast =>
+      $composableBuilder(column: $table.fast, builder: (column) => column);
+
+  GeneratedColumn<int> get late =>
+      $composableBuilder(column: $table.late, builder: (column) => column);
+
+  GeneratedColumn<int> get maxCombo =>
+      $composableBuilder(column: $table.maxCombo, builder: (column) => column);
+
+  GeneratedColumn<int> get maxComboTotal => $composableBuilder(
+    column: $table.maxComboTotal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get maxSync =>
+      $composableBuilder(column: $table.maxSync, builder: (column) => column);
+
+  GeneratedColumn<int> get maxSyncTotal => $composableBuilder(
+    column: $table.maxSyncTotal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+}
+
+class $$PlayDetailsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlayDetailsTable,
+          DbPlayDetail,
+          $$PlayDetailsTableFilterComposer,
+          $$PlayDetailsTableOrderingComposer,
+          $$PlayDetailsTableAnnotationComposer,
+          $$PlayDetailsTableCreateCompanionBuilder,
+          $$PlayDetailsTableUpdateCompanionBuilder,
+          (
+            DbPlayDetail,
+            BaseReferences<_$AppDatabase, $PlayDetailsTable, DbPlayDetail>,
+          ),
+          DbPlayDetail,
+          PrefetchHooks Function()
+        > {
+  $$PlayDetailsTableTableManager(_$AppDatabase db, $PlayDetailsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlayDetailsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlayDetailsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlayDetailsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> playId = const Value.absent(),
+                Value<String?> tap = const Value.absent(),
+                Value<String?> hold = const Value.absent(),
+                Value<String?> slide = const Value.absent(),
+                Value<String?> touch = const Value.absent(),
+                Value<String?> breaks = const Value.absent(),
+                Value<int?> fast = const Value.absent(),
+                Value<int?> late = const Value.absent(),
+                Value<int?> maxCombo = const Value.absent(),
+                Value<int?> maxComboTotal = const Value.absent(),
+                Value<int?> maxSync = const Value.absent(),
+                Value<int?> maxSyncTotal = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+              }) => PlayDetailsCompanion(
+                playId: playId,
+                tap: tap,
+                hold: hold,
+                slide: slide,
+                touch: touch,
+                breaks: breaks,
+                fast: fast,
+                late: late,
+                maxCombo: maxCombo,
+                maxComboTotal: maxComboTotal,
+                maxSync: maxSync,
+                maxSyncTotal: maxSyncTotal,
+                fetchedAt: fetchedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> playId = const Value.absent(),
+                Value<String?> tap = const Value.absent(),
+                Value<String?> hold = const Value.absent(),
+                Value<String?> slide = const Value.absent(),
+                Value<String?> touch = const Value.absent(),
+                Value<String?> breaks = const Value.absent(),
+                Value<int?> fast = const Value.absent(),
+                Value<int?> late = const Value.absent(),
+                Value<int?> maxCombo = const Value.absent(),
+                Value<int?> maxComboTotal = const Value.absent(),
+                Value<int?> maxSync = const Value.absent(),
+                Value<int?> maxSyncTotal = const Value.absent(),
+                required DateTime fetchedAt,
+              }) => PlayDetailsCompanion.insert(
+                playId: playId,
+                tap: tap,
+                hold: hold,
+                slide: slide,
+                touch: touch,
+                breaks: breaks,
+                fast: fast,
+                late: late,
+                maxCombo: maxCombo,
+                maxComboTotal: maxComboTotal,
+                maxSync: maxSync,
+                maxSyncTotal: maxSyncTotal,
+                fetchedAt: fetchedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlayDetailsTable, DbPlayDetail>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PlayDetailsTable,
+                    DbPlayDetail
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlayDetailsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlayDetailsTable,
+      DbPlayDetail,
+      $$PlayDetailsTableFilterComposer,
+      $$PlayDetailsTableOrderingComposer,
+      $$PlayDetailsTableAnnotationComposer,
+      $$PlayDetailsTableCreateCompanionBuilder,
+      $$PlayDetailsTableUpdateCompanionBuilder,
+      (
+        DbPlayDetail,
+        BaseReferences<_$AppDatabase, $PlayDetailsTable, DbPlayDetail>,
+      ),
+      DbPlayDetail,
+      PrefetchHooks Function()
+    >;
 typedef $$RatingSnapshotsTableCreateCompanionBuilder =
     RatingSnapshotsCompanion Function({
       Value<int> id,
@@ -9745,6 +10922,8 @@ class $AppDatabaseManager {
       $$BestRecordsTableTableManager(_db, _db.bestRecords);
   $$PlaysTableTableManager get plays =>
       $$PlaysTableTableManager(_db, _db.plays);
+  $$PlayDetailsTableTableManager get playDetails =>
+      $$PlayDetailsTableTableManager(_db, _db.playDetails);
   $$RatingSnapshotsTableTableManager get ratingSnapshots =>
       $$RatingSnapshotsTableTableManager(_db, _db.ratingSnapshots);
   $$PlayerProfilesTableTableManager get playerProfiles =>

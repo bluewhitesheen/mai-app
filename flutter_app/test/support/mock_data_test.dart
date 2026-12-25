@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/rating_trend.dart';
+import 'package:mai_app/domain/rating_snapshot.dart';
 import 'package:mai_app/domain/history.dart';
 import 'package:mai_app/domain/play.dart';
 
@@ -88,9 +88,6 @@ void main() {
       expect(s.newTotal, greaterThanOrEqualTo(ss[i - 1].newTotal));
     }
 
-    // 畫得出走勢、有「最近 +N」
-    final trend = buildRatingTrend(ss, now: now)!;
-    expect(trend.change, 68);
     expect(latestRatingChange(ss)!.delta, 2);
   });
 

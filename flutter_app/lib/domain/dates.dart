@@ -17,13 +17,14 @@ int calendarDaysBetween(DateTime a, DateTime b) => DateTime.utc(
   b.day,
 ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
-/// 「今天」、「昨天」、「N 天前」（原型 `index.tsx` 的 `relativeDay`）。
+/// 「今天」、「昨天」、「前天」、「N天前」（原型 `index.tsx` 的 `relativeDay`）。
 /// 比 [now] 還晚的日期也當成「今天」。
 String relativeDayLabel(DateTime date, {required DateTime now}) {
   final diff = calendarDaysBetween(date, now);
   if (diff <= 0) return '今天';
   if (diff == 1) return '昨天';
-  return '$diff 天前';
+  if (diff == 2) return '前天';
+  return '$diff天前';
 }
 
 /// 裝置時區的遊玩日期。

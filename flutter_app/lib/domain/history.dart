@@ -20,15 +20,26 @@ class PlayDay {
   final List<PlayCredit> credits;
 
   Iterable<Play> get plays => credits.expand((credit) => credit.plays);
+
+  /// 每首歌只取最早遊玩的一次，依時間由舊到新。
+  Iterable<Play> get firstPlaysBySong sync* {
+    final seen = <(String?, String?)>{};
+    for (final credit in credits.reversed) {
+      for (final play in credit.plays) {
+        if (seen.add(_songKey(play))) yield play;
+      }
+    }
+  }
+
   int get playCount => credits.fold(0, (n, credit) => n + credit.plays.length);
   int get songCount => _countSongs(plays);
   int get newBestCount => plays.where((play) => play.isNewBest).length;
 }
 
-int _countSongs(Iterable<Play> plays) => plays
-    .map((play) => (play.songId, play.songId == null ? play.title : null))
-    .toSet()
-    .length;
+(String?, String?) _songKey(Play play) =>
+    (play.songId, play.songId == null ? play.title : null);
+
+int _countSongs(Iterable<Play> plays) => plays.map(_songKey).toSet().length;
 
 // 缺少 TRACK 時，用較長的空檔判斷是否已重新投幣。
 const _creditGap = Duration(minutes: 20);

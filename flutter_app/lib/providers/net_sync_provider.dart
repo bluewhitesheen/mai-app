@@ -6,6 +6,7 @@ import '../data/net/net_records_fetcher.dart';
 import '../data/net/net_regions.dart';
 import 'import_provider.dart';
 import 'net_job_provider.dart';
+import 'net_play_details_provider.dart';
 import 'net_play_stats_provider.dart';
 import 'net_player_provider.dart';
 import 'net_records_provider.dart';
@@ -14,14 +15,16 @@ import 'screen_provider.dart';
 
 export 'net_job_provider.dart' show netSyncWaitProvider;
 
-/// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。最後補的遊玩次數不算。
+/// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。最後補的單次明細、
+/// 遊玩次數不算。
 final int netSyncPageCount = netAllRecordPages.length + 2;
 
 /// 某一區的「同步」：整個流程還在跑就是 true。
 ///
 /// 先抓玩家資料（[netPlayerProvider]），隔 [netRecordPageInterval] 再抓成績
-/// （[netRecordsProvider]，存好後接著抓最近遊玩紀錄）。先抓玩家資料，Rating 走勢
-/// 才帶得到這次的官方 Rating。都存好之後，最後補遊玩次數（[netPlayStatsProvider]，最多
+/// （[netRecordsProvider]，存好後接著抓最近遊玩紀錄）。先抓玩家資料，Rating 快照
+/// 才帶得到這次的官方 Rating。都存好之後，先抓新遊玩的明細（[netPlayDetailsProvider]，
+/// 官方只留最近 50 筆，所以排在前面），最後補遊玩次數（[netPlayStatsProvider]，最多
 /// 3 分鐘，可以停），它失敗不影響前面的結果。各段的進度和結果看各自的 provider。這一區換 session
 /// （清除、重新登入）就回到 false，後面的也不再抓；切換卡片、登入另一區不受影響。
 final netSyncProvider =
@@ -59,6 +62,7 @@ class NetSyncNotifier extends Notifier<bool> {
     try {
       // 上一次的結果先清掉，不要跟這次的混在一起。
       ref.invalidate(netRecordsProvider(region));
+      ref.invalidate(netPlayDetailsProvider(region));
       ref.invalidate(netPlayStatsProvider(region));
       await ref.read(netPlayerProvider(region).notifier).fetch(job: job);
       if (stale() || !_canContinue(ref.read(netPlayerProvider(region)))) return;
@@ -68,6 +72,15 @@ class NetSyncNotifier extends Notifier<bool> {
       if (stale()) return;
       final records = ref.read(netRecordsProvider(region));
       if (records == null || !_canFetchPlayStats(records.plays)) return;
+      final detailError = await ref
+          .read(netPlayDetailsProvider(region).notifier)
+          .fetchAfterSync(job, records.plays!.listed);
+      // 明細頁讀不懂不影響遊玩次數；其他錯誤後面也會失敗。
+      if (stale() ||
+          (detailError != null &&
+              detailError.kind != NetFetchErrorKind.parse)) {
+        return;
+      }
       await ref
           .read(netPlayStatsProvider(region).notifier)
           .fetchAfterSync(

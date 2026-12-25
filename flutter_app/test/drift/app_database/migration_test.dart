@@ -13,6 +13,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -366,6 +367,52 @@ void main() {
         }
         expect(await rows(newDb.chartPlayStats), isEmpty);
         expect(await rows(newDb.musicDetailPages), isEmpty);
+      },
+    );
+  });
+
+  test('v4 → v5：遊玩紀錄和譜面原封不動，物量是空的、沒有明細', () async {
+    const play = v4.PlaysData(
+      id: 7,
+      region: 'intl',
+      playedAt: 1766500000,
+      track: 2,
+      songId: 'Fraq',
+      type: 'dx',
+      difficulty: 'master',
+      achievement: 1000000,
+      isNewBest: 1,
+      rawTitle: 'Fraq',
+      importedAt: 1766500000,
+    );
+    const chart = v4.ChartsData(
+      songId: 'Fraq',
+      type: 'dx',
+      difficulty: 'master',
+      levelJp: '13+',
+      inJp: 1,
+      levelIntl: '13+',
+      inIntl: 1,
+      isNewJp: 0,
+      isNewIntl: 0,
+      removed: 0,
+    );
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(oldDb.plays, play);
+        batch.insert(oldDb.charts, chart);
+      },
+      validateItems: (newDb) async {
+        final plays = await newDb.select(newDb.plays).get();
+        expect(plays.single.toJson(), play.toJson());
+        final charts = await newDb.select(newDb.charts).get();
+        expect(charts.single.toJson(), {...chart.toJson(), 'notes': null});
+        expect(await newDb.select(newDb.playDetails).get(), isEmpty);
       },
     );
   });

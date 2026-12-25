@@ -3,6 +3,7 @@ library;
 
 import 'package:drift/drift.dart';
 
+import '../../domain/play_detail.dart';
 import '../net/net_regions.dart';
 import '../songs/song_matcher.dart';
 import '../songs/catalog.dart';
@@ -90,6 +91,9 @@ class PlayInput {
   final String? rawImageName;
 }
 
+/// 一筆遊玩：`(unix 秒, track, raw_title, type, difficulty)`，跟 `plays_dedup` 一樣
+typedef PlayKey = (int, int, String, String, String);
+
 /// `(song_id, type, difficulty)`
 typedef _ChartKey = (String, String, String);
 
@@ -110,7 +114,9 @@ class BestRecordWithChart {
       : RegionChart(song: song!, chart: chart!, region: region);
 }
 
-@DriftAccessor(tables: [BestRecords, Plays, RatingSnapshots, Songs, Charts])
+@DriftAccessor(
+  tables: [BestRecords, Plays, PlayDetails, RatingSnapshots, Songs, Charts],
+)
 class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
   RecordsDao(super.attachedDatabase);
 
@@ -317,6 +323,86 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
       ]);
     if (limit != null) q.limit(limit);
     return q.get();
+  }
+
+  // ------------------------------------------------------------ 單次遊玩的明細
+
+  /// [region] 還沒有明細的遊玩：[PlayKey] → `plays.id`
+  Future<Map<PlayKey, int>> playIdsWithoutDetail(NetRegion region) async {
+    final q = select(plays).join([
+      leftOuterJoin(playDetails, playDetails.playId.equalsExp(plays.id)),
+    ])..where(plays.region.equals(region.name) & playDetails.playId.isNull());
+    return {
+      for (final row in await q.get())
+        if (row.readTable(plays) case final p)
+          (
+            p.playedAt.millisecondsSinceEpoch ~/ 1000,
+            p.track,
+            p.rawTitle,
+            p.type,
+            p.difficulty,
+          ): p.id,
+    };
+  }
+
+  Future<void> savePlayDetail(
+    int playId,
+    PlayDetail detail, {
+    required DateTime fetchedAt,
+  }) => into(playDetails).insertOnConflictUpdate(
+    PlayDetailsCompanion.insert(
+      playId: Value(playId),
+      tap: Value(_judgementsText(detail.tap)),
+      hold: Value(_judgementsText(detail.hold)),
+      slide: Value(_judgementsText(detail.slide)),
+      touch: Value(_judgementsText(detail.touch)),
+      breaks: Value(_judgementsText(detail.breaks)),
+      fast: Value(detail.fast),
+      late: Value(detail.late),
+      maxCombo: Value(detail.maxCombo),
+      maxComboTotal: Value(detail.maxComboTotal),
+      maxSync: Value(detail.maxSync),
+      maxSyncTotal: Value(detail.maxSyncTotal),
+      fetchedAt: fetchedAt,
+    ),
+  );
+
+  /// 沒抓到過是 null
+  Future<PlayDetail?> playDetail(int playId) async {
+    final row = await (select(
+      playDetails,
+    )..where((d) => d.playId.equals(playId))).getSingleOrNull();
+    return row == null
+        ? null
+        : PlayDetail(
+            tap: _judgementsOf(row.tap),
+            hold: _judgementsOf(row.hold),
+            slide: _judgementsOf(row.slide),
+            touch: _judgementsOf(row.touch),
+            breaks: _judgementsOf(row.breaks),
+            fast: row.fast,
+            late: row.late,
+            maxCombo: row.maxCombo,
+            maxComboTotal: row.maxComboTotal,
+            maxSync: row.maxSync,
+            maxSyncTotal: row.maxSyncTotal,
+          );
+  }
+
+  static String? _judgementsText(NoteJudgements? n) => n == null
+      ? null
+      : [n.criticalPerfect, n.perfect, n.great, n.good, n.miss].join(',');
+
+  static NoteJudgements? _judgementsOf(String? text) {
+    if (text == null) return null;
+    final n = [for (final part in text.split(',')) int.parse(part)];
+    return NoteJudgements(
+      criticalPerfect: n[0],
+      perfect: n[1],
+      great: n[2],
+      good: n[3],
+      miss: n[4],
+    );
   }
 
   // ------------------------------------------------------------ Rating 快照

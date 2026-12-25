@@ -3,11 +3,12 @@ library;
 
 import '../../domain/player.dart';
 import '../../domain/rating.dart';
-import '../../domain/rating_trend.dart';
+import '../../domain/rating_snapshot.dart';
 import '../../domain/play.dart';
 import '../../domain/song_detail.dart';
 import '../net/net_regions.dart';
 import '../songs/catalog.dart';
+import '../songs/song_matcher.dart';
 import 'app_database.dart';
 import 'catalog_dao.dart';
 import 'records_dao.dart';
@@ -77,6 +78,10 @@ Chart? chartOfRegion(
     level: rc.level,
     isNew: rc.isNew,
     imageName: rc.song.imageName,
+    notes: switch (rc.chart.notes) {
+      final notes? => [for (final n in notes.split(',')) int.parse(n)],
+      null => null,
+    },
     version: switch (rc.versionId) {
       final id? when versionNames.containsKey(id) => (
         id: id,
@@ -142,6 +147,8 @@ Play playOf(DbPlay p, Map<String, Chart> charts, {DbSong? song}) {
         id: 'raw:${chartKey(p.rawTitle, p.type, p.difficulty)}',
         songId: p.songId,
         title: p.rawTitle,
+        isBuddy:
+            song?.isUtage == true && (song?.comment?.contains('バディ') ?? false),
         type: type,
         difficulty: difficulty,
         constant: p.constantAtPlay,
@@ -151,14 +158,20 @@ Play playOf(DbPlay p, Map<String, Chart> charts, {DbSong? song}) {
     }
   }
   return Play(
+    id: p.id,
     playedAt: p.playedAt,
     track: p.track,
     chart: chart,
     title: chart?.title ?? p.rawTitle,
     songId: p.songId,
-    imageName: song?.imageName,
+    imageName:
+        chart?.imageName ?? song?.imageName ?? catalogImageName(p.rawImageName),
     achievement: p.achievement / 10000,
     isNewBest: p.isNewBest,
+    dxScore: p.dxScore,
+    dxScoreMax: p.dxScoreMax,
+    fc: comboOf(p.fc),
+    fs: syncOf(p.fs),
   );
 }
 

@@ -4,7 +4,7 @@ import '../data/db/domain_mapping.dart';
 import '../data/net/net_regions.dart';
 import '../domain/player.dart';
 import '../domain/rating.dart';
-import '../domain/rating_trend.dart';
+import '../domain/rating_snapshot.dart';
 import '../domain/play.dart';
 import 'catalog_provider.dart';
 import 'database_provider.dart';

@@ -16,6 +16,7 @@ import '../features/arcades/arcades_screen.dart';
 import '../features/b50_image/b50_image_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/history/most_played_screen.dart';
+import '../features/history/play_detail_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/import/chrome_guide_screen.dart';
 import '../features/import/import_screen.dart';
@@ -35,6 +36,12 @@ abstract final class AppRoutes {
   static const songs = '/songs';
   static const rating = '/rating';
   static const history = '/history';
+  static const _playPath = 'play/:playId';
+
+  static String playFor(NetRegion region, int id) => Uri(
+    path: '$history/play/$id',
+    queryParameters: {regionParam: region.name},
+  ).toString();
   static const mostPlayed = '/most-played';
   static const settings = '/settings';
   static const arcades = '/arcades';
@@ -141,6 +148,18 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
               routes: [
                 GoRoute(
                   path: AppRoutes.locationForTab(tab),
+                  routes: [
+                    if (tab == AppTab.history)
+                      GoRoute(
+                        path: AppRoutes._playPath,
+                        builder: (context, state) => PlayDetailScreen(
+                          region: AppRoutes.regionOf(state.uri),
+                          playId: int.tryParse(
+                            state.pathParameters['playId'] ?? '',
+                          ),
+                        ),
+                      ),
+                  ],
                   builder: (context, state) => switch (tab) {
                     AppTab.home => const HomeScreen(),
                     AppTab.songs => const SongsScreen(),

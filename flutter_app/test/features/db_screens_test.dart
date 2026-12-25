@@ -255,7 +255,6 @@ void main() {
       for (final j in jackets) {
         expect(j.imageName, imageNames[j.title]!, reason: j.title);
       }
-      // 沒有 snapshot：走勢不畫（少於 2 筆）
       expect(tester.takeException(), isNull);
     });
   });
@@ -382,8 +381,8 @@ void main() {
       expect(find.textContaining('今日 0 次 · 累計 4 次'), findsOneWidget);
       expect(find.textContaining('還沒有遊玩紀錄'), findsNothing);
       expect(find.text('最近遊玩'), findsOneWidget);
-      expect(find.text('昨天'), findsOneWidget);
-      expect(find.text('12/23（三）'), findsOneWidget);
+      expect(find.text('昨天．2026/12/23 Wed'), findsOneWidget);
+      expect(find.text('20:00 – 20:10'), findsOneWidget);
       expect(find.text('2 道'), findsOneWidget);
       expect(find.text('2 首 · 3 次'), findsOneWidget);
       expect(find.text('新紀錄 1'), findsOneWidget);

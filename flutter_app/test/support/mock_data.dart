@@ -4,7 +4,7 @@ library;
 
 import 'package:mai_app/domain/player.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/rating_trend.dart';
+import 'package:mai_app/domain/rating_snapshot.dart';
 import 'package:mai_app/domain/play.dart';
 
 /// 玩家資料，第一次讀取時的 3 小時前抓的。

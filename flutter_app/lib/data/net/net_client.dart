@@ -56,6 +56,7 @@ enum NetPageKind {
   player('玩家資料頁'),
   records('成績清單頁'),
   playlog('最近遊玩紀錄頁'),
+  playDetail('遊玩明細頁'),
   musicDetail('單曲頁');
 
   const NetPageKind(this.label);

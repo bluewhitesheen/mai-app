@@ -6,6 +6,7 @@ part of 'records_dao.dart';
 mixin _$RecordsDaoMixin on DatabaseAccessor<AppDatabase> {
   $BestRecordsTable get bestRecords => attachedDatabase.bestRecords;
   $PlaysTable get plays => attachedDatabase.plays;
+  $PlayDetailsTable get playDetails => attachedDatabase.playDetails;
   $RatingSnapshotsTable get ratingSnapshots => attachedDatabase.ratingSnapshots;
   $SongsTable get songs => attachedDatabase.songs;
   $ChartsTable get charts => attachedDatabase.charts;
@@ -19,6 +20,8 @@ class RecordsDaoManager {
       $$BestRecordsTableTableManager(_db.attachedDatabase, _db.bestRecords);
   $$PlaysTableTableManager get plays =>
       $$PlaysTableTableManager(_db.attachedDatabase, _db.plays);
+  $$PlayDetailsTableTableManager get playDetails =>
+      $$PlayDetailsTableTableManager(_db.attachedDatabase, _db.playDetails);
   $$RatingSnapshotsTableTableManager get ratingSnapshots =>
       $$RatingSnapshotsTableTableManager(
         _db.attachedDatabase,

@@ -1,12 +1,13 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_regions.dart';
 import '../../domain/dates.dart';
 import '../../domain/history.dart';
 import '../../domain/play.dart';
 import '../../widgets/widgets.dart';
-import '../song_detail/open_song.dart';
 
 class PlayDayCard extends StatelessWidget {
   const PlayDayCard({
@@ -114,8 +115,12 @@ class _PlayRow extends StatelessWidget {
     final small = AppText.small.merge(AppText.number);
     final chart = play.chart;
     final marked = play.isNewBest;
+    final id = play.id;
+    final playRegion = region;
     return TappableRow(
-      onTap: openSongCallback(context, region: region, chart: chart),
+      onTap: id == null || playRegion == null
+          ? null
+          : () => context.push(AppRoutes.playFor(playRegion, id)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Row(

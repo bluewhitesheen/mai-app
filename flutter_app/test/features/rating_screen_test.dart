@@ -1,15 +1,13 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mai_app/app/theme.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/rating_trend.dart';
+import 'package:mai_app/domain/rating_snapshot.dart';
 import 'package:mai_app/domain/rating_view.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/rating/rating_total_card.dart';
-import 'package:mai_app/features/rating/rating_trend_chart.dart';
 import 'package:mai_app/features/rating/suggestion_card.dart';
 import 'package:mai_app/main.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
@@ -66,15 +64,6 @@ Future<void> _scrollToEnd(WidgetTester tester) async {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
-}
-
-Future<void> _pickPeriod(WidgetTester tester, String label) async {
-  final picker = find.byType(OptionPicker<TrendPeriod>);
-  expect(tester.getSize(picker).height, greaterThanOrEqualTo(44));
-  await tester.tap(picker);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(label));
-  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -212,141 +201,8 @@ void main() {
     expect(find.byType(ChartRow), findsNothing);
   });
 
-  group('Rating 走勢', () {
-    final now = DateTime(2026, 12, 22, 15);
-    final snapshots = mock.buildMockRatingSnapshots(now);
-    final trend = buildRatingTrend(snapshots, now: now)!;
-
-    testWidgets('有資料：階梯線、近 90 天變化、最近 +N、月份', (tester) async {
-      await _setSize(tester, const Size(400, 4000));
-      await tester.pumpWidget(
-        _wrap(mockRatingScreen(snapshots: snapshots, now: now)),
-      );
-      await tester.pumpAndSettle();
-
-      final card = find.byType(RatingTotalCard);
-      expect(
-        find.descendant(of: card, matching: find.byType(LineChart)),
-        findsOneWidget,
-      );
-      expect(find.text('Rating 走勢'), findsOneWidget);
-      expect(find.text('近 90 天 +68'), findsOneWidget);
-      expect(find.text('最近 +2 · 12/22'), findsOneWidget);
-      for (final m in ['10月', '11月', '12月']) {
-        expect(find.text(m), findsOneWidget);
-      }
-      expect(
-        find.bySemanticsLabel(
-          '近 90 天 Rating 由 ${trend.startTotal} '
-          '到 ${trend.endTotal}（+68）',
-        ),
-        findsOneWidget,
-      );
-
-      final bar = tester
-          .widget<LineChart>(find.byType(LineChart))
-          .data
-          .lineBarsData
-          .single;
-      expect(bar.isStepLineChart, isTrue);
-      expect(
-        bar.spots.map((s) => (s.x, s.y)),
-        trend.points.map((p) => (p.x, p.total.toDouble())),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('320 寬、字級 1.3 倍：點同分快照、拖動、取消、切期間及更新資料', (tester) async {
-      await _setSize(tester, const Size(320, 640));
-      RatingSnapshot sample(DateTime at, int total) => RatingSnapshot(
-        takenAt: at,
-        total: total,
-        oldTotal: total - 30,
-        newTotal: 30,
-      );
-      final data = [
-        sample(DateTime(2024), 50),
-        sample(DateTime(2026, 9), 100),
-        sample(DateTime(2026, 11, 7, 12), 100),
-        sample(DateTime(2026, 12, 20), 112),
-      ];
-      Future<void> showData() => tester.pumpWidget(
-        _wrap(mockRatingScreen(snapshots: [...data], now: now), textScale: 1.3),
-      );
-      await showData();
-      final chart = find.byType(LineChart);
-      final detail = find.textContaining('2026/11/7 12:00');
-      await tester.tap(chart);
-      await tester.pumpAndSettle();
-      expect(detail, findsOneWidget);
-      expect(find.textContaining('總分 100（±0）'), findsOneWidget);
-      expect(find.textContaining('B35 70 · B15 30'), findsOneWidget);
-      expect(
-        tester.widget<LineChart>(chart).data.lineBarsData.last.spots.single.y,
-        100,
-      );
-      await tester.tap(chart);
-      await tester.pumpAndSettle();
-      expect(detail, findsNothing);
-      await tester.drag(chart, const Offset(110, 0));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('總分 112（+12）'), findsOneWidget);
-      await tester.tap(find.byTooltip('取消選取'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('取消選取'), findsNothing);
-      await tester.tap(chart);
-      await tester.pumpAndSettle();
-      await _pickPeriod(tester, '近 30 天');
-      expect(detail, findsNothing);
-      expect(find.text('近 30 天 +12'), findsOneWidget);
-      await _pickPeriod(tester, '近 180 天');
-      await _pickPeriod(tester, '近 1 年');
-      await _pickPeriod(tester, '全部');
-      expect(find.text('全部 +62'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('全部 Rating 由 50 到 112（+62）'),
-        findsOneWidget,
-      );
-      await tester.tap(chart);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('取消選取'), findsOneWidget);
-      data.add(sample(now, 115));
-      await showData();
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('取消選取'), findsNothing);
-      expect(find.text('全部 +65'), findsOneWidget);
-      await tester.drag(chart, const Offset(0, -100));
-      await tester.pumpAndSettle();
-      expect(
-        tester.state<ScrollableState>(_scrollable).position.pixels,
-        greaterThan(0),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('沒有快照：空狀態文字、沒有圖、沒有「最近」', (tester) async {
-      await _setSize(tester, const Size(400, 2000));
-      await tester.pumpWidget(
-        _wrap(mockRatingScreen(snapshots: const [], now: now)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(LineChart), findsNothing);
-      expect(find.byType(RatingTrendSection), findsOneWidget);
-      expect(find.textContaining('同步後會開始記錄 Rating'), findsOneWidget);
-      expect(find.textContaining('最近 '), findsNothing);
-      expect(find.textContaining('近 90 天'), findsNothing);
-    });
-
-    testWidgets('只有 1 筆：提示再同步一次', (tester) async {
-      await _setSize(tester, const Size(400, 2000));
-      await tester.pumpWidget(
-        _wrap(mockRatingScreen(snapshots: [snapshots.last], now: now)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(LineChart), findsNothing);
-      expect(find.textContaining('目前只有 1 筆紀錄'), findsOneWidget);
-      expect(find.textContaining('最近 '), findsNothing);
-    });
+  group('最近 Rating 變動', () {
+    final snapshots = mock.buildMockRatingSnapshots(DateTime(2026, 12, 22, 15));
 
     testWidgets('分數下降：最近 -N 用一般色', (tester) async {
       await _setSize(tester, const Size(400, 2000));
@@ -359,38 +215,15 @@ void main() {
         ),
         snapshots.last,
       ];
-      await tester.pumpWidget(
-        _wrap(mockRatingScreen(snapshots: down, now: now)),
-      );
+      await tester.pumpWidget(_wrap(mockRatingScreen(snapshots: down)));
       await tester.pumpAndSettle();
       final delta = snapshots.last.total - 5900;
       expect(find.text('最近 $delta · 12/22'), findsOneWidget);
       final pill = tester.widget<Pill>(find.byType(Pill));
       expect(pill.tone, PillTone.normal);
-      expect(find.text('近 90 天 $delta'), findsOneWidget);
+      expect(find.text('Rating 走勢'), findsNothing);
+      expect(find.text('走勢期間'), findsNothing);
     });
-
-    for (final scale in [1.0, 1.3]) {
-      for (final (name, data) in [
-        ('有資料', snapshots),
-        ('沒有快照', const <RatingSnapshot>[]),
-        ('1 筆', [snapshots.last]),
-      ]) {
-        testWidgets('360x640、字級 $scale 倍、$name：總分卡不溢出', (tester) async {
-          await _setSize(tester, const Size(360, 640));
-          await tester.pumpWidget(
-            _wrap(
-              mockRatingScreen(snapshots: data, now: now),
-              textScale: scale,
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          expect(find.byType(RatingTrendSection), findsOneWidget);
-          await _scrollToEnd(tester);
-        });
-      }
-    }
   });
 
   for (final scale in [1.0, 1.3]) {
@@ -434,7 +267,6 @@ void main() {
 
     await tester.tap(tab('Rating'));
     await tester.pumpAndSettle();
-    await _pickPeriod(tester, '近 30 天');
     await _tapSegment(tester, '全部 ${b50.old.length + b50.fresh.length}');
     await tester.drag(_scrollable, const Offset(0, -400));
     await tester.pumpAndSettle();
@@ -449,7 +281,6 @@ void main() {
     expect(tester.state<ScrollableState>(_scrollable).position.pixels, before);
     await tester.drag(_scrollable, const Offset(0, 2000));
     await tester.pumpAndSettle();
-    expect(find.textContaining('近 30 天'), findsOneWidget);
     expect(
       tester
           .widget<Segmented<B50Section>>(find.byType(Segmented<B50Section>))

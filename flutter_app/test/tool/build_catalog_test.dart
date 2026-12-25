@@ -175,7 +175,14 @@ void main() {
     final doc = jsonDecode(bundledCatalogFile.readAsStringSync()) as Map;
     final normal = [
       for (final s in doc['songs'] as List)
-        if (s['category'] != utageCategoryName) [s['id'], s['charts']],
+        if (s['category'] != utageCategoryName)
+          [
+            s['id'],
+            [
+              for (final chart in s['charts'] as List)
+                Map.of(chart as Map)..remove('notes'),
+            ],
+          ],
     ];
     expect(
       sha256.convert(utf8.encode(jsonEncode(normal))).toString(),

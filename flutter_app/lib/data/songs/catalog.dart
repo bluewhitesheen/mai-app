@@ -121,6 +121,7 @@ class CatalogChart {
     required this.constantIntl,
     required this.versionIntlId,
     required this.inIntl,
+    this.notes,
     this.isNewJp = false,
     this.isNewIntl = false,
   });
@@ -153,6 +154,9 @@ class CatalogChart {
   /// 國際版目前有收錄
   final bool inIntl;
 
+  /// 物量，依序為 tap、hold、slide、touch、break。
+  final List<int>? notes;
+
   /// 是否在新曲枠（B15）；見 [newChartFlags]
   final bool isNewJp;
   final bool isNewIntl;
@@ -170,6 +174,7 @@ class CatalogChart {
         constantIntl: constantIntl,
         versionIntlId: versionIntlId,
         inIntl: inIntl,
+        notes: notes,
         isNewJp: jp,
         isNewIntl: intl,
       );
@@ -313,6 +318,7 @@ Catalog parseCatalog(Object? json) {
           constantIntl: intl.constant,
           versionIntlId: intl.version,
           inIntl: intl.available,
+          notes: _notes(cm['notes'], '$cw.notes'),
         ),
       );
     }
@@ -330,6 +336,14 @@ Catalog parseCatalog(Object? json) {
     currentVersionJp: currentJp,
     currentVersionIntl: currentIntl,
   );
+}
+
+List<int>? _notes(Object? v, String where) {
+  if (v == null) return null;
+  if (v is! List || v.length != 5 || v.any((n) => n is! int || n < 0)) {
+    throw FormatException('歌曲資料：$where 必須是 5 個非負整數');
+  }
+  return List<int>.unmodifiable(v);
 }
 
 /// 一個地區的值：`[等級, 定數 或 null, 版本索引, 是否收錄]`

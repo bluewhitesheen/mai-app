@@ -16,6 +16,7 @@ import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/history/history_screen.dart';
+import 'package:mai_app/features/history/play_detail_screen.dart';
 import 'package:mai_app/features/history/play_day_card.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
 import 'package:mai_app/features/rating/suggestion_card.dart';
@@ -663,7 +664,7 @@ void main() {
       expect(shown(tester).difficulty, Difficulty.master);
     });
 
-    testWidgets('紀錄頁：展開後每一首都能點，對不到歌曲資料的不能點；返回後還是展開的', (tester) async {
+    testWidgets('紀錄頁：展開後每一首都能進單次遊玩；返回後還是展開的', (tester) async {
       _setSize(tester, const Size(400, 2000));
       final t = DateTime(2026, 12, 23, 20);
       await db.recordsDao.insertPlays([
@@ -692,17 +693,14 @@ void main() {
       final tops = [for (final s in titles) tester.getTopLeft(find.text(s)).dy];
       expect(tops, [...tops]..sort());
 
-      for (final s in ['不明', '宴の曲']) {
-        await tester.tap(find.text(s), warnIfMissed: false);
+      for (final title in titles) {
+        expectButton(tester, find.text(title));
+        await tester.tap(find.text(title));
         await tester.pumpAndSettle();
-        expect(find.byType(SongDetailScreen), findsNothing);
+        expect(find.byType(PlayDetailScreen), findsOneWidget);
+        expect(find.text(title), findsOneWidget);
+        await back(tester);
       }
-      expectButton(tester, find.text('Link'));
-      await tester.tap(find.text('Link'));
-      await tester.pumpAndSettle();
-      expect(shown(tester).songId, 'Link');
-      expect(shown(tester).difficulty, Difficulty.reMaster);
-      await back(tester);
       expect(find.byType(HistoryScreen), findsOneWidget);
       expect(
         tester.widget<PlayDayCard>(find.byType(PlayDayCard)).expanded,

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/domain/rating.dart';
-import 'package:mai_app/domain/rating_trend.dart';
+import 'package:mai_app/domain/rating_snapshot.dart';
 import 'package:mai_app/features/history/history_screen.dart';
 import 'package:mai_app/features/home/home_screen.dart';
 import 'package:mai_app/features/rating/rating_screen.dart';
@@ -37,11 +37,9 @@ SongsScreen mockSongsScreen() =>
 RatingScreen mockRatingScreen({
   List<BestRecord>? records,
   List<RatingSnapshot>? snapshots,
-  DateTime? now,
 }) => RatingScreen(
   records: records ?? mock.bestRecords,
   snapshots: snapshots ?? mock.ratingSnapshots,
-  now: now,
 );
 
 /// 首頁：國際版是假資料，日版沒同步過。資料一開始就在，不用等。

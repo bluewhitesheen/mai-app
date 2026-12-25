@@ -68,6 +68,7 @@ class NetPlay {
     this.fs,
     this.isNewBest = false,
     this.imageName,
+    this.idx,
   });
 
   /// 遊玩時間（UTC，精確到秒）。
@@ -103,6 +104,9 @@ class NetPlay {
 
   /// 官方封面檔名（`<16 位十六進位>.png`）。
   final String? imageName;
+
+  /// 開明細頁用的 `idx`（`<編號>,<unix 秒>`）。
+  final String? idx;
 
   @override
   String toString() => 'NetPlay($type $difficulty)';
@@ -236,6 +240,7 @@ NetPlay _play(Element top) {
       RegExp(r'/img/Music/([0-9A-Za-z]+\.png)'),
       block.querySelector('img.music_img')?.attributes['src'],
     ),
+    idx: block.querySelector('input[name="idx"]')?.attributes['value'],
   );
 }
 

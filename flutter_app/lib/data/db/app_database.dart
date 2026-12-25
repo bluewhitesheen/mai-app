@@ -29,6 +29,7 @@ part 'app_database.g.dart';
     CatalogMeta,
     BestRecords,
     Plays,
+    PlayDetails,
     RatingSnapshots,
     PlayerProfiles,
     ChartPlayStats,
@@ -41,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +83,11 @@ extension _Migrations on GeneratedDatabase {
     from3To4: (m, schema) => transaction(() async {
       await m.createTable(schema.chartPlayStats);
       await m.createTable(schema.musicDetailPages);
+    }),
+    // v5：單次遊玩的判定數（新表），譜面多記物量（重新匯入目錄時會填）。
+    from4To5: (m, schema) => transaction(() async {
+      await m.createTable(schema.playDetails);
+      await m.addColumn(schema.charts, schema.charts.notes);
     }),
   );
 }

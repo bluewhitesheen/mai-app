@@ -151,6 +151,7 @@ class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
               inIntl: c.inIntl,
               isNewJp: Value(c.isNewJp),
               isNewIntl: Value(c.isNewIntl),
+              notes: Value(c.notes?.join(',')),
               removed: const Value(false),
             ),
         ]);

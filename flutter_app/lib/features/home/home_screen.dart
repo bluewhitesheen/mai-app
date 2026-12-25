@@ -47,7 +47,7 @@ class HomeScreen extends ConsumerWidget {
     final settings = ref.watch(playSettingsProvider).value;
     if (region == null || settings == null) {
       return AppScreen(
-        title: 'mai-app',
+        title: '首頁',
         trailing: trailing,
         children: const [LoadingHint(loading: true, text: '載入中…')],
       );
@@ -61,7 +61,7 @@ class HomeScreen extends ConsumerWidget {
         .firstOrNull;
     final now = this.now ?? DateTime.now();
     return AppScreen(
-      title: 'mai-app',
+      title: '首頁',
       trailing: trailing,
       children: [
         _PlayerCards(

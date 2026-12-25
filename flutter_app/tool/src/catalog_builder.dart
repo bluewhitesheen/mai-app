@@ -304,11 +304,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
     ],
   };
   // 資料版本 = 上游日期 + 內容 hash（dataVersion 填空字串時整份輸出的 sha256 前 12 碼）
-  final hash = sha256
-      .convert(utf8.encode(encodeCatalogJson(payload)))
-      .toString()
-      .substring(0, 12);
-  final dataVersion = '$updated+$hash';
+  final dataVersion = catalogDataVersion(updated, encodeCatalogJson(payload));
   payload['dataVersion'] = dataVersion;
 
   return CatalogBuild(
@@ -388,6 +384,12 @@ List<String>? missingSongIds(String oldJson, String newJson) {
     for (final id in before)
       if (!after.contains(id)) id,
   ];
+}
+
+/// [json] 是 dataVersion 填空字串時的完整檔案。
+String catalogDataVersion(String sourceDate, String json) {
+  final hash = sha256.convert(utf8.encode(json)).toString().substring(0, 12);
+  return '$sourceDate+$hash';
 }
 
 /// 精簡格式的文字：最上層每個鍵一行、`versions` 和 `songs` 每個元素一行，

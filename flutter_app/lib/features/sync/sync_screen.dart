@@ -14,9 +14,10 @@ import '../../data/net/net_session.dart';
 import '../../data/sync/sync_writer.dart';
 import '../../domain/dates.dart';
 import '../../domain/rating.dart';
-import '../../domain/rating_trend.dart';
+import '../../domain/rating_snapshot.dart';
 import '../../providers/net_dump_provider.dart';
 import '../../providers/net_job_provider.dart';
+import '../../providers/net_play_details_provider.dart';
 import '../../providers/net_play_stats_provider.dart';
 import '../../providers/net_player_provider.dart';
 import '../../providers/net_records_provider.dart';
@@ -296,6 +297,7 @@ class _SyncSection extends ConsumerWidget {
       final s? when s.duringSync => s,
       _ => null,
     };
+    final details = ref.watch(netPlayDetailsProvider(region));
     // 不管哪一區，有工作在跑就不能再開始（不並行送請求）。
     final busy = ref.watch(netJobProvider) != null;
     final detail = AppText.small.copyWith(color: colors.textSecondary);
@@ -323,6 +325,15 @@ class _SyncSection extends ConsumerWidget {
               style: detail.copyWith(color: colors.positive),
             ),
             PlayStatsProgressView(region: region, state: playStats),
+          ] else if (details != null && details.running) ...[
+            LinearProgressIndicator(
+              value: details.run.finished / details.run.total,
+            ),
+            Text(
+              key: const Key('sync-details-progress'),
+              '判定資料：已抓 ${details.run.finished}／${details.run.total} 筆',
+              style: detail.merge(AppText.number),
+            ),
           ] else
             _SyncProgress(player: player, records: records),
         switch (player) {
@@ -342,6 +353,11 @@ class _SyncSection extends ConsumerWidget {
         if (!running && player is AsyncError && records == null)
           Text('成績還沒抓，app 裡原本的成績沒有變。', style: detail),
         if (records != null) ..._recordsResults(records, detail),
+        if (details?.run.error case final error?)
+          StatusLine.error(
+            key: const Key('sync-details-error'),
+            message: '判定資料：${error.message}',
+          ),
         if (playStats?.result case final result?)
           PlayStatsResultView(result: result, duringSync: true),
       ],

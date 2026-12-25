@@ -39,8 +39,8 @@ void main() {
     expect(dailyPlayCounts(plays, startHour: 4), {prev: 3, DateTime(2026): 1});
     final map = buildHeatmap(plays, today: before, startHour: 4);
     expect(map.todayCount, 3);
-    expect(map.levels.last[prev.weekday], 1);
-    expect(map.levels.last[after.weekday], -1);
+    expect((map.months.last.year, map.months.last.month), (2025, 12));
+    expect(map.months.last.levels.last, 1);
     expect(buildHeatmap(plays, today: after, startHour: 4).todayCount, 1);
   });
 
@@ -108,7 +108,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('今日 2 次', findRichText: true), findsOneWidget);
-    expect(find.text('今天'), findsOneWidget);
+    expect(find.text('今天．2026/01/01 Thu'), findsOneWidget);
     expect(find.byType(PlayDayCard), findsOneWidget);
     final notifier = ProviderScope.containerOf(
       tester.element(find.byType(HomeScreen)),
@@ -116,9 +116,10 @@ void main() {
     await notifier.select(startHour: 4);
     await tester.pumpAndSettle();
     expect(find.textContaining('今日 1 次', findRichText: true), findsOneWidget);
-    expect(find.text('昨天'), findsOneWidget);
-    expect(find.text('12/31（三）'), findsNWidgets(2));
-    expect(find.text('03:40 – 04:00'), findsOneWidget);
+    expect(find.text('昨天．2025/12/31 Wed'), findsOneWidget);
+    expect(find.text('12/31（三）'), findsOneWidget);
+    // 首頁和紀錄頁各一個
+    expect(find.text('03:40 – 04:00'), findsNWidgets(2));
     expect(find.byType(PlayDayCard), findsOneWidget);
     expect(
       tester

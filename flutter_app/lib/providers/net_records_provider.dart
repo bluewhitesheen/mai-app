@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/net/net_client.dart';
 import '../data/net/net_playlog_fetcher.dart';
+import '../data/net/net_playlog_parser.dart';
 import '../data/net/net_records_fetcher.dart';
 import '../data/net/net_regions.dart';
 import '../data/net/net_session.dart';
@@ -28,10 +29,18 @@ final netPlaylogFetcherProvider = Provider<NetPlaylogFetcher>(
 /// 成績存好之後，抓最近遊玩紀錄的狀態。失敗不影響已經存好的成績。
 @immutable
 class NetPlaysState {
-  const NetPlaysState({this.saved, this.error, this.saveError});
+  const NetPlaysState({
+    this.saved,
+    this.error,
+    this.saveError,
+    this.listed = const [],
+  });
 
   /// 存進資料庫的結果；還沒存、或沒存成功是 null。
   final SyncPlaysResult? saved;
+
+  /// 頁面上的每一筆，存好之後接著抓明細用。
+  final List<NetPlay> listed;
 
   /// 沒抓到的原因。
   final NetFetchException? error;
@@ -267,7 +276,7 @@ class NetRecordsNotifier extends Notifier<NetRecordsState?> {
         '${saved.unmatchedCount} unmatched',
       );
       container.invalidate(regionUserDataProvider(session.region));
-      return NetPlaysState(saved: saved);
+      return NetPlaysState(saved: saved, listed: plays);
     } on NetFetchException catch (e) {
       debugPrint('[sync] playlog failed: $e');
       return NetPlaysState(error: e);
