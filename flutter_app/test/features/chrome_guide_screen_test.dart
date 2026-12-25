@@ -44,6 +44,13 @@ void main() {
 
   testWidgets('從同步頁的「在 Chrome 匯出」進來', (tester) async {
     await pumpAt(tester, AppRoutes.sync);
+    await tester.dragUntilVisible(
+      find.text('在 Chrome 匯出'),
+      find.byType(ListView).first,
+      const Offset(0, -200),
+    );
+    await tester.ensureVisible(find.text('在 Chrome 匯出'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('LINE、X 或 passkey'), findsOneWidget);
     await tap(tester, find.text('在 Chrome 匯出'));
     expect(find.byType(ChromeGuideScreen), findsOneWidget);

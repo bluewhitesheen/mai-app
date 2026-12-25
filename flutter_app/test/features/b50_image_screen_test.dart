@@ -20,6 +20,7 @@ import 'package:mai_app/features/b50_image/b50_painter.dart';
 import 'package:mai_app/features/b50_image/b50_renderer.dart';
 import 'package:mai_app/providers/image_export_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
+import 'package:mai_app/providers/network_provider.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -105,6 +106,7 @@ void main() {
     Size size = const Size(360, 640),
     double textScale = 1.3,
     CoverStore? covers,
+    NetworkKind network = NetworkKind.wifi,
     PlayerImages images = PlayerImages.none,
     bool settle = true,
   }) async {
@@ -118,6 +120,7 @@ void main() {
         ...testAppOverrides(
           images: FakePlayerImageStore(images),
           covers: covers,
+          network: () => network,
         ),
         netRegionReadyProvider.overrideWithValue(const AsyncData(null)),
         regionUserDataProvider.overrideWith((ref, region) => user(region)),
@@ -205,6 +208,16 @@ void main() {
     await openPreview(tester);
     expect(find.text('有 5 張封面沒拿到，用色塊代替。'), findsOneWidget);
     expect(enabled(tester, '分享'), isTrue);
+  });
+
+  testWidgets('只准用 Wi-Fi 而缺封面時，說明可以在設定改', (tester) async {
+    await open(tester, network: NetworkKind.mobile);
+    await openPreview(tester);
+    expect(
+      find.text('有 5 張封面沒拿到，用色塊代替。現在只用 Wi-Fi 下載封面，可以在「設定」改。'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('載入封面時離開，完成解碼的圖片會釋放', (tester) async {

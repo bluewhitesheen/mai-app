@@ -8,6 +8,7 @@ class MainActivity : FlutterActivity() {
     private var imageExportChannel: ImageExportChannel? = null
     private var screenChannel: ScreenChannel? = null
     private var locationChannel: LocationChannel? = null
+    private var networkChannel: NetworkChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -16,6 +17,7 @@ class MainActivity : FlutterActivity() {
         imageExportChannel = ImageExportChannel(this, messenger)
         screenChannel = ScreenChannel(this, messenger)
         locationChannel = LocationChannel(this, messenger)
+        networkChannel = NetworkChannel(this, messenger)
     }
 
     override fun onRequestPermissionsResult(
@@ -36,6 +38,8 @@ class MainActivity : FlutterActivity() {
         screenChannel = null
         locationChannel?.close()
         locationChannel = null
+        networkChannel?.close()
+        networkChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

@@ -9,6 +9,7 @@ import '../../data/share/image_export.dart';
 import '../../domain/rating.dart';
 import '../../providers/cover_provider.dart';
 import '../../providers/image_export_provider.dart';
+import '../../providers/network_provider.dart';
 import '../../providers/player_images_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
@@ -52,6 +53,9 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
 
   /// 沒拿到、改用色塊的封面數。
   int _missingCovers = 0;
+
+  /// 沒拿到是因為正在用行動數據，而設定只准用 Wi-Fi。
+  bool _wifiOnly = false;
 
   /// 目前的圖。重畫時先留著舊的墊在後面，[_rendering] 期間不能拿去分享。
   MemoryImage? _image;
@@ -117,6 +121,12 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
       },
       isCancelled: () => !mounted,
     );
+    final wifiOnly =
+        covers.length < names.length &&
+        mounted &&
+        await ref.read(networkKindProvider)() == NetworkKind.mobile &&
+        mounted &&
+        !await ref.read(mobileCoversProvider.future);
     final images = await saved;
     final icon = await decodePlayerImage(images.icon);
     final courseRank = await decodePlayerImage(images.courseRank);
@@ -132,6 +142,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     _courseRank = courseRank;
     _ratingBase = ratingBase;
     _missingCovers = names.length - covers.length;
+    _wifiOnly = wifiOnly;
     await _render();
   }
 
@@ -293,7 +304,11 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
                   onChanged: _setShowName,
                 ),
               if (_missingCovers > 0)
-                StatusLine.warning(message: '有 $_missingCovers 張封面沒拿到，用色塊代替。'),
+                StatusLine.warning(
+                  message:
+                      '有 $_missingCovers 張封面沒拿到，用色塊代替。'
+                      '${_wifiOnly ? '現在只用 Wi-Fi 下載封面，可以在「設定」改。' : ''}',
+                ),
               if (_exportError case final error?)
                 StatusLine.error(message: error),
               if (support != null) _buttons(support, canExport),

@@ -32,7 +32,7 @@ const _rows = {
 };
 
 void main() {
-  testWidgets('四組設定和各列都在', (tester) async {
+  testWidgets('五組設定和各列都在', (tester) async {
     tester.view.physicalSize = const Size(400, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('設定'), findsOneWidget);
-    for (final group in ['同步', '紀錄', '資料', '外觀']) {
+    for (final group in ['同步', '紀錄', '封面', '資料', '外觀']) {
       expect(find.text(group), findsOneWidget);
     }
     for (final MapEntry(key: label, value: value) in _rows.entries) {
@@ -71,6 +71,33 @@ void main() {
     await tester.tap(value);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(SettingRow, '04:00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('「用行動數據下載封面」預設關，同步頁也能開', (tester) async {
+    tester.view.physicalSize = const Size(320, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = openTestDatabase();
+    addTearDown(db.close);
+    Future<bool> shown(Widget screen) async {
+      await tester.pumpWidget(
+        withTestProviders(
+          key: UniqueKey(),
+          MaterialApp(theme: buildMaiTheme(), home: screen),
+          db: db,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+    }
+
+    expect(await shown(const SettingsScreen()), isFalse);
+    expect(await shown(const SyncScreen()), isFalse);
+    expect(find.textContaining('預設只用 Wi-Fi'), findsOneWidget);
+    await tester.tap(find.text('用行動數據下載封面'));
+    await tester.pumpAndSettle();
+    expect(await shown(const SettingsScreen()), isTrue);
     expect(tester.takeException(), isNull);
   });
 

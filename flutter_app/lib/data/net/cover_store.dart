@@ -1,9 +1,10 @@
-/// 歌曲封面：畫面需要時才從官方網站下載，存在本機快取。封面不隨 app 發佈。
+/// 歌曲封面：畫面需要時（或在背景慢慢地）從官方網站下載，存在本機快取。封面不隨 app 發佈。
 ///
 /// 規則：
 /// - 只抓 maimai DX NET 的 `/maimai-mobile/img/Music/<檔名>.png`。不用登入，**不帶
 ///   cookie**、不跟轉址。
 /// - 一次一張，每張之前等 [coverInterval]。等的時候畫面已經捲走就不抓了。
+/// - 預設只用 Wi-Fi，每張下載前都會問 `allowed`。
 /// - 失敗不自動重試；連續失敗 [_maxFailures] 張就停 [_cooldown]，不一直敲官網。
 /// - 存在快取資料夾（不進備份，空間不夠時系統會清），下載過就不再抓。
 ///
@@ -66,6 +67,15 @@ abstract interface class CoverStore {
 
   /// 要一張封面，沒下載過就排隊下載。
   CoverRequest request(String imageName);
+
+  /// 剛下載好的 `imageName`；null 是之前不能下載、現在可以了，缺的再要一次。
+  Stream<String?> get changes;
+
+  /// 連續失敗，暫時不下載。
+  bool get paused;
+
+  /// 現在可以下載了；之前有因為不能下載而沒抓的，就從 [changes] 通知。
+  void resume();
 }
 
 class _Waiter {
@@ -88,6 +98,7 @@ class FileCoverStore implements CoverStore {
     PlayerImageDownload? download,
     this._wait = Future<void>.delayed,
     this._now = DateTime.now,
+    this._allowed = _always,
   }) : _download = download ?? _CoverDownloader().call;
 
   static const directoryName = 'covers';
@@ -97,6 +108,25 @@ class FileCoverStore implements CoverStore {
   final PlayerImageDownload _download;
   final Future<void> Function(Duration) _wait;
   final DateTime Function() _now;
+  final Future<bool> Function() _allowed;
+  final _changes = StreamController<String?>.broadcast();
+
+  static Future<bool> _always() async => true;
+
+  /// 有因為 [_allowed] 不准而沒抓的。
+  bool _blocked = false;
+
+  @override
+  Stream<String?> get changes => _changes.stream;
+
+  @override
+  void resume() {
+    if (!_blocked) return;
+    _blocked = false;
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  void close() => _changes.close();
 
   static Future<String> _loadBundledNames() =>
       rootBundle.loadString(coverNamesAsset);
@@ -171,7 +201,11 @@ class FileCoverStore implements CoverStore {
     final name = waiter.imageName;
     if (cached(name) case final file?) return file;
     final source = _names[name];
-    if (source == null || _missing.contains(name) || _paused) return null;
+    if (source == null || _missing.contains(name) || paused) return null;
+    if (!await _allowed()) {
+      _blocked = true;
+      return null;
+    }
     await _wait(coverInterval);
     if (waiter.cancelled) return null;
     try {
@@ -190,6 +224,7 @@ class FileCoverStore implements CoverStore {
       await part.rename('${_directory!.path}/${source.fileName}');
       _downloaded.add(source.fileName);
       _failures = 0;
+      if (!_changes.isClosed) _changes.add(name);
       return cached(name);
     } catch (e) {
       debugPrint('[covers] not downloaded: ${e.runtimeType}');
@@ -202,7 +237,8 @@ class FileCoverStore implements CoverStore {
     }
   }
 
-  bool get _paused => _pausedUntil?.isAfter(_now()) ?? false;
+  @override
+  bool get paused => _pausedUntil?.isAfter(_now()) ?? false;
 }
 
 /// 下載封面，同一區共用一個 [HttpClient]（連線可以重用）。

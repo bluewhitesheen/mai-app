@@ -26,6 +26,7 @@ import '../../providers/net_session_provider.dart';
 import '../../providers/net_sync_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
+import '../settings/mobile_covers_switch.dart';
 import 'play_stats_status.dart';
 
 /// 同步頁（`/sync`，在分頁 shell 外面，全螢幕推上來）。
@@ -69,6 +70,7 @@ class SyncScreen extends ConsumerWidget {
               cardBuilder: (context, region) =>
                   _RegionCard(region: region, onLogin: () => openLogin(region)),
             ),
+            const _CoversCard(),
             const _RatingCompareCard(),
             // 分享進來的檔案只有 Android 收得到。
             if (defaultTargetPlatform == TargetPlatform.android)
@@ -104,6 +106,35 @@ class _RegionCard extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// 說明封面會另外下載、預設只用 Wi-Fi，流量夠用的人可以直接在這裡打開行動數據。
+class _CoversCard extends StatelessWidget {
+  const _CoversCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MaiColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: AppCard(
+        key: const Key('sync-covers'),
+        children: [
+          Text('歌曲封面', style: AppText.heading.copyWith(color: colors.text)),
+          Text(
+            '同步後，app 會在背景慢慢下載你打過的歌的封面，每張約 0.1 MB。'
+            '預設只用 Wi-Fi，還沒下載的先顯示色塊。',
+            style: AppText.small.copyWith(color: colors.textSecondary),
+          ),
+          Text(
+            '行動數據流量夠用的話，可以打開下面的選項，之後在「設定」也能改。',
+            style: AppText.small.copyWith(color: colors.textSecondary),
+          ),
+          const MobileCoversSwitch(),
+        ],
+      ),
     );
   }
 }

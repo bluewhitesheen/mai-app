@@ -6,6 +6,8 @@
     <!-- 同步要連 maimai DX NET。Flutter 範本只在 debug/profile 加這個權限，
          release 沒有就連不上網，所以放在 main。 -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 分辨 Wi-Fi 和行動數據：封面預設只用 Wi-Fi 下載（NetworkChannel.kt）。不會跳出詢問。 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- 附近機廳：按「用目前位置」時才詢問，只在手機上算距離，不存也不上傳（LocationChannel.kt）。
          Android 12 以上要求精確位置時，兩個都要列。 -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>

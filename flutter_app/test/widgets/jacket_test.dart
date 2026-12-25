@@ -16,6 +16,16 @@ class _Store implements CoverStore {
   final ready = <String, File>{};
   final requests = <String, Completer<File?>>{};
   final cancelled = <String>[];
+  final events = StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get changes => events.stream;
+
+  @override
+  bool get paused => false;
+
+  @override
+  void resume() {}
 
   @override
   File? cached(String imageName) => ready[imageName];
@@ -113,6 +123,23 @@ void main() {
     expect(photo(), findsNothing);
     await tester.pumpWidget(const SizedBox());
     expect(store.cancelled, [first, second]);
+  });
+
+  testWidgets('背景抓到就換上；又可以下載時再要一次', (tester) async {
+    await tester.pumpWidget(app(first));
+    store.requests[first]!.complete(null);
+    await tester.pumpAndSettle();
+    store.requests.clear();
+    store.events.add(second);
+    await tester.pumpAndSettle();
+    expect(store.requests, isEmpty);
+    store.events.add(null);
+    await tester.pumpAndSettle();
+    expect(store.requests.keys, [first]);
+    store.ready[first] = await cover(tester, first);
+    store.events.add(first);
+    await settleImage(tester);
+    expect(photo(), findsOneWidget);
   });
 
   testWidgets('無檔名時直接顯示色塊，不要封面', (tester) async {

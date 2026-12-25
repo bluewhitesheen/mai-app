@@ -119,6 +119,35 @@ void main() {
     expect(await store.request(_name(2)).file, isNotNull);
   });
 
+  test('不准下載時不抓、不算失敗；可以了就通知', () async {
+    var allowed = false;
+    final store = FileCoverStore(
+      cacheDirectory: () async => dir,
+      loadNames: () async => _official(1),
+      download: (_, uri) {
+        requested.add('$uri');
+        return respond(uri);
+      },
+      wait: (_) async {},
+      allowed: () async => allowed,
+    );
+    final events = <String?>[];
+    store.changes.listen(events.add);
+    store.resume();
+    for (var i = 0; i < 4; i++) {
+      expect(await store.request(_name(1)).file, isNull);
+    }
+    expect(requested, isEmpty);
+    expect(store.paused, isFalse);
+    allowed = true;
+    store
+      ..resume()
+      ..resume();
+    expect(await store.request(_name(1)).file, isNotNull);
+    await pumpEventQueue();
+    expect(events, [null, _name(1)]);
+  });
+
   test('拿不到資料夾也不丟例外', () async {
     final store = FileCoverStore(
       cacheDirectory: () => Future.error(StateError('x')),

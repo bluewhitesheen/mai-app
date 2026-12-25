@@ -133,6 +133,7 @@ void main() {
           .map((m) => m[1]),
       [
         'android.permission.INTERNET',
+        'android.permission.ACCESS_NETWORK_STATE',
         'android.permission.ACCESS_COARSE_LOCATION',
         'android.permission.ACCESS_FINE_LOCATION',
       ],

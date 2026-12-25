@@ -250,6 +250,20 @@ class RecordsDao extends DatabaseAccessor<AppDatabase> with _$RecordsDaoMixin {
     ];
   }
 
+  /// 兩區有成績的歌的封面檔名（目錄的 `imageName`），不重複。
+  Future<List<String>> playedImageNames() {
+    final query = selectOnly(songs, distinct: true)
+      ..addColumns([songs.imageName])
+      ..join([
+        innerJoin(
+          bestRecords,
+          bestRecords.songId.equalsExp(songs.id),
+          useColumns: false,
+        ),
+      ]);
+    return query.map((row) => row.read(songs.imageName)!).get();
+  }
+
   /// [region] 有沒有任何最佳成績（含未對應的）
   Future<bool> hasBestRecords(NetRegion region) async =>
       (await (select(bestRecords)

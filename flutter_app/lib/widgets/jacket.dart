@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,7 @@ class Jacket extends ConsumerStatefulWidget {
 class _JacketState extends ConsumerState<Jacket> {
   File? _file;
   CoverRequest? _request;
+  StreamSubscription<String?>? _changes;
 
   @override
   void initState() {
@@ -47,11 +49,14 @@ class _JacketState extends ConsumerState<Jacket> {
 
   @override
   void dispose() {
+    _changes?.cancel();
     _request?.cancel();
     super.dispose();
   }
 
   void _load() {
+    _changes?.cancel();
+    _changes = null;
     _request?.cancel();
     _request = null;
     _file = null;
@@ -60,6 +65,15 @@ class _JacketState extends ConsumerState<Jacket> {
     final store = ref.read(coverStoreProvider);
     _file = store.cached(name);
     if (_file != null) return;
+    // 背景抓到同一張，或又可以下載時（例如接上 Wi-Fi），不用等重新打開畫面。
+    _changes = store.changes.listen((changed) {
+      if (_file != null) return;
+      if (changed == null) {
+        setState(_load);
+      } else if (changed == name) {
+        setState(() => _file = store.cached(name));
+      }
+    });
     final request = _request = store.request(name);
     request.file.then((file) {
       if (mounted && file != null && identical(request, _request)) {

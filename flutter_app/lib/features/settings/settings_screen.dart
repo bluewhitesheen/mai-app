@@ -9,9 +9,10 @@ import '../../domain/play_settings.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/play_settings_provider.dart';
 import '../../widgets/widgets.dart';
+import 'mobile_covers_switch.dart';
 import 'setting_row.dart';
 
-/// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、資料、外觀四組。
+/// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、封面、資料、外觀五組。
 ///
 /// 看哪一區在首頁或同步頁切換，這裡不放。「登入並同步」進 `/sync`；「補抓遊玩
 /// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；「紀錄」組的設定兩區共用。
@@ -54,6 +55,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
+        const _Group(title: '封面', rows: [MobileCoversSwitch()]),
         _Group(
           title: '資料',
           rows: [

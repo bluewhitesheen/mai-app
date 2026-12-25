@@ -19,6 +19,7 @@ import 'package:mai_app/data/songs/catalog_import.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
 import 'package:mai_app/providers/database_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
+import 'package:mai_app/providers/network_provider.dart';
 import 'package:mai_app/providers/player_images_provider.dart';
 import 'package:mai_app/providers/user_data_provider.dart';
 
@@ -72,6 +73,15 @@ class FakeCoverStore implements CoverStore {
   @override
   CoverRequest request(String imageName) =>
       CoverRequest(Future.value(files[imageName]));
+
+  @override
+  Stream<String?> get changes => const Stream.empty();
+
+  @override
+  bool get paused => false;
+
+  @override
+  void resume() {}
 }
 
 /// 給 [ProviderScope.overrides]：資料庫換成 [db]（沒給就開新的記憶體資料庫，
@@ -81,7 +91,11 @@ List<Override> testAppOverrides({
   CatalogImporter? importer,
   PlayerImageStore? images,
   CoverStore? covers,
+  NetworkKind Function()? network,
 }) => [
+  networkKindProvider.overrideWithValue(
+    () async => network?.call() ?? NetworkKind.wifi,
+  ),
   appDatabaseProvider.overrideWith((ref) {
     if (db != null) return db;
     final memory = openTestDatabase();
@@ -106,9 +120,11 @@ Future<UserData> readUserData(ProviderContainer c) async {
 /// [child] 包一層測試用的 [ProviderScope]。
 Widget withTestProviders(
   Widget child, {
+  Key? key,
   AppDatabase? db,
   CatalogImporter? importer,
 }) => ProviderScope(
+  key: key,
   overrides: testAppOverrides(db: db, importer: importer),
   child: child,
 );

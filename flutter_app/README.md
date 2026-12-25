@@ -159,6 +159,9 @@ dart run tool/build_catalog.dart --notes-only assets/catalog.json --notes <mai-b
 repo 和 APK 都不含封面圖。畫面上需要某張封面時，app 才從 maimai DX NET 下載，存在手機的快取資料夾，之後不再重抓。
 一次只抓一張，每張間隔 0.25 秒；捲過去、還沒開始抓的會取消；連續失敗 3 張就停 1 分鐘。拿不到的封面顯示色塊和曲名第一個字。
 
+開著 app 時，也會在背景慢慢下載打過的歌的封面（B50 先抓，每張至少隔 1 秒；同步中或 app 不在畫面上時不抓）。
+所有封面預設只用 Wi-Fi 下載，要用行動數據就打開「設定」或同步頁的「用行動數據下載封面」。iOS 還沒做網路判斷，一律當成行動數據。
+
 目錄的 `imageName` 是雜湊值，推不回官方網址，所以 app 內建一份官方檔名清單 `assets/cover_names.txt`（只有檔名，沒有圖）。更新時先下載兩區的官方歌曲清單，再轉檔：
 
 ```bash
@@ -167,7 +170,7 @@ curl -o intl.json https://maimai.sega.com/assets/data/maimai_songs.json
 dart run tool/build_cover_names.dart jp.json intl.json
 ```
 
-已從官方清單刪除的歌多半沒有封面。下載在 `lib/data/net/cover_store.dart`，測試在 `test/data/net/cover_store_test.dart`。
+已從官方清單刪除的歌多半沒有封面。下載在 `lib/data/net/cover_store.dart`，設定與背景下載在 `lib/providers/cover_provider.dart`，測試在 `test/data/net/cover_store_test.dart`。
 
 ### 檔案格式
 

@@ -17,6 +17,9 @@ abstract final class SettingKey {
 
   static const startHour = 'day_start_hour';
   static const bottomTabs = 'bottom_tabs';
+
+  /// 用行動數據下載封面，`1` 是開
+  static const mobileCovers = 'mobile_covers';
 }
 
 @DriftAccessor(tables: [PlayerProfiles, AppSettings])
@@ -64,6 +67,12 @@ class UserDao extends DatabaseAccessor<AppDatabase> with _$UserDaoMixin {
 
   Future<void> saveTabPreferences(List<TabPreference> entries) =>
       _saveSetting(SettingKey.bottomTabs, encodeTabPreferences(entries));
+
+  Future<bool> savedMobileCovers() async =>
+      await _setting(SettingKey.mobileCovers) == '1';
+
+  Future<void> saveMobileCovers(bool value) =>
+      _saveSetting(SettingKey.mobileCovers, value ? '1' : '0');
 
   Future<String?> _setting(String key) async => (await (select(
     appSettings,
