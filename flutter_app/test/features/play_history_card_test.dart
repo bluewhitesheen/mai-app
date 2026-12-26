@@ -244,6 +244,35 @@ void main() {
     expect(find.text('login:intl'), findsOneWidget);
   });
 
+  testWidgets('沒登入：登入完成回來就自動更新；按取消不更新', (tester) async {
+    await best();
+    await open(tester);
+    Future<void> leaveLogin(bool? result) async {
+      await tester.tap(button('登入後更新遊玩次數'));
+      await tester.pumpAndSettle();
+      final page = tester.element(find.text('login:intl'));
+      if (result ?? false) {
+        ProviderScope.containerOf(page)
+            .read(netSessionProvider(_intl).notifier)
+            .loggedIn(
+              NetSession(
+                region: _intl,
+                cookies: const [NetCookie(name: 'n', value: 'v')],
+                loggedInAt: now,
+              ),
+            );
+      }
+      page.pop(result);
+      await tester.pumpAndSettle();
+    }
+
+    await leaveLogin(null);
+    expect(valueOf(tester, 'Count'), '還沒查詢');
+    await leaveLogin(true);
+    expect(valueOf(tester, 'Count'), '7');
+    expect(button('更新遊玩次數'), findsOneWidget);
+  });
+
   testWidgets('更新：抓的時候顯示進度、不能再按，抓完換成新的', (tester) async {
     await best();
     await fetched();

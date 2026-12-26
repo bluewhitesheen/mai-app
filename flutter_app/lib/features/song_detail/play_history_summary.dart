@@ -268,14 +268,15 @@ class _RefreshSection extends ConsumerWidget {
         : !loggedIn
         ? '登入後更新遊玩次數'
         : mine?.step?.label ?? '更新遊玩次數';
-    void onPressed() {
+    Future<void> onPressed() async {
       if (needsLogin) {
-        context.push(AppRoutes.syncLoginFor(region));
-      } else {
-        ref
-            .read(playStatsRefreshProvider(region).notifier)
-            .refreshSong(songId, type);
+        // 登入完成才是 true，按取消是 null。登入好就接著更新，不用再按一次。
+        final done = await context.push<bool>(AppRoutes.syncLoginFor(region));
+        if (!(done ?? false) || !context.mounted) return;
       }
+      await ref
+          .read(playStatsRefreshProvider(region).notifier)
+          .refreshSong(songId, type);
     }
 
     return Column(
