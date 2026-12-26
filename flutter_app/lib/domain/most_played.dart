@@ -6,7 +6,6 @@ typedef MostPlayed = ({
   int total,
   int chartCount,
   List<MostPlayedEntry> charts,
-  List<MostPlayedEntry> songs,
 });
 
 int _compare(MostPlayedEntry a, MostPlayedEntry b) {
@@ -34,26 +33,5 @@ MostPlayed mostPlayed(Iterable<Chart> catalog, Map<String, PlayStats> stats) {
     ));
   }
   charts.sort(_compare);
-
-  // 排好後每首歌遇到的第一張譜面就是代表譜面，最後遊玩時間則要看全部譜面。
-  final bySong = <String, MostPlayedEntry>{};
-  for (final entry in charts) {
-    final id = entry.chart.songId!;
-    final previous = bySong[id];
-    bySong[id] = previous == null
-        ? entry
-        : (
-            chart: previous.chart,
-            count: previous.count + entry.count,
-            lastPlayedAt: entry.lastPlayedAt.isAfter(previous.lastPlayedAt)
-                ? entry.lastPlayedAt
-                : previous.lastPlayedAt,
-          );
-  }
-  return (
-    total: total,
-    chartCount: chartCount,
-    charts: charts,
-    songs: bySong.values.toList()..sort(_compare),
-  );
+  return (total: total, chartCount: chartCount, charts: charts);
 }

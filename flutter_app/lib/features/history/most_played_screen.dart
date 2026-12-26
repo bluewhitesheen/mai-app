@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../domain/dates.dart';
 import '../../domain/most_played.dart';
@@ -12,18 +10,11 @@ import '../../providers/play_stats_provider.dart';
 import '../../widgets/widgets.dart';
 import '../song_detail/open_song.dart';
 
-class MostPlayedScreen extends ConsumerStatefulWidget {
+class MostPlayedScreen extends ConsumerWidget {
   const MostPlayedScreen({super.key});
 
   @override
-  ConsumerState<MostPlayedScreen> createState() => _MostPlayedScreenState();
-}
-
-class _MostPlayedScreenState extends ConsumerState<MostPlayedScreen> {
-  bool _bySong = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final region = ref.watch(viewedRegionProvider);
     final catalog = region == null
         ? null
@@ -44,7 +35,7 @@ class _MostPlayedScreenState extends ConsumerState<MostPlayedScreen> {
     }
 
     final result = mostPlayed(charts, data.charts);
-    final entries = _bySong ? result.songs : result.charts;
+    final entries = result.charts;
     final colors = MaiColors.of(context);
     return _Page(
       tag: Pill(label: region!.label),
@@ -65,34 +56,12 @@ class _MostPlayedScreenState extends ConsumerState<MostPlayedScreen> {
             Text(
               result.chartCount == 0
                   ? '還沒有遊玩次數資料'
-                  : '共 ${result.total} 次 · ${result.chartCount} 張譜面已有資料',
+                  : '共 ${result.chartCount} 張譜面 · ${result.total} 次遊玩',
               style: AppText.heading.copyWith(color: colors.text),
-            ),
-            Text(
-              '只統計已抓到的遊玩次數，資料可能還不完整。',
-              style: AppText.small.copyWith(color: colors.textMuted),
-            ),
-            OutlinedButton(
-              onPressed: () => context.push(AppRoutes.playStats),
-              child: const Text('補抓遊玩次數'),
             ),
           ],
         ),
-        if (entries.isNotEmpty) ...[
-          Segmented<bool>(
-            options: const [
-              SegmentOption(false, '譜面'),
-              SegmentOption(true, '歌曲'),
-            ],
-            value: _bySong,
-            onChanged: (v) => setState(() => _bySong = v),
-          ),
-          if (_bySong)
-            Text(
-              '次數與最後遊玩日期合併所有譜面，顯示並開啟最常玩的譜面。',
-              style: AppText.small.copyWith(color: colors.textMuted),
-            ),
-        ] else if (result.chartCount > 0)
+        if (entries.isEmpty && result.chartCount > 0)
           const LoadingHint(loading: false, text: '目前沒有遊玩次數大於 0 的譜面'),
       ],
     );

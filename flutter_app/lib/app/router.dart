@@ -81,7 +81,7 @@ abstract final class AppRoutes {
           queryParameters: {regionParam: region.name},
         ).toString();
 
-  /// 一次補抓遊玩次數（[PlayStatsScreen]），從設定頁或最常玩開。
+  /// 一次補抓遊玩次數（[PlayStatsScreen]），從設定頁開。
   static const playStats = '/play-stats';
 
   /// 確認並匯入分享進來的成績檔（[ImportScreen]），在分頁 shell 外面。收到檔案時由

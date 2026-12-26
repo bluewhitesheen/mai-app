@@ -75,7 +75,6 @@ Future<void> _pump(
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const MostPlayedScreen()),
-      GoRoute(path: AppRoutes.playStats, builder: (_, _) => const Text('補抓頁')),
       GoRoute(path: AppRoutes.song, builder: (_, s) => Text(s.uri.toString())),
     ],
   );
@@ -130,27 +129,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('按次數、時間、譜面 id 排序，同歌跨類型與難度加總，略過未知譜面', () {
+  test('按次數、時間、譜面 id 排序，略過未知譜面', () {
     for (final catalog in [_charts, _charts.reversed]) {
       final result = mostPlayed(catalog, _counts);
       expect(result.total, 26);
       expect(result.chartCount, 6);
       expect(result.charts.map((e) => e.chart.id), ['e', 'c', 'd', 'a', 'b']);
-      expect(result.songs.map((e) => e.chart.id), ['a', 'e', 'c', 'd']);
-      expect(result.songs.first.count, 8);
-      expect(result.songs.first.lastPlayedAt, _counts['b']!.lastPlayedAt);
     }
   });
-  testWidgets('320 寬、1.3 倍字級切換歌曲，開啟日版代表譜面', (tester) async {
+  testWidgets('320 寬、1.3 倍字級只列譜面，點了開日版那張譜面', (tester) async {
     await _pump(tester, _counts);
-    expect(find.text('共 26 次 · 6 張譜面已有資料'), findsOneWidget);
+    expect(find.text('共 6 張譜面 · 26 次遊玩'), findsOneWidget);
+    expect(find.textContaining('只統計'), findsNothing);
     ChartRow first() => tester.widget<ChartRow>(find.byType(ChartRow).first);
     expect(first().chart.id, 'e');
-    await tester.tap(find.text('歌曲'));
-    await tester.pumpAndSettle();
-    expect(first().chart.id, 'a');
-    expect(first().detail, dateLabel(_counts['b']!.lastPlayedAt));
+    expect(first().detail, dateLabel(_counts['e']!.lastPlayedAt));
     expect(first().value, '8 次');
+    expect(find.byType(ChartRow), findsNWidgets(5));
+    expect(find.text('歌曲'), findsNothing);
+    expect(find.text('補抓遊玩次數'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byType(ChartRow).first);
     await tester.pumpAndSettle();
@@ -158,20 +155,18 @@ void main() {
       find.text(
         AppRoutes.songFor(
           region: NetRegion.jp,
-          songId: 'x',
+          songId: 'e',
           type: ChartType.dx,
-          difficulty: Difficulty.expert,
+          difficulty: Difficulty.master,
         ),
       ),
       findsOneWidget,
     );
   });
-  testWidgets('空清單可以前往補抓', (tester) async {
+  testWidgets('空清單只顯示說明', (tester) async {
     await _pump(tester, {});
     expect(find.text('還沒有遊玩次數資料'), findsOneWidget);
-    await tester.tap(find.text('補抓遊玩次數'));
-    await tester.pumpAndSettle();
-    expect(find.text('補抓頁'), findsOneWidget);
+    expect(find.byType(ChartRow), findsNothing);
   });
   testWidgets('讀取失敗', (tester) async {
     await _pump(tester, null);
