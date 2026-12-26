@@ -4,6 +4,7 @@ library;
 import 'package:drift/drift.dart';
 
 import '../../domain/play_settings.dart';
+import '../../domain/song_filters.dart';
 import '../../domain/tab_preferences.dart';
 import '../net/net_regions.dart';
 import 'app_database.dart';
@@ -20,6 +21,9 @@ abstract final class SettingKey {
 
   /// 用行動數據下載封面，`1` 是開
   static const mobileCovers = 'mobile_covers';
+
+  /// 歌曲頁的篩選選擇，值是 [SongFilters.encode]
+  static const songFilters = 'song_filters';
 }
 
 @DriftAccessor(tables: [PlayerProfiles, AppSettings])
@@ -67,6 +71,12 @@ class UserDao extends DatabaseAccessor<AppDatabase> with _$UserDaoMixin {
 
   Future<void> saveTabPreferences(List<TabPreference> entries) =>
       _saveSetting(SettingKey.bottomTabs, encodeTabPreferences(entries));
+
+  Future<SongFilters> savedSongFilters() async =>
+      SongFilters.fromStored(await _setting(SettingKey.songFilters));
+
+  Future<void> saveSongFilters(SongFilters filters) =>
+      _saveSetting(SettingKey.songFilters, filters.encode());
 
   Future<bool> savedMobileCovers() async =>
       await _setting(SettingKey.mobileCovers) == '1';

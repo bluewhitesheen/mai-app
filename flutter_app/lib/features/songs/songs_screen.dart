@@ -6,9 +6,11 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/songs/catalog_import.dart';
 import '../../domain/rating.dart';
+import '../../domain/song_filters.dart';
 import '../../domain/song_list.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/net_region_provider.dart';
+import '../../providers/song_filters_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../widgets/widgets.dart';
 import '../song_detail/open_song.dart';
@@ -22,8 +24,9 @@ import 'rank_distribution_card.dart';
 /// （[availableLevels]）。難度、等級、版本預設都是全部。四個按鈕擠在同一列，所以
 /// 按鈕上用縮寫。選的等級在目前的資料裡不存在（換了難度或地區）就拿掉。
 ///
-/// 篩選狀態放在 widget 的 State；StatefulShellRoute.indexedStack 會保留這個
-/// State，所以切分頁再切回來，篩選和捲動位置都還在。
+/// 篩選選擇存在 [songFiltersProvider]，重開 app 也還在；搜尋文字只放在 widget 的
+/// State。StatefulShellRoute.indexedStack 會保留 State，所以切分頁再切回來，搜尋和
+/// 捲動位置都還在。
 ///
 /// 譜面從資料庫讀（[regionChartsProvider]，正在看的那一區的目錄），成績從
 /// [userDataProvider]（沒同步過就全部是「未遊玩」，清單上方多一張
@@ -53,22 +56,12 @@ const songsSortPickerKey = ValueKey('songs.sortPicker');
 class _SongsScreenState extends ConsumerState<SongsScreen> {
   final _query = TextEditingController();
 
-  /// 空的是全部。
-  Set<Difficulty> _difficulties = const {};
-
-  /// 使用者選的等級，空的是全部。畫面上用的是 [levelsStillAvailable] 之後的值。
-  Set<String> _selectedLevels = const {};
-  int? _versionId;
-  SongSort _sort = SongSort.constantDesc;
-
-  /// null 是使用者還沒動過開關：有成績就隱藏，完全沒有成績時不隱藏（不然清單
-  /// 是空的）。
-  bool? _hideUnplayed;
   String _lastQuery = '';
 
   /// 上次算清單用的條件以外的輸入（資料換了才重算）
   List<Chart>? _listCharts;
   Map<String, BestRecord>? _listRecords;
+  SongFilters? _listFilters;
   SongList? _list;
 
   /// 上次算等級選項用的資料和難度
@@ -100,12 +93,12 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   }
 
   /// 目前難度的等級選項；資料或難度變了才重算。
-  List<String> _levelsFor(List<Chart> charts) {
+  List<String> _levelsFor(List<Chart> charts, Set<Difficulty> difficulties) {
     if (!identical(charts, _levelsCharts) ||
-        !identical(_difficulties, _levelsDifficulties)) {
+        !identical(difficulties, _levelsDifficulties)) {
       _levelsCharts = charts;
-      _levelsDifficulties = _difficulties;
-      _levels = availableLevels(charts, difficulties: _difficulties);
+      _levelsDifficulties = difficulties;
+      _levels = availableLevels(charts, difficulties: difficulties);
     }
     return _levels;
   }
@@ -114,52 +107,56 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   SongList _listFor(
     List<Chart> charts,
     Map<String, BestRecord> records,
+    SongFilters filters,
     Set<String> levels,
     int? versionId,
   ) {
     if (_list case final list?
         when identical(charts, _listCharts) &&
-            identical(records, _listRecords)) {
+            identical(records, _listRecords) &&
+            identical(filters, _listFilters)) {
       return list;
     }
     _listCharts = charts;
     _listRecords = records;
+    _listFilters = filters;
     return _list = buildSongList(
       charts,
       records,
       query: _query.text,
       levels: levels,
       versionId: versionId,
-      sort: _sort,
-      difficulties: _difficulties,
-      hideUnplayed: _hidesUnplayed(records),
+      sort: filters.sort,
+      difficulties: filters.difficulties,
+      hideUnplayed: _hidesUnplayed(filters, records),
     );
   }
 
-  bool _hidesUnplayed(Map<String, BestRecord> records) =>
-      _hideUnplayed ?? records.isNotEmpty;
+  bool _hidesUnplayed(SongFilters filters, Map<String, BestRecord> records) =>
+      filters.hideUnplayed ?? records.isNotEmpty;
+
+  void _save(SongFilters filters) =>
+      ref.read(songFiltersProvider.notifier).save(filters);
 
   /// 換難度：拿掉新難度沒有的等級。以畫面上看到的等級為準，所以舊難度就沒有的
   /// 不會又跑出來。
-  void _onDifficultiesChanged(Set<Difficulty> d, List<Chart> charts) {
-    final shown = levelsStillAvailable(_selectedLevels, _levelsFor(charts));
-    _update(() {
-      _difficulties = d;
-      _selectedLevels = levelsStillAvailable(shown, _levelsFor(charts));
-    });
-  }
-
-  /// 改條件，下次 build 重算清單。
-  void _update(VoidCallback change) => setState(() {
-    change();
-    _list = null;
-  });
+  void _onDifficultiesChanged(
+    Set<Difficulty> d,
+    List<Chart> charts,
+    SongFilters filters,
+    Set<String> shownLevels,
+  ) => _save(
+    filters.withDifficulties(
+      d,
+      levelsStillAvailable(shownLevels, _levelsFor(charts, d)),
+    ),
+  );
 
   void _onQueryChanged() {
     // 游標移動、選字也會觸發 listener，只有文字變了才重算。
     if (_query.text == _lastQuery) return;
     _lastQuery = _query.text;
-    _update(() {});
+    setState(() => _list = null);
   }
 
   @override
@@ -191,38 +188,50 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     final records = widget.records != null
         ? AsyncData(widget.records!)
         : ref.watch(userDataProvider).whenData((d) => d.recordByChartId);
+    final savedFilters = ref.watch(songFiltersProvider).value;
+    final songFilters = savedFilters ?? const SongFilters();
     final (chartsValue, recordsValue) = (allCharts.value, records.value);
     // 資料還沒好（載入中、讀不到、沒有譜面）時篩選按鈕顯示預設值、不能按。
     final ready =
-        chartsValue != null && recordsValue != null && chartsValue.isNotEmpty;
-    final levels = ready ? _levelsFor(chartsValue) : const <String>[];
+        savedFilters != null &&
+        chartsValue != null &&
+        recordsValue != null &&
+        chartsValue.isNotEmpty;
+    final levels = ready
+        ? _levelsFor(chartsValue, songFilters.difficulties)
+        : const <String>[];
     final selectedLevels = ready
-        ? levelsStillAvailable(_selectedLevels, levels)
-        : _selectedLevels;
+        ? levelsStillAvailable(songFilters.levels, levels)
+        : songFilters.levels;
     final versions = ready ? _versionsFor(chartsValue) : const <ChartVersion>[];
-    final versionId = versionOrAll(_versionId, versions);
+    final versionId = versionOrAll(songFilters.versionId, versions);
     final filters = [
       _SearchField(controller: _query),
       _FilterPickers(
-        difficulties: _difficulties,
+        difficulties: songFilters.difficulties,
         selectedLevels: selectedLevels,
         levels: levels,
         versionId: versionId,
         versions: versions,
-        sort: _sort,
+        sort: songFilters.sort,
         onDifficultiesChanged: ready
-            ? (d) => _onDifficultiesChanged(d, chartsValue)
+            ? (d) => _onDifficultiesChanged(
+                d,
+                chartsValue,
+                songFilters,
+                selectedLevels,
+              )
             : null,
-        onLevelsChanged: ready
-            ? (v) => _update(() => _selectedLevels = v)
+        onLevelsChanged: ready ? (v) => _save(songFilters.withLevels(v)) : null,
+        onVersionChanged: ready
+            ? (v) => _save(songFilters.withVersion(v))
             : null,
-        onVersionChanged: ready ? (v) => _update(() => _versionId = v) : null,
-        onSortChanged: ready ? (s) => _update(() => _sort = s) : null,
+        onSortChanged: ready ? (s) => _save(songFilters.withSort(s)) : null,
       ),
     ];
 
     // 載入中、讀不到歌曲資料：只留搜尋和篩選，下面放說明。
-    if (chartsValue == null || recordsValue == null) {
+    if (chartsValue == null || recordsValue == null || savedFilters == null) {
       final failed = allCharts.hasError || records.hasError;
       return AppScreen(
         title: '歌曲',
@@ -259,7 +268,13 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     final userData = widget.records == null
         ? ref.watch(userDataProvider).value
         : null;
-    final list = _listFor(chartsValue, recordsValue, selectedLevels, versionId);
+    final list = _listFor(
+      chartsValue,
+      recordsValue,
+      songFilters,
+      selectedLevels,
+      versionId,
+    );
     final charts = list.charts;
     return AppScreen(
       title: '歌曲',
@@ -287,23 +302,23 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
             onSync: () => context.push(AppRoutes.sync),
           ),
         RankDistributionCard(
-          title: selectedLevels.isEmpty && _difficulties.isEmpty
+          title: selectedLevels.isEmpty && songFilters.difficulties.isEmpty
               ? '全部'
               : [
                   if (selectedLevels.isNotEmpty)
                     levels.where(selectedLevels.contains).join('、'),
-                  if (_difficulties.isNotEmpty)
+                  if (songFilters.difficulties.isNotEmpty)
                     [
                       for (final d in Difficulty.values)
-                        if (_difficulties.contains(d)) d.label,
+                        if (songFilters.difficulties.contains(d)) d.label,
                     ].join('、'),
                 ].join(' · '),
           distribution: list.distribution,
         ),
         _ListHeader(
           count: charts.length,
-          hideUnplayed: _hidesUnplayed(recordsValue),
-          onHideUnplayedChanged: (v) => _update(() => _hideUnplayed = v),
+          hideUnplayed: _hidesUnplayed(songFilters, recordsValue),
+          onHideUnplayedChanged: (v) => _save(songFilters.withHideUnplayed(v)),
         ),
         if (charts.isEmpty)
           Padding(
