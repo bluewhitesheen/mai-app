@@ -80,7 +80,7 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         Text(
-          ['mai-app', ?appBuildName].join(' '),
+          ['星軌', ?appBuildName].join(' '),
           textAlign: TextAlign.center,
           style: AppText.small.copyWith(color: colors.textMuted),
         ),

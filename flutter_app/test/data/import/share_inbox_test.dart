@@ -175,11 +175,11 @@ void main() {
     test('分享選單的名稱跟書籤面板說的一樣', () {
       // 主要名稱用 application 的，activity 的是副標題
       for (final tag in [startTag('application'), receiver]) {
-        expect(tag, contains('android:label="mai-app"'));
+        expect(tag, contains('android:label="星軌"'));
       }
       expect(
         File('tool/bookmarklet/src/main.js').readAsStringSync(),
-        contains('傳到 mai-app'),
+        contains('傳到星軌'),
       );
     });
 

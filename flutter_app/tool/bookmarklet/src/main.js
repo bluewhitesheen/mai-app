@@ -28,7 +28,7 @@ host.style = 'all:initial!important;display:block!important;position:fixed!impor
 const root = host.attachShadow({ mode: 'open' });
 // 固定內容，沒有任何外部資料。
 root.innerHTML = '<style>div{background:#fff;color:#1a1a1a;font:16px/1.5 sans-serif;border-top:4px solid #0a58ca;padding:12px 16px;overflow-wrap:anywhere}b{font-size:18px}p{margin:8px 0;white-space:pre-line}progress{width:100%}button{font:700 18px sans-serif;width:100%;min-height:52px;margin-top:8px;border:0;border-radius:8px;background:#0a58ca;color:#fff}button+button{background:#e4e7eb;color:#1a1a1a}:disabled{opacity:.5}</style>' +
-  '<div><b>匯出成績到 mai-app</b><p role=status></p><progress max=8></progress><button></button><button></button></div>';
+  '<div><b>匯出成績到星軌</b><p role=status></p><progress max=8></progress><button></button><button></button></div>';
 const [box, status, bar, main, side] = root.querySelectorAll('div,p,progress,button');
 
 // run：進行中的那一次（AbortController），沒有在抓就是 null。file：做好的檔案。
@@ -51,7 +51,7 @@ const stop = (text) => {
 const start = async () => {
   if (run) return;
   // 檔案還在就不重抓，但要讓人看到是什麼時候抓的。
-  if (file) return show(fileText, 8, '傳到 mai-app');
+  if (file) return show(fileText, 8, '傳到星軌');
   const me = run = new AbortController();
   const pages = [];
   // 抓取時不讓螢幕自己關掉。不支援或被拒絕就算了。
@@ -91,8 +91,8 @@ const start = async () => {
     const local = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/\D/g, '-');
     file = new File([blob], `mai-app-${local}.txt`, { type: 'text/plain' });
     run = null;
-    fileText = `抓好了！按下面的按鈕，再選 mai-app。\n這是 ${now.toLocaleString('zh-TW')} 的成績。要抓新的，請先按「關閉」再執行一次書籤。`;
-    show(fileText, 8, '傳到 mai-app');
+    fileText = `抓好了！按下面的按鈕，再選星軌。\n這是 ${now.toLocaleString('zh-TW')} 的成績。要抓新的，請先按「關閉」再執行一次書籤。`;
+    show(fileText, 8, '傳到星軌');
   } catch (e) {
     // 取消和逾時已經在 stop() 顯示過了。
     if (run === me) stop(typeof e === 'string' ? e : e.name === 'TypeError' ? '連不上官網，請確認網路後再試。' : `發生錯誤，請再試一次（${e.name}）。`);

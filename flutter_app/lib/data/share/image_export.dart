@@ -24,7 +24,7 @@ abstract interface class ImageExporter {
   /// 不丟例外。
   Future<bool> share(List<ImageExportFile> images);
 
-  /// 存到相簿的 `Pictures/mai-app`，回傳有沒有存好。不丟例外。
+  /// 存到相簿的 `Pictures/星軌`，回傳有沒有存好。不丟例外。
   Future<bool> save(Uint8List png, String fileName);
 }
 

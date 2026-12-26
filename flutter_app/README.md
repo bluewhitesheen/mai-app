@@ -1,4 +1,4 @@
-# mai_app（Flutter 版）
+# 星軌
 
 精簡版 maimai DX 查分 app，還在開發中。
 

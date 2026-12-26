@@ -227,7 +227,7 @@ class AddressBarSketch extends StatelessWidget {
   }
 }
 
-/// 書籤面板的「傳到 mai-app」，和分享選單裡的 mai-app。
+/// 書籤面板的「傳到星軌」，和分享選單裡的星軌。
 class ShareSketch extends StatelessWidget {
   const ShareSketch({super.key});
 
@@ -257,12 +257,12 @@ class ShareSketch extends StatelessWidget {
       children: [
         const _Box(
           highlight: true,
-          child: Center(child: _Line('傳到 mai-app', strong: true)),
+          child: Center(child: _Line('傳到星軌', strong: true)),
         ),
         Icon(Icons.arrow_downward, size: 20, color: colors.textMuted),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [app(null), app('mai-app'), app(null)],
+          children: [app(null), app('星軌'), app(null)],
         ),
       ],
     );

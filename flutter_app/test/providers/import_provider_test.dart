@@ -241,7 +241,7 @@ void main() {
     }
 
     for (final (kind, text) in [
-      (SharedErrorKind.notFile, '這不是 mai-app 的匯出檔'),
+      (SharedErrorKind.notFile, '這不是星軌的匯出檔'),
       (SharedErrorKind.tooBig, '檔案太大'),
       (SharedErrorKind.readFailed, '讀不到分享過來的檔案'),
     ]) {

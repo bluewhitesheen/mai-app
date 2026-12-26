@@ -283,11 +283,11 @@ void main() {
     );
     expect(
       scoreImageFileName(_data, 0, 1),
-      'mai-app_score_13.0-13.5_intl_20261226_153045.png',
+      '星軌_score_13.0-13.5_intl_20261226_153045.png',
     );
     expect(
       scoreImageFileName(_data, 0, 2),
-      'mai-app_score_13.0-13.5_intl_20261226_153045_1.png',
+      '星軌_score_13.0-13.5_intl_20261226_153045_1.png',
     );
   });
 }

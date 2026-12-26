@@ -1,4 +1,4 @@
-/// 別的 app 分享給 mai-app 的檔案，和用 Chrome 打開官網（T14c）。
+/// 別的 app 分享給星軌的檔案，和用 Chrome 打開官網（T14c）。
 ///
 /// 原生端在 `android/app/src/main/kotlin/dev/yajusenpai/maiapp/`：
 /// `ShareReceiverActivity` 收檔案，`ShareInbox` 存著等這裡來取，`ShareChannel`
@@ -33,7 +33,7 @@ final class SharedError extends SharedItem {
 
 /// 名稱跟原生端的 `ShareInbox.Failure` 一致。
 enum SharedErrorKind {
-  /// 只有文字、沒有檔案，或不是 mai-app 能讀的來源
+  /// 只有文字、沒有檔案，或不是星軌能讀的來源
   notFile,
 
   /// 檔案超過 8 MB

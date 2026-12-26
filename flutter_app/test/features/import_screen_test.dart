@@ -230,7 +230,7 @@ void main() {
     inbox.item = const SharedError(SharedErrorKind.notFile);
     await pumpApp(tester);
     expect(find.text('這個檔案不能匯入'), findsOneWidget);
-    expect(find.textContaining('這不是 mai-app 的匯出檔'), findsOneWidget);
+    expect(find.textContaining('這不是星軌的匯出檔'), findsOneWidget);
     expect(find.text('app 裡的資料沒有變。'), findsOneWidget);
 
     await tap(tester, '看匯出教學');

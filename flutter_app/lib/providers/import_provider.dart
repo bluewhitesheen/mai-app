@@ -202,8 +202,7 @@ class ImportNotifier extends Notifier<ImportState?> {
           SharedErrorKind.tooBig => const ExportFileException(
             ExportFileErrorKind.tooBig,
           ).message,
-          SharedErrorKind.readFailed =>
-            '讀不到分享過來的檔案。請回 Chrome 再按一次「傳到 mai-app」。',
+          SharedErrorKind.readFailed => '讀不到分享過來的檔案。請回 Chrome 再按一次「傳到星軌」。',
         }, previous: previous);
     }
   }
@@ -244,7 +243,7 @@ class ImportNotifier extends Notifier<ImportState?> {
       // 資料庫的例外可能帶內容，log 只印型別。
       debugPrint('[import] failed: ${e.runtimeType}');
       next = ImportFailed(
-        '讀取檔案時發生錯誤。請回 Chrome 再按一次「傳到 mai-app」。',
+        '讀取檔案時發生錯誤。請回 Chrome 再按一次「傳到星軌」。',
         previous: previous,
       );
     } finally {

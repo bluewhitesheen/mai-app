@@ -115,7 +115,7 @@ class ShareReceiverActivity : Activity() {
     private fun sharedFileUri(): Uri? {
         if (intent?.action != Intent.ACTION_SEND) return null
         val uri = streamExtra() ?: return null
-        // file:// 會用 mai-app 自己的權限去開，別的 app 就能叫我們讀自己的私人檔案
+        // file:// 會用星軌自己的權限去開，別的 app 就能叫我們讀自己的私人檔案
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         // 工作資料夾等其他使用者的 Uri 是 content://10@authority/...
         val authority = uri.authority?.substringAfterLast('@')

@@ -16,7 +16,7 @@
          其他網域照預設。原因、指紋、到期日和移除時機見 res/xml/network_security_config.xml。 -->
 
     <application
-        android:label="mai-app"
+        android:label="星軌"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true"
@@ -49,7 +49,7 @@
         </activity>
         <!-- 接收 Chrome 匯出書籤分享來的檔案，放進收件匣後打開 MainActivity，自己沒有畫面。
              分享選單的主要名稱用上面 application 的 label，這裡的 label 是副標題。書籤的
-             面板叫玩家選「mai-app」，都要一致。
+             面板叫玩家選「星軌」，都要一致。
 
              documentLaunchMode="always"：每次分享都是自己的一個 task，跟 Chrome 給的
              NEW_DOCUMENT＋MULTIPLE_TASK 一樣，其他 app 分享時也不會塞進它們的 task。
@@ -60,7 +60,7 @@
         <activity
             android:name=".ShareReceiverActivity"
             android:exported="true"
-            android:label="mai-app"
+            android:label="星軌"
             android:documentLaunchMode="always"
             android:taskAffinity=""
             android:excludeFromRecents="true"

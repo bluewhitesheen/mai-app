@@ -33,7 +33,7 @@ class MaiApp extends ConsumerWidget {
       }
     });
     return MaterialApp.router(
-      title: 'mai-app',
+      title: '星軌',
       debugShowCheckedModeBanner: false,
       theme: buildMaiTheme(),
       themeMode: ThemeMode.dark,

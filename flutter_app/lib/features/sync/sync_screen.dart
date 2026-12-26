@@ -158,7 +158,7 @@ class _ChromeExportCard extends StatelessWidget {
           ),
           Text(
             '這些方式不能在 app 裡登入。請改用手機的 Chrome 登入官網，'
-            '匯出成績後傳給 mai-app。',
+            '匯出成績後傳給星軌。',
             style: AppText.small.copyWith(color: colors.textSecondary),
           ),
           OutlinedButton.icon(

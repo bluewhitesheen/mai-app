@@ -192,12 +192,12 @@ void main() {
     await tester.pump();
     final (png, name) = exporter.shared.single;
     expect(png, samplePng());
-    expect(name, matches(RegExp(r'^mai-app_B50_intl_\d{8}_\d{6}\.png$')));
+    expect(name, matches(RegExp(r'^星軌_B50_intl_\d{8}_\d{6}\.png$')));
 
     await tester.tap(find.text('存到相簿'));
     await tester.pumpAndSettle();
     expect(exporter.saved.single.$2, name);
-    expect(find.text('已存到相簿的「mai-app」'), findsOneWidget);
+    expect(find.text('已存到相簿的「星軌」'), findsOneWidget);
     // 存過就不用再存
     expect(enabled(tester, '已儲存'), isFalse);
     expect(enabled(tester, '分享'), isTrue);

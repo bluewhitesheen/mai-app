@@ -206,7 +206,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     if (ok && save) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('已存到相簿的「mai-app」')));
+        ..showSnackBar(const SnackBar(content: Text('已存到相簿的「星軌」')));
     }
   }
 

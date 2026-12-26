@@ -100,7 +100,7 @@ class ImageExportChannel(
         }
     }
 
-    /** 寫進 Pictures/mai-app。寫完之前其他 app 看不到（IS_PENDING）。 */
+    /** 寫進 Pictures/星軌。寫完之前其他 app 看不到（IS_PENDING）。 */
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun insert(
         context: Context,
@@ -139,6 +139,6 @@ class ImageExportChannel(
         const val PNG = "image/png"
 
         /** 相簿名稱，預覽頁的提示也寫這個 */
-        const val ALBUM = "mai-app"
+        const val ALBUM = "星軌"
     }
 }

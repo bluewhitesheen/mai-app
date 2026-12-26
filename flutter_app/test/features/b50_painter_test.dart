@@ -99,7 +99,7 @@ void main() {
     expect(strings, contains('2026/01/02 產生'));
     expect(strings, contains('${b50.total}'));
     expect(strings, isNot(contains('舊曲 ${b50.oldTotal} ＋ 新曲 ${b50.newTotal}')));
-    expect(strings, isNot(contains('mai-app')));
+    expect(strings, isNot(contains('星軌')));
     expect(strings.indexOf('新曲 B15'), lessThan(strings.indexOf('舊曲 B35')));
     for (final (title, total, count) in [
       ('舊曲 B35', b50.oldTotal, 35),
@@ -229,7 +229,7 @@ void main() {
   test('檔名有區域和時間，沒有玩家名稱', () {
     expect(
       b50ImageFileName(NetRegion.jp, DateTime(2026, 1, 2, 3, 4, 5)),
-      'mai-app_B50_jp_20260102_030405.png',
+      '星軌_B50_jp_20260102_030405.png',
     );
   });
 

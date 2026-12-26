@@ -70,11 +70,11 @@ Future<Uint8List> renderB50Png(
   );
 }
 
-/// 例如 `mai-app_B50_intl_20261224_153045.png`。不放玩家名稱：分享出去時對方看得到檔名。
+/// 例如 `星軌_B50_intl_20261224_153045.png`。不放玩家名稱：分享出去時對方看得到檔名。
 String b50ImageFileName(NetRegion region, DateTime createdAt) {
   String two(int n) => '$n'.padLeft(2, '0');
   final t = createdAt;
-  return 'mai-app_B50_${region.name}_'
+  return '星軌_B50_${region.name}_'
       '${t.year}${two(t.month)}${two(t.day)}_'
       '${two(t.hour)}${two(t.minute)}${two(t.second)}.png';
 }

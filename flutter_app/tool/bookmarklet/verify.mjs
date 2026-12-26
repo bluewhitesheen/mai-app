@@ -228,7 +228,7 @@ const scenarios = {
       check('抓到一半再執行：還是同一個面板、同一個流程', p.count === 1 && p.text.includes('第 3 頁'), p);
       await t.says('抓好了');
       p = await t.panel();
-      check('成功：出現「傳到 mai-app」，寫出抓取時間', p.main === '傳到 mai-app' && !p.disabled && p.side === '關閉' && /這是 20\d\d\/\d+\/\d+ .+ 的成績/.test(p.text), p);
+      check('成功：出現「傳到星軌」，寫出抓取時間', p.main === '傳到星軌' && !p.disabled && p.side === '關閉' && /這是 20\d\d\/\d+\/\d+ .+ 的成績/.test(p.text), p);
       check('成功：做完就放開螢幕', await t.eval('locks.length === 1 && !locks[0].held'), await t.eval('locks'));
       check('成功：只發 8 個請求，順序正確，都是 GET，沒有第三方', JSON.stringify(t.requests.map((r) => `${r.method} ${r.url}`)) === JSON.stringify(PAGES.map(([path]) => `GET ${ORIGIN}${path}`)), paths(t));
       check('成功：上一頁收完到下一個請求至少 2 秒', gaps(t).length === 7 && slowEnough(t), gaps(t));
@@ -246,7 +246,7 @@ const scenarios = {
       await t.eval(`shares[0].fail(new DOMException('Share canceled', 'AbortError'))`);
       await sleep(100);
       p = await t.panel();
-      check('分享取消：有說明，可以再按', p.text.includes('沒有傳出去') && !p.disabled && p.main === '傳到 mai-app', p);
+      check('分享取消：有說明，可以再按', p.text.includes('沒有傳出去') && !p.disabled && p.main === '傳到星軌', p);
       // 上一次的 3 秒從第一次按下算起，不能提早放開這一次的按鈕。
       await sleep(1500);
       await t.click(0);
@@ -263,7 +263,7 @@ const scenarios = {
       check('分享失敗：顯示原因，可以再按', (await t.panel()).text.includes('NotAllowedError') && !(await t.panel()).disabled);
       await t.run();
       p = await t.panel();
-      check('完成後再執行：檔案還在，不重抓，看得到抓取時間和怎麼重抓', p.count === 1 && p.main === '傳到 mai-app' && t.requests.length === 8 && p.text.includes('的成績。要抓新的，請先按「關閉」'), p);
+      check('完成後再執行：檔案還在，不重抓，看得到抓取時間和怎麼重抓', p.count === 1 && p.main === '傳到星軌' && t.requests.length === 8 && p.text.includes('的成績。要抓新的，請先按「關閉」'), p);
       check('沒碰 cookie 和網站儲存空間、頁面沒被取代、沒有 alert', await t.eval('cookieUse + localStorage.length + sessionStorage.length') === 0 && await t.intact() && !t.alerts.length, t.alerts);
 
       // 檔案格式

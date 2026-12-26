@@ -110,7 +110,7 @@ String scoreImageFileName(ScoreImageData data, int pageIndex, int pageCount) {
   final from = scoreConstantLabel(data.range.from);
   final to = scoreConstantLabel(data.range.to);
   final page = pageCount > 1 ? '_${pageIndex + 1}' : '';
-  return 'mai-app_score_$from-${to}_${data.region.name}_'
+  return '星軌_score_$from-${to}_${data.region.name}_'
       '${date.year}${two(date.month)}${two(date.day)}_'
       '${two(date.hour)}${two(date.minute)}${two(date.second)}$page.png';
 }

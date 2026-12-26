@@ -349,8 +349,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ScoreImageViewer), findsNothing);
 
-    const first = 'mai-app_score_13.0-13.5_intl_20261226_153045_1.png';
-    const second = 'mai-app_score_13.0-13.5_intl_20261226_153045_2.png';
+    const first = '星軌_score_13.0-13.5_intl_20261226_153045_1.png';
+    const second = '星軌_score_13.0-13.5_intl_20261226_153045_2.png';
     await tester.tap(share);
     await tester.pumpAndSettle();
     expect(exporter.shared.single.map((file) => file.name), [first, second]);

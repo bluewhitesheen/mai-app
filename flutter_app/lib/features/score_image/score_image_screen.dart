@@ -239,7 +239,7 @@ class _ScoreImageScreenState extends ConsumerState<ScoreImageScreen> {
       if (_saved == files.length) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('已將 $_saved 張存到相簿的「mai-app」')));
+          ..showSnackBar(SnackBar(content: Text('已將 $_saved 張存到相簿的「星軌」')));
       }
     } else {
       final ok = await exporter.share(files);

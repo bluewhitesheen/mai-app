@@ -52,7 +52,7 @@ void main() {
     // 看哪一區在首頁、同步頁切換
     expect(find.text('伺服器'), findsNothing);
     expect(find.text('分場間隔'), findsNothing);
-    expect(find.textContaining('mai-app'), findsOneWidget);
+    expect(find.textContaining('星軌'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

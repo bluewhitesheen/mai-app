@@ -12,7 +12,7 @@ import 'chrome_guide_sketches.dart';
 /// 書籤的名稱：教學叫玩家取這個，之後在網址列輸入它。
 const String bookmarkName = 'maisync';
 
-/// 教學頁（`/sync/chrome`）：在手機 Chrome 裝匯出書籤、執行、把成績檔傳給 mai-app。
+/// 教學頁（`/sync/chrome`）：在手機 Chrome 裝匯出書籤、執行、把成績檔傳給星軌。
 ///
 /// 步驟是在 Galaxy A56、Chrome 158 上實際走過的。這裡選的伺服器只決定打開哪個官網，
 /// 不會改 app 目前的伺服器（匯入時會照檔案切換）。
@@ -81,7 +81,7 @@ class _ChromeGuideScreenState extends ConsumerState<ChromeGuideScreen> {
             spacing: AppSpacing.lg,
             children: [
               Text(
-                '在 Chrome 裝一個書籤，它會從官網抓你的成績，做成檔案傳給 mai-app。'
+                '在 Chrome 裝一個書籤，它會從官網抓你的成績，做成檔案傳給星軌。'
                 '書籤只要裝一次，國際版和日版共用。',
                 style: AppText.body.copyWith(color: colors.text),
               ),
@@ -146,11 +146,11 @@ class _ChromeGuideScreenState extends ConsumerState<ChromeGuideScreen> {
                   ),
                   const _Step('等 8 頁都抓完，大約 30 秒。這時不要切換 app 或關螢幕。'),
                   const _Step(
-                    '按「傳到 mai-app」，在分享選單選 mai-app。'
+                    '按「傳到星軌」，在分享選單選星軌。'
                     '第一次可能找不到，把 app 那一列滑到最後，點「更多」再往下找。',
                     child: ShareSketch(),
                   ),
-                  const _Step('回到 mai-app，確認內容後按「匯入」。'),
+                  const _Step('回到星軌，確認內容後按「匯入」。'),
                 ],
               ),
               AppCard(

@@ -54,7 +54,7 @@ final List<String> exportFilePaths = List.unmodifiable([
 ]);
 
 enum ExportFileErrorKind {
-  /// 不是 mai-app 的匯出檔。
+  /// 不是星軌的匯出檔。
   notExport,
 
   /// 讀不到檔案，或 gzip／JSON／欄位壞掉、不完整。
@@ -87,11 +87,9 @@ class ExportFileException implements Exception {
 
   /// 畫面上顯示的訊息。
   String get message => switch (kind) {
-    ExportFileErrorKind.notExport =>
-      '這不是 mai-app 的匯出檔。請在 Chrome 執行書籤，抓完後按「傳到 mai-app」。',
-    ExportFileErrorKind.damaged =>
-      '檔案讀不出來，可能壞掉或不完整。請回 Chrome 再按一次「傳到 mai-app」。',
-    ExportFileErrorKind.tooBig => '檔案太大，不像是 mai-app 的匯出檔，已停止讀取。',
+    ExportFileErrorKind.notExport => '這不是星軌的匯出檔。請在 Chrome 執行書籤，抓完後按「傳到星軌」。',
+    ExportFileErrorKind.damaged => '檔案讀不出來，可能壞掉或不完整。請回 Chrome 再按一次「傳到星軌」。',
+    ExportFileErrorKind.tooBig => '檔案太大，不像是星軌的匯出檔，已停止讀取。',
     ExportFileErrorKind.unsupportedVersion =>
       '這個 app 不支援這個匯出檔的版本。請更新 app，或重新複製書籤後再匯出一次。',
     ExportFileErrorKind.wrongSite => '這個檔案不是從 maimai DX NET 官網匯出的。',
