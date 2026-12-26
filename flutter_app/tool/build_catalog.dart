@@ -8,6 +8,7 @@
 // - 同樣的輸入一定產生一模一樣的檔案（資料版本是上游日期＋內容 hash）。
 // - 輸出檔已經存在時，會比對舊檔的歌曲 id：舊檔有、新檔沒有的 id 會列出來並停下，
 //   確認是故意的（例如上游真的刪了歌）再加 --allow-missing-ids。
+// - 物量直接讀 songs.json。--notes 是備用：來源有物量的譜面改用它的，沒有的照舊。
 // - 寫檔前會用 app 的 parseCatalog 讀一次，確定 app 讀得懂。
 //
 // 格式說明見 README.md「歌曲資料格式」。
@@ -132,7 +133,7 @@ void main(List<String> args) {
       '國際版 ${built.currentVersionIntl}',
     );
 
-  if (notes != null) _printNotes(notes);
+  _printNotes(notes ?? CatalogNotesBuild(json: json, catalog: parsed));
 }
 
 // 先在同一個目錄寫好，再取代原檔，避免寫到一半留下不完整的目錄。

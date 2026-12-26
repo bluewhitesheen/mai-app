@@ -16,9 +16,8 @@ void main() {
     test('解析後保留物量，未提供物量時為 null', () {
       final catalog = parseCatalog(fixtureWithNotes([1, 2, 3, 0, 4]));
       expect(catalog.charts.first.notes, [1, 2, 3, 0, 4]);
-      expect(catalog.charts[1].notes, isNull);
       expect(() => catalog.charts.first.notes![0] = 0, throwsUnsupportedError);
-      expect(loadCatalogSample().charts.first.notes, isNull);
+      expect(parseCatalog(fixtureWithNotes(null)).charts.first.notes, isNull);
     });
 
     test('物量格式錯誤時丟出 FormatException', () {

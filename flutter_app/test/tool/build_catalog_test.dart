@@ -42,7 +42,7 @@ List<Object?> _rawSong(
   0,
   '',
   [
-    [0, 3, '13', 13.0, 0, -1, 0, 1, version, 0],
+    <Object?>[0, 3, '13', 13.0, 0, -1, 0, 1, version, 0],
   ],
 ];
 
@@ -71,6 +71,16 @@ void main() {
       expect(catalog.sourceDate, '2026-12-11');
       expect(built.dataVersion, matches(RegExp(r'^2026-12-11\+[0-9a-f]{12}$')));
       expect(catalog.dataVersion, built.dataVersion);
+    });
+
+    test('物量直接從 songs.json 讀，沒有 touch 的填 0', () {
+      expect(catalog.charts.every((c) => c.notes != null), isTrue);
+      expect(chartOf(catalog, '君の知らない物語', 'dx', 'basic').notes, [
+        53, 18, 4, 6, 3, //
+      ]);
+      expect(chartOf(catalog, '君の知らない物語', 'std', 'basic').notes, [
+        47, 18, 2, 0, 3, //
+      ]);
     });
 
     test('Link 兩首 id 不同：最舊的用曲名，另一首加類別', () {
@@ -321,6 +331,36 @@ void main() {
         () => buildCatalog(badVersion),
         throwsA(isA<CatalogBuildException>()),
       );
+    });
+  });
+
+  group('物量', () {
+    /// 把新歌唯一一張譜面的物量換成 [notes] 之後的轉檔結果
+    List<int>? build(Object? notes) {
+      final input = _sampleInput();
+      final song = _rawSong('新歌', category: 0);
+      ((song[10]! as List).single as List)[6] = notes;
+      _songsOf(input).add(song);
+      final json = buildCatalog(input).json;
+      return parseCatalog(jsonDecode(json)).charts.last.notes;
+    }
+
+    test('0、細項缺漏、加總不符：當作沒有物量', () {
+      expect(build([1, 2, 3, null, 4, 10]), [1, 2, 3, 0, 4]);
+      expect(build(0), isNull);
+      expect(build([1, null, 3, 0, 4, 8]), isNull);
+      expect(build([1, 2, 3, 0, 4, 11]), isNull);
+      expect(build([1, 2, 3, 0, 4, null]), isNull);
+    });
+
+    test('格式不對：丟例外', () {
+      for (final bad in [
+        null,
+        [1, 2, 3, 4, 5],
+        ['1', 2, 3, 0, 4, 10],
+      ]) {
+        expect(() => build(bad), throwsA(isA<CatalogBuildException>()));
+      }
     });
   });
 

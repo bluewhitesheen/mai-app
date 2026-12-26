@@ -137,20 +137,21 @@ dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json]
 在 `flutter_app/` 執行，將 `<JP-maimai-Net>` 換成來源專案的路徑：
 
 ```bash
-dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --notes <mai-bot>/data.json
+dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json
 ```
 
 轉檔會更新 `assets/catalog.json`。有新歌時，封面檔名清單也要更新，見下面「歌曲封面」。
 
-物量來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot)（zetaraku 格式）。
+物量也直接從 `songs.json` 讀。宴目前沒有物量。轉檔後會列出有物量、缺物量的譜面數，以及仍缺物量的一般歌曲曲名。
+
+`songs.json` 缺物量時，可以加 `--notes <mai-bot>/data.json` 補，來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot)（zetaraku 格式）。兩邊都有時用 `data.json` 的。
 只更新既有目錄的物量與資料版本時，可在原檔執行：
 
 ```bash
 dart run tool/build_catalog.dart --notes-only assets/catalog.json --notes <mai-bot>/data.json
 ```
 
-提供 `--notes` 時，工具會列出有物量、缺物量的譜面數，以及仍缺物量的一般歌曲曲名。
-比對不唯一、來源缺物量或加總不符時，保留該譜面的既有內容。
+用 `--notes` 時，比對不唯一、來源缺物量或加總不符時，保留該譜面的既有內容。
 
 更新後重建 app 並發佈新版。
 

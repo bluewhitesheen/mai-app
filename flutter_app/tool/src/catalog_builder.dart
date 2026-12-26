@@ -172,6 +172,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
               : DifficultyCode.all[diffIndex as int],
           jp: jp,
           intl: intl,
+          notes: _notes(ch[6], '$cw 的物量'),
         ),
       );
     }
@@ -298,6 +299,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
                 'difficulty': c.difficulty,
                 'jp': c.jp.toJson(),
                 'intl': c.intl.toJson(),
+                if (c.notes != null) 'notes': c.notes,
               },
           ],
         },
@@ -392,6 +394,20 @@ String catalogDataVersion(String sourceDate, String json) {
   return '$sourceDate+$hash';
 }
 
+/// 檢查物量 `[tap, hold, slide, touch, break, total]`，回傳去掉 total 的五個數字。
+/// 沒有 touch 的譜面，上游的 touch 是 null，當作 0。其他細項缺了、或加總和 total
+/// 不符，就回傳 null（當作沒有物量），不要猜。
+List<int>? completeNotes(List<Object?> counts) {
+  final [tap, hold, slide, touch, breaks, total] = counts;
+  final notes = <int>[];
+  for (final count in [tap, hold, slide, touch ?? 0, breaks]) {
+    if (count is! int || count < 0) return null;
+    notes.add(count);
+  }
+  final sum = notes.reduce((sum, count) => sum + count);
+  return sum > 0 && sum == total ? notes : null;
+}
+
 /// 精簡格式的文字：最上層每個鍵一行、`versions` 和 `songs` 每個元素一行，
 /// 其他地方不留空白。git diff 時一首歌的變動就是一行。
 String encodeCatalogJson(Map<String, Object?> doc) {
@@ -450,12 +466,16 @@ class _Chart {
     required this.difficulty,
     required this.jp,
     required this.intl,
+    required this.notes,
   });
 
   final String type;
   final String difficulty;
   final _RegionValues jp;
   final _RegionValues intl;
+
+  /// `[tap, hold, slide, touch, break]`；上游沒有是 null
+  final List<int>? notes;
 }
 
 class _RegionValues {
@@ -490,6 +510,15 @@ double? _constant(Object? value, Object? estimated, String where) {
   }
   if (value is! num) throw CatalogBuildException('songs.json：$where 的定數不是數字');
   return value.toDouble();
+}
+
+/// 譜面的物量：0 是上游沒有（例如宴），其他一定是 6 個值，見 [completeNotes]。
+List<int>? _notes(Object? v, String where) {
+  if (v == 0) return null;
+  if (v is! List || v.length != 6 || v.any((n) => n != null && n is! int)) {
+    throw CatalogBuildException('songs.json：$where 不是 0 或 6 個整數的陣列');
+  }
+  return completeNotes(v);
 }
 
 List<Object?> _list(Object? v, String where) {

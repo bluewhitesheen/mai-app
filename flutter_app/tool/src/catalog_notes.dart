@@ -8,19 +8,25 @@ import 'package:mai_app/data/songs/catalog.dart';
 import 'catalog_builder.dart';
 
 class CatalogNotesBuild {
-  const CatalogNotesBuild({
-    required this.json,
-    required this.catalog,
-    required this.withNotes,
-    required this.withoutNotes,
-    required this.missingRegularTitles,
-  });
+  const CatalogNotesBuild({required this.json, required this.catalog});
 
   final String json;
   final Catalog catalog;
-  final int withNotes;
-  final int withoutNotes;
-  final Set<String> missingRegularTitles;
+
+  int get withNotes => catalog.charts.where((c) => c.notes != null).length;
+  int get withoutNotes => catalog.charts.length - withNotes;
+
+  /// 有譜面缺物量的一般歌曲（不含宴）
+  Set<String> get missingRegularTitles {
+    final missing = {
+      for (final c in catalog.charts)
+        if (c.notes == null) c.songId,
+    };
+    return {
+      for (final s in catalog.songs)
+        if (!s.isUtage && missing.contains(s.id)) s.title,
+    };
+  }
 }
 
 /// 只改物量與資料版本。來源沒有可確認的物量時，保留既有資料。
@@ -68,8 +74,6 @@ CatalogNotesBuild addCatalogNotes(String json, Object? data) {
     utageLevelCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
   }
   final updates = <List<int>?>[];
-  final missingRegularTitles = <String>{};
-  var withNotes = 0;
   for (final chart in catalog.charts) {
     final song = songs[chart.songId]!;
     final key = (song.title, song.isUtage);
@@ -84,11 +88,6 @@ CatalogNotesBuild addCatalogNotes(String json, Object? data) {
             sameTitle: titleCounts[key]! > 1,
           );
     updates.add(notes);
-    if (notes != null || chart.notes != null) {
-      withNotes++;
-    } else if (!song.isUtage) {
-      missingRegularTitles.add(song.title);
-    }
   }
 
   final (withoutVersion, versionStart) = _patchNotes(json, updates);
@@ -101,9 +100,6 @@ CatalogNotesBuild addCatalogNotes(String json, Object? data) {
   return CatalogNotesBuild(
     json: output,
     catalog: parseCatalog(jsonDecode(output)),
-    withNotes: withNotes,
-    withoutNotes: catalog.charts.length - withNotes,
-    missingRegularTitles: Set.unmodifiable(missingRegularTitles),
   );
 }
 
@@ -136,19 +132,12 @@ List<int>? _matchNotes(
   return _validNotes(sheets.single['noteCounts']);
 }
 
-List<int>? _validNotes(Object? counts) {
-  if (counts is! Map) return null;
-  final total = counts['total'];
-  if (total is! int || total <= 0) return null;
-
-  final notes = <int>[];
-  for (final key in ['tap', 'hold', 'slide', 'touch', 'break']) {
-    final count = counts[key] ?? (key == 'touch' ? 0 : null);
-    if (count is! int || count < 0) return null;
-    notes.add(count);
-  }
-  return notes.reduce((sum, count) => sum + count) == total ? notes : null;
-}
+List<int>? _validNotes(Object? counts) => counts is! Map
+    ? null
+    : completeNotes([
+        for (final key in ['tap', 'hold', 'slide', 'touch', 'break', 'total'])
+          counts[key],
+      ]);
 
 /// JSON 已由 parseCatalog 驗證。掃描 token 位置，只替換指定的值，
 /// 保留原始排版、字串跳脫和其他欄位的寫法。
