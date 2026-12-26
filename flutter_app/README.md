@@ -241,7 +241,8 @@ lib/
 │   ├─ share/   把圖片分享出去、存到相簿
 │   └─ songs/   歌曲與定數資料
 ├─ providers/   riverpod provider
-└─ features/    home / songs / song_detail（單曲頁）/ rating / b50_image / history / sync / import / settings 各畫面
+└─ features/    home / songs / song_detail（單曲頁）/ rating / b50_image / score_image（成績圖）/ history / sync / import / settings 各畫面
+                image_rendering/ 共用的 Canvas 繪圖、封面解碼與 PNG 輸出
 ```
 
 ## 環境上的坑

@@ -19,6 +19,8 @@ void main() {
   final calls = <MethodCall>[];
   final log = debugPrint;
 
+  Future<bool> share(String name) => exporter.share([(png: png, name: name)]);
+
   Directory shared() =>
       Directory('${cache.path}/${MethodChannelImageExporter.directoryName}');
   List<String> files() => [
@@ -48,14 +50,38 @@ void main() {
       expect(File(path).readAsBytesSync(), png);
       return true;
     });
-    expect(await exporter.share(png, 'a.png'), isTrue);
+    expect(await share('a.png'), isTrue);
     expect(calls.single.method, 'share');
     expect(files(), ['a.png']);
   });
 
+  test('多張分享：先寫完整，再按順序一次交給原生端', () async {
+    final second = Uint8List.fromList([3, 2, 1]);
+    native((call) {
+      final paths = (call.arguments as Map)['paths'] as List;
+      expect(paths.map((path) => File(path as String).uri.pathSegments.last), [
+        'a.png',
+        'b.png',
+      ]);
+      expect(File(paths[0] as String).readAsBytesSync(), png);
+      expect(File(paths[1] as String).readAsBytesSync(), second);
+      return true;
+    });
+    expect(await exporter.share([]), isFalse);
+    expect(
+      await exporter.share([
+        (png: png, name: 'a.png'),
+        (png: second, name: 'b.png'),
+      ]),
+      isTrue,
+    );
+    expect(calls.single.method, 'share');
+    expect(files(), unorderedEquals(['a.png', 'b.png']));
+  });
+
   test('存檔：存完或失敗都刪掉暫存檔，不動分享中的那份', () async {
     native((_) => true);
-    await exporter.share(png, 'a.png');
+    await share('a.png');
     expect(await exporter.save(png, 'a.png'), isTrue);
     expect(calls.last.method, 'save');
     expect((calls.last.arguments as Map)['name'], 'a.png');
@@ -68,11 +94,11 @@ void main() {
 
   test('超過保留時間的暫存檔會清掉', () async {
     native((_) => true);
-    await exporter.share(png, 'old.png');
+    await share('old.png');
     File('${shared().path}/old.png').setLastModifiedSync(
       DateTime.now().subtract(sharedImageKeepFor + const Duration(minutes: 1)),
     );
-    await exporter.share(png, 'new.png');
+    await share('new.png');
     expect(files(), ['new.png']);
   });
 
@@ -83,7 +109,7 @@ void main() {
       (_) => throw PlatformException(code: 'error'),
     ]) {
       native(respond);
-      expect(await exporter.share(png, 'a.png'), isFalse);
+      expect(await share('a.png'), isFalse);
       expect(await exporter.save(png, 'a.png'), isFalse);
     }
     // 寫不進去
@@ -91,12 +117,12 @@ void main() {
     final broken = MethodChannelImageExporter(
       cacheDirectory: () async => throw const FileSystemException('full'),
     );
-    expect(await broken.share(png, 'a.png'), isFalse);
+    expect(await broken.share([(png: png, name: 'a.png')]), isFalse);
   });
 
   test('支援的功能照原生端說的；沒有原生端就都不支援', () async {
     expect(await exporter.support(), (share: false, save: false));
-    expect(await exporter.share(png, 'a.png'), isFalse);
+    expect(await share('a.png'), isFalse);
     // Android 9 以下
     native((_) => {'share': true, 'save': false});
     expect(await exporter.support(), (share: true, save: false));
@@ -109,9 +135,26 @@ void main() {
     final kotlin = File(
       '$_main/kotlin/dev/yajusenpai/maiapp/ImageExportChannel.kt',
     ).readAsStringSync();
-    for (final text in [channel.name, 'support', 'share', 'save', 'path']) {
+    for (final text in [
+      channel.name,
+      'support',
+      'share',
+      'save',
+      'path',
+      'paths',
+    ]) {
       expect(kotlin, contains('"$text"'));
     }
+    expect(kotlin, contains('Intent.ACTION_SEND_MULTIPLE'));
+    expect(
+      kotlin,
+      contains('putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)'),
+    );
+    expect(
+      kotlin,
+      contains('uris.drop(1).forEach { addItem(ClipData.Item(it)) }'),
+    );
+    expect(kotlin, contains('Intent.FLAG_GRANT_READ_URI_PERMISSION'));
     final paths = File('$_main/res/xml/image_provider_paths.xml')
         .readAsStringSync();
     expect(RegExp(r'<[a-z-]*path .*/>').allMatches(paths).map((m) => m[0]), [

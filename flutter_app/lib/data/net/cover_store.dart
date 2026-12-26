@@ -62,6 +62,9 @@ class CoverRequest {
 
 /// 封面的來源（測試時換成假的）。
 abstract interface class CoverStore {
+  /// 本機封面索引讀完後完成，可以用 [cached] 查詢。
+  Future<void> get cacheReady;
+
   /// 已經下載過的封面；還沒有（或還沒準備好）是 null。
   File? cached(String imageName);
 
@@ -143,6 +146,11 @@ class FileCoverStore implements CoverStore {
   DateTime? _pausedUntil;
 
   late final Future<bool> _ready = _prepare();
+
+  @override
+  Future<void> get cacheReady async {
+    await _ready;
+  }
 
   Future<bool> _prepare() async {
     try {

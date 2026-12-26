@@ -191,7 +191,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     });
     final ok = await (save
         ? exporter.save(png, name)
-        : exporter.share(png, name));
+        : exporter.share([(png: png, name: name)]));
     if (!mounted) return;
     setState(() {
       _exporting = false;

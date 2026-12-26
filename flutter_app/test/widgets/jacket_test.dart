@@ -13,6 +13,9 @@ import '../support/image_fixture.dart';
 
 /// 測試自己決定每張封面什麼時候下載好。
 class _Store implements CoverStore {
+  @override
+  Future<void> get cacheReady async {}
+
   final ready = <String, File>{};
   final requests = <String, Completer<File?>>{};
   final cancelled = <String>[];

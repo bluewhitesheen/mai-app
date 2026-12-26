@@ -68,6 +68,9 @@ class FakeCoverStore implements CoverStore {
   final Map<String, File> files;
 
   @override
+  Future<void> get cacheReady async {}
+
+  @override
   File? cached(String imageName) => files[imageName];
 
   @override

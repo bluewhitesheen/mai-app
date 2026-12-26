@@ -156,9 +156,9 @@ class ChartRow extends StatelessWidget {
 /// 沒有定數的譜面在徽章旁邊標的字（見 [Chart.isConstantEstimated]）。
 const estimatedConstantMark = '暫定';
 
-/// 徽章用的難度縮寫：BAS / ADV / EXP / MAS / ReM。
+/// 徽章用的難度縮寫：BSC / ADV / EXP / MAS / ReM。
 String difficultyShortLabel(Difficulty d) => switch (d) {
-  Difficulty.basic => 'BAS',
+  Difficulty.basic => 'BSC',
   Difficulty.advanced => 'ADV',
   Difficulty.expert => 'EXP',
   Difficulty.master => 'MAS',

@@ -39,7 +39,7 @@ class ImageExportChannel(
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "support" -> result.success(mapOf("share" to true, "save" to canSave()))
-                "share" -> result.success(share(fileOf(call)))
+                "share" -> result.success(share(call))
                 "save" -> save(call, result)
                 else -> result.notImplemented()
             }
@@ -50,17 +50,24 @@ class ImageExportChannel(
 
     private fun fileOf(call: MethodCall) = File(call.argument<String>("path")!!)
 
-    private fun share(file: File): Boolean =
+    private fun share(call: MethodCall): Boolean =
         try {
-            val uri =
-                FileProvider.getUriForFile(activity, "${activity.packageName}.images", file)
+            val files = call.argument<List<String>>("paths")?.map(::File) ?: listOf(fileOf(call))
+            val uris =
+                files.mapTo(ArrayList()) {
+                    FileProvider.getUriForFile(activity, "${activity.packageName}.images", it)
+                }
             val send =
-                Intent(Intent.ACTION_SEND)
-                    .setType(PNG)
-                    .putExtra(Intent.EXTRA_STREAM, uri)
-                    // 分享選單的預覽圖要從 ClipData 拿到讀取權限
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            send.clipData = ClipData.newRawUri(null, uri)
+                if (uris.size == 1) {
+                    Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single())
+                } else {
+                    Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                }
+            // ClipData 裡的每張圖都要給接收方讀取權限。
+            send.clipData = ClipData.newRawUri(null, uris.first()).apply {
+                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+            }
+            send.setType(PNG).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             activity.startActivity(Intent.createChooser(send, null))
             true
         } catch (_: RuntimeException) {

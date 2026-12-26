@@ -21,6 +21,7 @@ import '../features/home/home_screen.dart';
 import '../features/import/chrome_guide_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/rating/rating_screen.dart';
+import '../features/score_image/score_image_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/tab_settings_screen.dart';
 import '../features/song_detail/song_detail_screen.dart';
@@ -69,6 +70,16 @@ abstract final class AppRoutes {
   /// 預覽並分享 B50 圖片（[B50ImageScreen]），在分頁 shell 外面。用打開那一刻正在看
   /// 的那一區的成績。
   static const b50Image = '/b50-image';
+
+  /// 成績圖在分頁 shell 外面，帶入開啟時歌曲頁所在的地區。
+  static const scoreImage = '/score-image';
+
+  static String scoreImageFor(NetRegion? region) => region == null
+      ? scoreImage
+      : Uri(
+          path: scoreImage,
+          queryParameters: {regionParam: region.name},
+        ).toString();
 
   /// 一次補抓遊玩次數（[PlayStatsScreen]），從設定頁或最常玩開。
   static const playStats = '/play-stats';
@@ -214,6 +225,15 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         path: AppRoutes.b50Image,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const B50ImageScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.scoreImage,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => ScoreImageScreen(
+          region: netRegionByName(
+            state.uri.queryParameters[AppRoutes.regionParam],
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.tabs,

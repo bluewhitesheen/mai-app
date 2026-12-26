@@ -1,7 +1,7 @@
 /// 把產生的圖片分享給別的 app，或存到相簿（T23）。
 ///
 /// 原生端是 `android/app/src/main/kotlin/dev/yajusenpai/maiapp/ImageExportChannel.kt`，
-/// 自己寫而不用套件：要做的事只有一個 ACTION_SEND 和一次 MediaStore 寫入。
+/// 原生端負責開啟分享選單和寫入 MediaStore。
 /// 只有 Android 有做，其他平台 [ImageExporter.support] 兩個都是 false。
 library;
 
@@ -14,13 +14,15 @@ import 'package:path_provider/path_provider.dart';
 /// 這台手機能做什麼
 typedef ImageExportSupport = ({bool share, bool save});
 
+typedef ImageExportFile = ({Uint8List png, String name});
+
 abstract interface class ImageExporter {
   /// 不丟例外。
   Future<ImageExportSupport> support();
 
   /// 打開系統的分享選單。沒打開就回 false；打開後選了什麼、有沒有取消都不知道。
   /// 不丟例外。
-  Future<bool> share(Uint8List png, String fileName);
+  Future<bool> share(List<ImageExportFile> images);
 
   /// 存到相簿的 `Pictures/mai-app`，回傳有沒有存好。不丟例外。
   Future<bool> save(Uint8List png, String fileName);
@@ -60,39 +62,57 @@ class MethodChannelImageExporter implements ImageExporter {
   }
 
   @override
-  Future<bool> share(Uint8List png, String fileName) =>
-      _export('share', png, fileName);
+  Future<bool> share(List<ImageExportFile> images) {
+    if (images.isEmpty) return Future.value(false);
+    return _withCache('share', (directory) async {
+      final paths = <String>[];
+      for (final image in images) {
+        final file = File('${directory.path}/${image.name}');
+        await file.writeAsBytes(image.png);
+        paths.add(file.path);
+      }
+      return await channel.invokeMethod<bool>(
+            'share',
+            images.length == 1
+                ? {'path': paths.single, 'name': images.single.name}
+                : {'paths': paths},
+          ) ??
+          false;
+    });
+  }
 
   @override
   Future<bool> save(Uint8List png, String fileName) =>
-      _export('save', png, fileName, deleteAfter: true);
+      _withCache('save', (directory) async {
+        // 另外取名，才不會刪到分享中的那份。
+        final file = File('${directory.path}/save_$fileName');
+        try {
+          await file.writeAsBytes(png);
+          return await channel.invokeMethod<bool>('save', {
+                'path': file.path,
+                'name': fileName,
+              }) ??
+              false;
+        } finally {
+          try {
+            if (await file.exists()) await file.delete();
+          } on FileSystemException catch (e) {
+            debugPrint('[export] cleanup failed: ${e.runtimeType}');
+          }
+        }
+      });
 
-  Future<bool> _export(
+  Future<bool> _withCache(
     String method,
-    Uint8List png,
-    String fileName, {
-    bool deleteAfter = false,
-  }) async {
+    Future<bool> Function(Directory) export,
+  ) async {
     try {
       final directory = Directory(
         '${(await _cacheDirectory()).path}/$directoryName',
       );
       await directory.create(recursive: true);
       await _deleteOld(directory);
-      // 存檔用的另外取名，刪除時才不會刪到分享中的那份
-      final file = File(
-        '${directory.path}/${deleteAfter ? 'save_' : ''}$fileName',
-      );
-      try {
-        await file.writeAsBytes(png);
-        return await channel.invokeMethod<bool>(method, {
-              'path': file.path,
-              'name': fileName,
-            }) ??
-            false;
-      } finally {
-        if (deleteAfter && await file.exists()) await file.delete();
-      }
+      return await export(directory);
     } on Exception catch (e) {
       // 空間不夠、沒有原生端、原生端出錯。訊息可能有路徑，只記類別。
       debugPrint('[export] $method failed: ${e.runtimeType}');

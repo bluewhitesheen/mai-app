@@ -41,8 +41,9 @@ class _FakeExporter implements ImageExporter {
   Future<ImageExportSupport> support() async => supported;
 
   @override
-  Future<bool> share(Uint8List png, String fileName) async {
-    shared.add((png, fileName));
+  Future<bool> share(List<ImageExportFile> images) async {
+    final image = images.single;
+    shared.add((image.png, image.name));
     await gate?.future;
     return ok;
   }
