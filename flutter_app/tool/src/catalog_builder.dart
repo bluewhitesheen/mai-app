@@ -1,10 +1,10 @@
-/// 發佈端：把 JP-maimai-Net 的 `data/songs.json` 轉成我們自己的精簡格式。
+/// 發佈端：把 mai-bot 的 `data.json`（zetaraku 格式）轉成我們自己的精簡格式。
 ///
 /// 純 Dart，不碰檔案（讀寫檔在 `tool/build_catalog.dart`），方便測試。
 /// 格式定義見 `flutter_app/README.md`「歌曲資料格式」；app 端的解析在
 /// `lib/data/songs/catalog.dart`。
 ///
-/// songs.json 的格式（`notes/JP-maimai-Net_songs.md` §2）沒有版本號，所以這裡
+/// data.json 的格式（`notes/T15_data_sources.md` §1）沒有版本號，所以這裡
 /// 每個用到的欄位都檢查型別，對不上就丟 [CatalogBuildException]，不要猜。
 library;
 
@@ -13,21 +13,13 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:mai_app/data/songs/catalog.dart';
 
-/// 轉檔失敗（輸入格式對不上、id 撞號、目前版本和上游的 `new` 不一致…）
+/// 轉檔失敗（輸入格式對不上、id 撞號…）
 class CatalogBuildException extends FormatException {
   const CatalogBuildException(super.message);
 }
 
-/// songs.json 的宴類別名稱
+/// data.json 的宴類別名稱
 const utageCategoryName = '宴会場';
-
-/// songs.json 譜面欄位 0 的類型代碼
-const _typeCodes = {0: ChartTypeCode.dx, 1: ChartTypeCode.std};
-const _utageTypeCode = 2;
-
-/// songs.json 地區位元
-const _regionJp = 1;
-const _regionIntl = 2;
 
 class CatalogBuild {
   const CatalogBuild({
@@ -36,6 +28,7 @@ class CatalogBuild {
     required this.songCount,
     required this.chartCount,
     required this.skippedUtageSongs,
+    required this.missingNotesTitles,
     required this.currentVersionJp,
     required this.currentVersionIntl,
   });
@@ -47,131 +40,127 @@ class CatalogBuild {
   final int chartCount;
   final int skippedUtageSongs;
 
+  /// 有譜面缺物量的一般歌曲（宴本來就沒有）
+  final Set<String> missingNotesTitles;
+
   /// 版本名稱
   final String? currentVersionJp;
   final String? currentVersionIntl;
 }
 
-/// 轉檔。[songsJson] 是 songs.json `jsonDecode` 的結果。
+/// 轉檔。[dataJson] 是 data.json `jsonDecode` 的結果。
 ///
 /// 同樣的輸入一定得到一模一樣的輸出（不放轉檔時間）。
-CatalogBuild buildCatalog(Object? songsJson) {
-  final root = _map(songsJson, '最上層');
-  final updated = _str(root['updated'], 'updated');
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(updated)) {
-    throw CatalogBuildException('songs.json：updated 不是 YYYY-MM-DD：$updated');
+CatalogBuild buildCatalog(Object? dataJson) {
+  final root = _map(dataJson, '最上層');
+  final updateTime = _str(root['updateTime'], 'updateTime');
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(updateTime)) {
+    throw CatalogBuildException(
+      'data.json：updateTime 不是 YYYY-MM-DDT…：$updateTime',
+    );
   }
-  final cats = [
-    for (final (i, c) in _list(root['cats'], 'cats').indexed)
-      _str(c, 'cats[$i]'),
-  ];
+  final updated = updateTime.substring(0, 10);
   final versions = <Map<String, Object?>>[];
-  for (final (i, v) in _list(root['vers'], 'vers').indexed) {
-    final row = _list(v, 'vers[$i]');
-    if (row.length < 3) throw CatalogBuildException('songs.json：vers[$i] 欄位不足');
+  final versionIds = <String, int>{};
+  for (final (i, v) in _list(root['versions'], 'versions').indexed) {
+    final row = _map(v, 'versions[$i]');
+    final name = _str(row['version'], 'versions[$i].version');
+    if (versionIds.containsKey(name)) {
+      throw CatalogBuildException('data.json：版本重複：$name');
+    }
+    versionIds[name] = i;
     versions.add({
-      'name': _str(row[0], 'vers[$i][0]'),
-      'abbr': _optStr(row[1], 'vers[$i][1]'),
-      'releaseDate': _optStr(row[2], 'vers[$i][2]'),
+      'name': name,
+      'abbr': _optStr(row['abbr'], 'versions[$i].abbr'),
+      'releaseDate': _optStr(row['releaseDate'], 'versions[$i].releaseDate'),
     });
   }
-  int versionIndex(Object? v, String where) {
-    if (v is int && v >= 0 && v < versions.length) return v;
-    throw CatalogBuildException('songs.json：$where 不是有效的版本索引：$v');
-  }
-
-  final upstreamNew = [
-    for (final (i, n) in _list(root['new'], 'new').indexed) _str(n, 'new[$i]'),
-  ];
+  int versionIndex(Object? v, String where) =>
+      versionIds[v] ??
+      (throw CatalogBuildException('data.json：$where 不是認得的版本：$v'));
 
   // ---- 讀歌曲
   final songs = <_Song>[];
+  final missingNotesTitles = <String>{};
   var skippedUtage = 0;
-  for (final (i, s) in _list(root['songs'], 'songs').indexed) {
-    final row = _list(s, 'songs[$i]');
-    if (row.length < 11) {
-      throw CatalogBuildException('songs.json：songs[$i] 欄位不足');
-    }
-    final title = _str(row[0], 'songs[$i][0]');
+  for (final (i, raw) in _list(root['songs'], 'songs').indexed) {
+    final row = _map(raw, 'songs[$i]');
+    final title = _str(row['title'], 'songs[$i].title');
     final where = 'songs[$i]($title)';
-    final catIndex = row[2];
-    if (catIndex is! int || catIndex < 0 || catIndex >= cats.length) {
-      throw CatalogBuildException('songs.json：$where 的類別索引不對：$catIndex');
-    }
-    final category = cats[catIndex];
-    final rawCharts = _list(row[10], '$where 的譜面');
+    final category = _str(row['category'], '$where 的類別');
+    final sheets = [
+      for (final (j, c) in _list(row['sheets'], '$where 的譜面').indexed)
+        _map(c, '$where 的譜面[$j]'),
+    ];
     final isUtage =
         category == utageCategoryName ||
-        (rawCharts.isNotEmpty &&
-            rawCharts.every(
-              (c) => c is List && c.isNotEmpty && c[0] == _utageTypeCode,
-            ));
-    if (isUtage && rawCharts.length != 1) {
+        (sheets.isNotEmpty &&
+            sheets.every((c) => c['type'] == ChartTypeCode.utage));
+    if (isUtage && sheets.length != 1) {
       throw CatalogBuildException('$where 的宴譜面必須剛好一個');
     }
 
-    final bpm = row[4];
+    final bpm = row['bpm'];
     if (bpm != null && bpm is! num) {
-      throw CatalogBuildException('songs.json：$where 的 BPM 不是數字');
+      throw CatalogBuildException('data.json：$where 的 BPM 不是數字');
     }
-    final locked = row[8];
-    if (locked != 0 && locked != 1) {
-      throw CatalogBuildException('songs.json：$where 的未解禁旗標不是 0/1');
-    }
+    final version = versionIndex(row['version'], '$where 的版本');
 
     final charts = <_Chart>[];
-    for (final (j, c) in rawCharts.indexed) {
+    for (final (j, ch) in sheets.indexed) {
       final cw = '$where 的譜面[$j]';
-      final ch = _list(c, cw);
-      if (ch.length != 10) {
-        throw CatalogBuildException('songs.json：$cw 不是 10 個欄位');
-      }
-      if ((ch[0] == _utageTypeCode) != isUtage) {
+      final type = ch['type'];
+      if ((type == ChartTypeCode.utage) != isUtage) {
         throw CatalogBuildException('$where 的譜面類型不一致');
       }
-      final type = isUtage ? ChartTypeCode.utage : _typeCodes[ch[0]];
-      if (type == null) {
-        throw CatalogBuildException('songs.json：$cw 的類型不認得：${ch[0]}');
+      if (!isUtage && type != ChartTypeCode.dx && type != ChartTypeCode.std) {
+        throw CatalogBuildException('data.json：$cw 的類型不認得：$type');
       }
-      final diffIndex = ch[1];
-      if (!isUtage &&
-          (diffIndex is! int ||
-              diffIndex < 0 ||
-              diffIndex >= DifficultyCode.all.length)) {
-        throw CatalogBuildException('songs.json：$cw 的難度不認得：$diffIndex');
+      final difficulty = ch['difficulty'];
+      if (!isUtage && !DifficultyCode.all.contains(difficulty)) {
+        throw CatalogBuildException('data.json：$cw 的難度不認得：$difficulty');
       }
-      final regions = ch[7];
-      if (regions is! int) {
-        throw CatalogBuildException('songs.json：$cw 的地區位元不是整數');
-      }
+      final regions = _map(ch['regions'], '$cw 的地區');
+      bool available(String region) => _bool(regions[region], '$cw 的 $region');
       final jp = _RegionValues(
-        level: _str(ch[2], '$cw 的等級'),
-        constant: isUtage ? null : _constant(ch[3], ch[4], cw),
-        version: versionIndex(ch[8], '$cw 的版本'),
-        available: regions & _regionJp != 0,
+        level: _str(ch['level'], '$cw 的等級'),
+        constant: isUtage ? null : _constant(ch['internalLevel'], cw),
+        // 少數譜面沒有自己的版本，就是歌曲的版本
+        version: ch['version'] == null
+            ? version
+            : versionIndex(ch['version'], '$cw 的版本'),
+        available: available('jp'),
       );
-      final ovr = ch[9];
-      final _RegionValues intl;
-      if (ovr == 0) {
-        intl = jp.withAvailable(regions & _regionIntl != 0);
-      } else if (ovr is List && ovr.length == 4) {
-        intl = _RegionValues(
-          level: _str(ovr[0], '$cw 的國際版等級'),
-          constant: isUtage ? null : _constant(ovr[1], ovr[2], '$cw 的國際版'),
-          version: versionIndex(ovr[3], '$cw 的國際版版本'),
-          available: regions & _regionIntl != 0,
-        );
-      } else {
-        throw CatalogBuildException('songs.json：$cw 的國際版欄位不是 0 或 4 個值的陣列');
-      }
+      final overrides = ch['regionOverrides'] == null
+          ? const <Object?, Object?>{}
+          : _map(ch['regionOverrides'], '$cw 的地區覆寫');
+      final ovr = overrides['intl'] == null
+          ? const <Object?, Object?>{}
+          : _map(overrides['intl'], '$cw 的國際版覆寫');
+      final intl = _RegionValues(
+        level: ovr.containsKey('level')
+            ? _str(ovr['level'], '$cw 的國際版等級')
+            : jp.level,
+        // 只覆寫等級、沒給定數：國際版沒有真正的定數，不能沿用日版的
+        constant: isUtage
+            ? null
+            : ovr.containsKey('internalLevel') || ovr.containsKey('level')
+            ? _constant(ovr['internalLevel'], '$cw 的國際版')
+            : jp.constant,
+        version: ovr.containsKey('version')
+            ? versionIndex(ovr['version'], '$cw 的國際版版本')
+            : jp.version,
+        available: available('intl'),
+      );
+      final notes = _notes(ch['noteCounts']);
+      if (notes == null && !isUtage) missingNotesTitles.add(title);
       charts.add(
         _Chart(
-          type: type,
-          difficulty: isUtage
-              ? DifficultyCode.utage
-              : DifficultyCode.all[diffIndex as int],
+          type: type as String,
+          difficulty: isUtage ? DifficultyCode.utage : difficulty as String,
           jp: jp,
           intl: intl,
+          notes: notes,
         ),
       );
     }
@@ -183,18 +172,18 @@ CatalogBuild buildCatalog(Object? songsJson) {
       skippedUtage++;
       continue;
     }
-    final comment = row[9];
+    final comment = _optStr(row['comment'], '$where 的備註');
     songs.add(
       _Song(
         title: title,
-        artist: _str(row[1], '$where 的藝術家'),
+        artist: _str(row['artist'], '$where 的藝術家'),
         category: category,
         bpm: (bpm as num?)?.round(),
-        version: versionIndex(row[3], '$where 的版本'),
-        releaseDate: _str(row[5], '$where 的發行日'),
-        imageName: _str(row[6], '$where 的封面'),
-        locked: locked == 1,
-        comment: comment is String && comment.isNotEmpty ? comment : null,
+        version: version,
+        releaseDate: _str(row['releaseDate'], '$where 的發行日'),
+        imageName: _str(row['imageName'], '$where 的封面'),
+        locked: _bool(row['isLocked'], '$where 的未解禁旗標'),
+        comment: comment == null || comment.isEmpty ? null : comment,
         charts: charts,
       ),
     );
@@ -235,7 +224,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
     for (final c in s.charts) {
       if (!keys.add((c.type, c.difficulty))) {
         throw CatalogBuildException(
-          'songs.json：${s.title} 有重複的譜面 ${c.type} ${c.difficulty}',
+          'data.json：${s.title} 有重複的譜面 ${c.type} ${c.difficulty}',
         );
       }
       flat.add(
@@ -258,18 +247,6 @@ CatalogBuild buildCatalog(Object? songsJson) {
   final currentJp = currentVersionOf(flat, intl: false);
   final currentIntl = currentVersionOf(flat, intl: true);
   String? nameOf(int? v) => v == null ? null : versions[v]['name'] as String;
-
-  // 上游的 `new` 是國際版新曲枠的兩個版本，要和我們算的一致
-  final expectedNew = [
-    if (currentIntl != null && currentIntl > 0) nameOf(currentIntl - 1),
-    if (currentIntl != null) nameOf(currentIntl),
-  ];
-  if (upstreamNew.join('\n') != expectedNew.join('\n')) {
-    throw CatalogBuildException(
-      '國際版目前版本對不上：算出來的新曲枠是 $expectedNew，songs.json 的 new 是 '
-      '$upstreamNew。先確認上游資料，不要直接發佈',
-    );
-  }
 
   // ---- 輸出
   final payload = <String, Object?>{
@@ -298,6 +275,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
                 'difficulty': c.difficulty,
                 'jp': c.jp.toJson(),
                 'intl': c.intl.toJson(),
+                'notes': ?c.notes,
               },
           ],
         },
@@ -313,6 +291,7 @@ CatalogBuild buildCatalog(Object? songsJson) {
     songCount: songs.length,
     chartCount: flat.length,
     skippedUtageSongs: skippedUtage,
+    missingNotesTitles: Set.unmodifiable(missingNotesTitles),
     currentVersionJp: nameOf(currentJp),
     currentVersionIntl: nameOf(currentIntl),
   );
@@ -386,6 +365,34 @@ List<String>? missingSongIds(String oldJson, String newJson) {
   ];
 }
 
+/// 兩區的目前版本和舊檔不同時，各列一行說明（發佈前要人確認，新曲枠會跟著換）。
+/// [oldJson] 讀不懂時回傳 null。
+List<String>? currentVersionChanges(String oldJson, Catalog after) {
+  final Catalog before;
+  try {
+    before = parseCatalog(jsonDecode(oldJson));
+  } on FormatException {
+    return null;
+  }
+  String name(Catalog c, int? id) =>
+      c.versions.where((v) => v.id == id).firstOrNull?.name ?? '（沒有）';
+  return [
+    for (final (label, a, b) in [
+      (
+        '日版',
+        name(before, before.currentVersionJp),
+        name(after, after.currentVersionJp),
+      ),
+      (
+        '國際版',
+        name(before, before.currentVersionIntl),
+        name(after, after.currentVersionIntl),
+      ),
+    ])
+      if (a != b) '$label：$a → $b',
+  ];
+}
+
 /// [json] 是 dataVersion 填空字串時的完整檔案。
 String catalogDataVersion(String sourceDate, String json) {
   final hash = sha256.convert(utf8.encode(json)).toString().substring(0, 12);
@@ -450,12 +457,16 @@ class _Chart {
     required this.difficulty,
     required this.jp,
     required this.intl,
+    required this.notes,
   });
 
   final String type;
   final String difficulty;
   final _RegionValues jp;
   final _RegionValues intl;
+
+  /// `[tap, hold, slide, touch, break]`；沒有可靠的物量是 null
+  final List<int>? notes;
 }
 
 class _RegionValues {
@@ -471,43 +482,57 @@ class _RegionValues {
   final int version;
   final bool available;
 
-  _RegionValues withAvailable(bool v) => _RegionValues(
-    level: level,
-    constant: constant,
-    version: version,
-    available: v,
-  );
-
   /// `[等級, 定數 或 null, 版本索引, 是否收錄]`
   List<Object?> toJson() => [level, constant, version, available];
 }
 
-/// 定數：估計旗標是 0 才是真的定數；是 1 表示上游只有等級，存 null
-double? _constant(Object? value, Object? estimated, String where) {
-  if (estimated == 1) return null;
-  if (estimated != 0) {
-    throw CatalogBuildException('songs.json：$where 的估計旗標不是 0/1');
+/// 定數：`internalLevel` 是字串。null 表示上游只有等級（`internalLevelValue`
+/// 是用等級估的，不能用）。
+double? _constant(Object? value, String where) {
+  if (value == null) return null;
+  final constant = value is String ? double.tryParse(value) : null;
+  if (constant == null) {
+    throw CatalogBuildException('data.json：$where 的定數看不懂：$value');
   }
-  if (value is! num) throw CatalogBuildException('songs.json：$where 的定數不是數字');
-  return value.toDouble();
+  return constant;
+}
+
+/// 物量；缺項或加總跟 total 不符就當作沒有。
+List<int>? _notes(Object? counts) {
+  if (counts is! Map) return null;
+  final total = counts['total'];
+  if (total is! int || total <= 0) return null;
+  final notes = <int>[];
+  for (final key in ['tap', 'hold', 'slide', 'touch', 'break']) {
+    // STD 譜面沒有 TOUCH
+    final count = counts[key] ?? (key == 'touch' ? 0 : null);
+    if (count is! int || count < 0) return null;
+    notes.add(count);
+  }
+  return notes.reduce((sum, count) => sum + count) == total ? notes : null;
+}
+
+bool _bool(Object? v, String where) {
+  if (v is bool) return v;
+  throw CatalogBuildException('data.json：$where 不是 true/false');
 }
 
 List<Object?> _list(Object? v, String where) {
   if (v is List) return v;
-  throw CatalogBuildException('songs.json：$where 不是陣列');
+  throw CatalogBuildException('data.json：$where 不是陣列');
 }
 
 Map<Object?, Object?> _map(Object? v, String where) {
   if (v is Map) return v;
-  throw CatalogBuildException('songs.json：$where 不是物件');
+  throw CatalogBuildException('data.json：$where 不是物件');
 }
 
 String _str(Object? v, String where) {
   if (v is String) return v;
-  throw CatalogBuildException('songs.json：$where 不是字串');
+  throw CatalogBuildException('data.json：$where 不是字串');
 }
 
 String? _optStr(Object? v, String where) {
   if (v == null || v is String) return v as String?;
-  throw CatalogBuildException('songs.json：$where 不是字串');
+  throw CatalogBuildException('data.json：$where 不是字串');
 }

@@ -228,23 +228,23 @@ void main() {
   test('內建的完整資料（assets/catalog.json）匯入兩次', () async {
     final catalog = loadBundledCatalogFile();
     final first = await db.catalogDao.replaceCatalog(catalog);
-    expect(first.songs, 1821);
-    expect(first.charts, 7471);
+    expect(first.songs, 1826);
+    expect(first.charts, 7486);
     final again = await db.catalogDao.replaceCatalog(catalog);
     expect(again.removedSongs, 0);
     expect(again.removedCharts, 0);
 
     final meta = (await db.catalogDao.currentMeta())!;
     expect(meta.dataVersion, catalog.dataVersion);
-    expect(meta.songCount, 1821);
-    expect(meta.chartCount, 7471);
+    expect(meta.songCount, 1826);
+    expect(meta.chartCount, 7486);
 
     final intl = await db.catalogDao.chartsForRegion(NetRegion.intl);
-    expect(intl, hasLength(6211));
-    expect(intl.where((c) => c.isNew), hasLength(554));
+    expect(intl, hasLength(6219));
+    expect(intl.where((c) => c.isNew), hasLength(570));
     final jp = await db.catalogDao.chartsForRegion(NetRegion.jp);
-    expect(jp, hasLength(6642));
-    expect(jp.where((c) => c.isNew), hasLength(488));
+    expect(jp, hasLength(6657));
+    expect(jp.where((c) => c.isNew), hasLength(501));
     expect(
       intl.where((c) => c.song.title == 'Link').map((c) => c.song.id).toSet(),
       {'Link', 'Link（niconico＆ボーカロイド）'},
@@ -253,6 +253,6 @@ void main() {
     final row = await (db.selectOnly(
       db.charts,
     )..addColumns([count])).getSingle();
-    expect(row.read(count), 7471);
+    expect(row.read(count), 7486);
   });
 }

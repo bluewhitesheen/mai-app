@@ -2,8 +2,8 @@
 ///
 /// 純 Dart，不碰資料庫、不連網路，也不 import Flutter（`tool/build_catalog.dart`
 /// 會共用這個檔案）。格式定義見 `flutter_app/README.md`「歌曲資料格式」。重點：
-/// - 精簡格式由發佈端的 `tool/build_catalog.dart` 從 JP-maimai-Net 的
-///   `data/songs.json` 轉出來。app 只讀這個格式，不讀別人的檔案。
+/// - 精簡格式由發佈端的 `tool/build_catalog.dart` 從 mai-bot 的
+///   `data.json` 轉出來。app 只讀這個格式，不讀別人的檔案。
 /// - 每個譜面有日版、國際版各一組值（等級、定數、版本、是否收錄），
 ///   已由發佈端算好；app 不處理地區覆寫。
 /// - 兩邊的「目前版本」也由檔案提供，新曲旗標照它算（[newChartFlags]）。
@@ -199,7 +199,7 @@ class Catalog {
   /// 只拿來比對「一不一樣」，不要比大小
   final String dataVersion;
 
-  /// 上游資料的日期（songs.json 的 `updated`），給畫面顯示用
+  /// 上游資料的日期（data.json 的 `updateTime`），給畫面顯示用
   final String? sourceDate;
   final List<CatalogVersion> versions;
   final List<CatalogSong> songs;
@@ -372,7 +372,7 @@ List<int>? _notes(Object? v, String where) {
 /// 該地區有收錄的譜面裡最新的版本（宴不算）。
 ///
 /// app 用檔案裡的 `currentVersion`；發佈端（`tool/build_catalog.dart`）用這個算出
-/// 那個值，並和上游的 `new` 核對。
+/// 那個值，和上一份不同時會停下來要人確認。
 int? currentVersionOf(Iterable<CatalogChart> charts, {required bool intl}) {
   int? best;
   for (final c in charts) {

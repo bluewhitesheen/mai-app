@@ -36,15 +36,18 @@ void main() {
       }
     });
 
-    test('內建資料只有宴譜面缺物量', () {
+    test('內建資料除了剛追加的歌，只有宴譜面缺物量', () {
       final charts = loadBundledCatalogFile().charts;
       final missing = charts.where((chart) => chart.notes == null);
-      expect(missing, hasLength(107));
+      expect(missing, hasLength(114));
       expect(
-        missing.map((chart) => chart.type),
-        everyElement(ChartTypeCode.utage),
+        {
+          for (final c in missing)
+            if (c.type != ChartTypeCode.utage) c.songId,
+        },
+        {"What's up? Pop!"},
       );
-      expect(charts.length - missing.length, 7364);
+      expect(charts.length - missing.length, 7372);
     });
   });
 
@@ -283,12 +286,12 @@ void main() {
     final catalog = loadBundledCatalogFile();
 
     expect(catalog.formatVersion, catalogFormatVersion);
-    expect(catalog.dataVersion, '2026-12-19+47dc3de4c455');
-    expect(catalog.sourceDate, '2026-12-19');
+    expect(catalog.dataVersion, '2026-12-25+bdbc1b0bb8b9');
+    expect(catalog.sourceDate, '2026-12-25');
 
-    // songs.json 2026-12-19：含宴 1821 首、7471 譜面
-    expect(catalog.songs, hasLength(1821));
-    expect(catalog.charts, hasLength(7471));
+    // data.json 2026-12-25：含宴 1826 首、7486 譜面
+    expect(catalog.songs, hasLength(1826));
+    expect(catalog.charts, hasLength(7486));
     expect(
       catalog.charts.map((c) => (c.songId, c.type, c.difficulty)).toSet(),
       hasLength(catalog.charts.length),
@@ -298,8 +301,8 @@ void main() {
         .where((s) => s.isUtage && (s.comment?.contains('バディ') ?? false))
         .map((s) => s.id)
         .toSet();
-    expect(catalog.songs.where((s) => s.isUtage), hasLength(107));
-    expect(utage.where((c) => c.inJp), hasLength(98));
+    expect(catalog.songs.where((s) => s.isUtage), hasLength(109));
+    expect(utage.where((c) => c.inJp), hasLength(100));
     expect(utage.where((c) => c.inIntl), hasLength(91));
     expect(
       utage.where((c) => c.inIntl && buddies.contains(c.songId)),
@@ -323,13 +326,14 @@ void main() {
     );
 
     final intl = catalog.charts.where((c) => c.inIntl).toList();
-    expect(intl, hasLength(6211));
-    expect(intl.where((c) => c.isNewIntl), hasLength(554));
+    expect(intl, hasLength(6219));
+    expect(intl.where((c) => c.isNewIntl), hasLength(570));
     final jp = catalog.charts.where((c) => c.inJp).toList();
-    expect(jp, hasLength(6642));
-    expect(jp.where((c) => c.isNewJp), hasLength(488));
+    expect(jp, hasLength(6657));
+    expect(jp.where((c) => c.isNewJp), hasLength(501));
 
-    // 可玩的 Lv7 以上譜面都有定數
+    // 可玩的 Lv7 以上譜面都有定數，除了日版剛追加、上游還沒給的
+    final missingJp = <(String, String)>{};
     double levelValue(String l) =>
         double.parse(l.replaceAll('+', '')) + (l.endsWith('+') ? 0.6 : 0);
     for (final c in catalog.charts) {
@@ -340,8 +344,8 @@ void main() {
         );
         continue;
       }
-      if (c.inJp && levelValue(c.levelJp) >= 7) {
-        expect(c.constantJp, isNotNull, reason: '${c.songId} ${c.difficulty}');
+      if (c.inJp && levelValue(c.levelJp) >= 7 && c.constantJp == null) {
+        missingJp.add((c.songId, c.difficulty));
       }
       if (c.inIntl && levelValue(c.levelIntl) >= 7) {
         expect(
@@ -351,6 +355,11 @@ void main() {
         );
       }
     }
+    expect(missingJp, {
+      ('Lunatic Vibes (Reku Mochizuki Remix)', 'advanced'),
+      ('Colorfull:Encounter (K-forest Remix)', 'advanced'),
+      ('Colorfull:Encounter (K-forest Remix)', 'expert'),
+    });
     expect(catalog.charts.every((c) => c.versionJpId != null), isTrue);
     expect(catalog.charts.every((c) => c.versionIntlId != null), isTrue);
   });

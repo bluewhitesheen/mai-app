@@ -1,7 +1,7 @@
 // 發佈端轉檔（tool/src/catalog_builder.dart）的測試。
 //
-// 輸入是 test/fixtures/songs_sample.json（JP-maimai-Net 的 songs.json 擷取 17 首）；
-// 本機有 JP-maimai-Net 的 clone 時，另外用完整的 songs.json 檢查譜面數。
+// 輸入是 test/fixtures/data_sample.json（data.json 格式的 17 首）；
+// 本機有 mai-bot 的 clone 時，另外用完整的 data.json 檢查譜面數。
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,42 +12,51 @@ import 'package:mai_app/data/songs/catalog.dart';
 import '../../tool/src/catalog_builder.dart';
 import '../support/catalog_fixture.dart';
 
-/// 本機 JP-maimai-Net clone 的 songs.json（工作目錄是 flutter_app/）
-final File _realSongsJson = File(
-  Platform.environment['SONGS_JSON'] ??
-      '../../maimai-net/JP-maimai-Net/data/songs.json',
+/// 本機 mai-bot clone 的 data.json（工作目錄是 flutter_app/）
+final File _realDataJson = File(
+  Platform.environment['DATA_JSON'] ?? '../../mai-bot/data.json',
 );
 
 Map<String, Object?> _sampleInput() =>
-    jsonDecode(songsSampleFile.readAsStringSync()) as Map<String, Object?>;
+    jsonDecode(dataSampleFile.readAsStringSync()) as Map<String, Object?>;
 
 List<Object?> _songsOf(Map<String, Object?> input) =>
     input['songs']! as List<Object?>;
 
-/// songs.json 的一首歌（只有日版的 MAGiCAL DX MASTER 一個譜面）
-List<Object?> _rawSong(
+/// data.json 的一首歌（只有日版的 MAGiCAL DX MASTER 一個譜面）
+Map<String, Object?> _rawSong(
   String title, {
-  required int category,
-  int version = 27,
+  required String category,
+  String version = 'MAGiCAL',
   String releaseDate = '2026-12-20',
-}) => [
-  title,
-  'artist',
-  category,
-  version,
-  150,
-  releaseDate,
-  '${title.hashCode.toRadixString(16)}.png',
-  '',
-  0,
-  '',
-  [
-    [0, 3, '13', 13.0, 0, -1, 0, 1, version, 0],
+}) => {
+  'title': title,
+  'artist': 'artist',
+  'category': category,
+  'bpm': 150,
+  'version': version,
+  'releaseDate': releaseDate,
+  'imageName': '${title.hashCode.toRadixString(16)}.png',
+  'isLocked': false,
+  'comment': null,
+  'sheets': [
+    <String, Object?>{
+      'type': 'dx',
+      'difficulty': 'master',
+      'level': '13',
+      'internalLevel': '13.0',
+      'regions': {'jp': true, 'intl': false},
+      'version': version,
+    },
   ],
-];
+};
+
+/// [_rawSong] 的譜面
+Map<String, Object?> _sheetOf(Map<String, Object?> song) =>
+    (song['sheets']! as List).single as Map<String, Object?>;
 
 void main() {
-  group('songs_sample.json', () {
+  group('data_sample.json', () {
     final built = buildCatalog(_sampleInput());
     final catalog = parseCatalog(jsonDecode(built.json));
 
@@ -147,13 +156,13 @@ void main() {
       expect(buildCatalog(_sampleInput()).json, built.json);
     });
 
-    test('test/fixtures/catalog_sample.json 就是 songs_sample.json 的轉檔結果', () {
+    test('test/fixtures/catalog_sample.json 就是 data_sample.json 的轉檔結果', () {
       expect(
         File('test/fixtures/catalog_sample.json').readAsStringSync(),
         built.json,
         reason:
             '重新產生：dart run tool/build_catalog.dart '
-            'test/fixtures/songs_sample.json --out test/fixtures/catalog_sample.json',
+            'test/fixtures/data_sample.json --out test/fixtures/catalog_sample.json',
       );
     });
 
@@ -171,7 +180,7 @@ void main() {
     });
   });
 
-  test('一般歌曲 id 和譜面與 2026-12-11 內建資料相同', () {
+  test('一般歌曲 id 和譜面與 2026-12-25 的 data.json 相同（hash 另外算的）', () {
     final doc = jsonDecode(bundledCatalogFile.readAsStringSync()) as Map;
     final normal = [
       for (final s in doc['songs'] as List)
@@ -186,41 +195,41 @@ void main() {
     ];
     expect(
       sha256.convert(utf8.encode(jsonEncode(normal))).toString(),
-      'd27cc6170c7f3f19a0214988c7a25755f9cbf16e992a43b2628100ccf297e113',
+      '57d740c304025a29284e40730cc4d0dd993b2f8c804f3c82726d02d0baad145f',
     );
   });
   test('宴必須只有一張譜面，仍收錄須有前綴，同名每首都加等級', () {
     final input = _sampleInput();
     final songs = _songsOf(input);
-    final old = songs.cast<List>().singleWhere((s) => s[2] == 6);
-    final ch = (old[10] as List).single as List;
-    ch[7] = 2;
+    final old = songs.cast<Map<String, Object?>>().singleWhere(
+      (s) => s['category'] == utageCategoryName,
+    );
+    final sheet = _sheetOf(old)..['regions'] = {'jp': false, 'intl': true};
     void fails() => expect(
       () => buildCatalog(input),
       throwsA(isA<CatalogBuildException>()),
     );
     fails();
-    old[0] = '[宴]測試';
-    ch[2] = '12?';
-    ch[4] = 0;
-    final copy = jsonDecode(jsonEncode(old)) as List;
+    old['title'] = '[宴]測試';
+    sheet['level'] = '12?';
+    final copy = jsonDecode(jsonEncode(old)) as Map<String, Object?>;
     songs.add(copy);
     fails();
-    copy[10][0][2] = '13+?';
+    _sheetOf(copy)['level'] = '13+?';
     final c = parseCatalog(jsonDecode(buildCatalog(input).json));
     expect(c.songs.where((s) => s.isUtage).map((s) => s.id), [
       '[宴]測試（12?）',
       '[宴]測試（13+?）',
     ]);
     expect(c.charts.last.constantJp, isNull);
-    (copy[10] as List).add(ch);
+    (copy['sheets']! as List).add(sheet);
     fails();
   });
   group('歌曲 id 規則', () {
     test('之後再出同名歌，舊的 id 不變', () {
       final input = _sampleInput();
       // 新歌放在輸入的最前面，確定不是靠輸入順序
-      _songsOf(input).insert(0, _rawSong('Link', category: 0));
+      _songsOf(input).insert(0, _rawSong('Link', category: 'POPS＆アニメ'));
       final catalog = parseCatalog(jsonDecode(buildCatalog(input).json));
       final links = {
         for (final s in catalog.songs.where((s) => s.title == 'Link'))
@@ -235,7 +244,7 @@ void main() {
 
     test('同名又同類別：丟例外，要人加特例', () {
       final input = _sampleInput();
-      _songsOf(input).add(_rawSong('Link', category: 1));
+      _songsOf(input).add(_rawSong('Link', category: 'niconico＆ボーカロイド'));
       expect(() => buildCatalog(input), throwsA(isA<CatalogBuildException>()));
     });
 
@@ -293,35 +302,104 @@ void main() {
   });
 
   group('檢查', () {
-    test('上游的 new 和算出來的國際版新曲枠對不上：丟例外', () {
-      final input = _sampleInput()..['new'] = ['CiRCLE PLUS', 'MAGiCAL'];
-      expect(() => buildCatalog(input), throwsA(isA<CatalogBuildException>()));
-    });
-
     test('輸入格式對不上：丟 CatalogBuildException', () {
       expect(() => buildCatalog([]), throwsA(isA<CatalogBuildException>()));
       expect(
-        () => buildCatalog(_sampleInput()..['updated'] = '2026/12/11'),
+        () => buildCatalog(_sampleInput()..['updateTime'] = '2026/12/11'),
         throwsA(isA<CatalogBuildException>()),
       );
-      final badChart = _sampleInput();
-      _songsOf(badChart).add([
-        ..._rawSong('壞掉的歌', category: 0).take(10),
-        [
-          [0, 3, '13', 13.0, 0, -1, 0, 1, 27],
-        ],
-      ]);
-      expect(
-        () => buildCatalog(badChart),
-        throwsA(isA<CatalogBuildException>()),
-      );
-      final badVersion = _sampleInput();
-      _songsOf(badVersion).add(_rawSong('壞掉的歌', category: 0, version: 99));
-      expect(
-        () => buildCatalog(badVersion),
-        throwsA(isA<CatalogBuildException>()),
-      );
+      for (final edit in <void Function(Map<String, Object?> song)>[
+        (song) => song['version'] = '沒這個版本',
+        (song) => song['isLocked'] = 0,
+        (song) => _sheetOf(song)['type'] = 'new',
+        (song) => _sheetOf(song)['difficulty'] = 'new',
+        (song) => _sheetOf(song)['internalLevel'] = 13.0,
+        (song) => _sheetOf(song)['internalLevel'] = '13+',
+        (song) => _sheetOf(song)['regions'] = {'jp': true},
+        (song) => _sheetOf(song)['regionOverrides'] = {
+          'intl': {'version': '沒這個版本'},
+        },
+      ]) {
+        final song = _rawSong('壞掉的歌', category: 'POPS＆アニメ');
+        final input = _sampleInput();
+        _songsOf(input).add(song);
+        buildCatalog(input); // 改壞之前是好的
+        edit(song);
+        expect(
+          () => buildCatalog(input),
+          throwsA(isA<CatalogBuildException>()),
+        );
+      }
     });
+  });
+
+  group('譜面的值', () {
+    CatalogChart build(Map<String, Object?> sheet) {
+      final song = _rawSong('新歌', category: 'maimai');
+      _sheetOf(song).addAll(sheet);
+      final input = _sampleInput();
+      _songsOf(input).add(song);
+      return parseCatalog(jsonDecode(buildCatalog(input).json)).charts.last;
+    }
+
+    test('國際版只覆寫定數或版本：其他沿用日版', () {
+      final constant = build({
+        'regionOverrides': {
+          'intl': {'internalLevel': '13.2'},
+        },
+      });
+      expect((constant.levelIntl, constant.constantIntl), ('13', 13.2));
+      final version = build({
+        'regionOverrides': {
+          'intl': {'version': 'CiRCLE PLUS'},
+        },
+      });
+      expect((version.levelIntl, version.constantIntl), ('13', 13.0));
+      expect(version.versionIntlId, version.versionJpId! - 1);
+    });
+
+    test('譜面沒寫版本：用歌曲的版本', () {
+      final c = build({'version': null});
+      expect(c.versionJpId, build({}).versionJpId);
+    });
+
+    test('物量：沒有 touch 填 0；缺項、是 0 或加總不符就不收', () {
+      const counts = {'tap': 1, 'hold': 2, 'slide': 3, 'break': 4};
+      expect(
+        build({
+          'noteCounts': {...counts, 'touch': null, 'total': 10},
+        }).notes,
+        [1, 2, 3, 0, 4],
+      );
+      expect(
+        build({
+          'noteCounts': {...counts, 'touch': 5, 'total': 15},
+        }).notes,
+        [1, 2, 3, 5, 4],
+      );
+      for (final bad in [
+        null,
+        {...counts, 'total': null},
+        {...counts, 'total': 0},
+        {...counts, 'total': 99},
+        {...counts, 'tap': null, 'total': 9},
+      ]) {
+        expect(build({'noteCounts': bad}).notes, isNull);
+      }
+    });
+  });
+
+  test('currentVersionChanges：目前版本變了要列出來', () {
+    final base = buildCatalog(_sampleInput()).json;
+    final input = _sampleInput();
+    expect(currentVersionChanges(base, parseCatalog(jsonDecode(base))), []);
+    // 國際版收錄了日版新版本的歌
+    final song = _rawSong('新歌', category: 'maimai');
+    _sheetOf(song)['regions'] = {'jp': true, 'intl': true};
+    _songsOf(input).add(song);
+    final after = parseCatalog(jsonDecode(buildCatalog(input).json));
+    expect(currentVersionChanges(base, after), ['國際版：CiRCLE PLUS → MAGiCAL']);
+    expect(currentVersionChanges('not json', after), isNull);
   });
 
   group('missingSongIds', () {
@@ -333,8 +411,9 @@ void main() {
 
     test('新檔少了某些 id：列出來', () {
       final input = _sampleInput();
-      _songsOf(input)
-          .removeWhere((s) => s is List && (s[0] == 'Fraq' || s[0] == 'Saika'));
+      _songsOf(input).removeWhere(
+        (s) => s is Map && (s['title'] == 'Fraq' || s['title'] == 'Saika'),
+      );
       expect(
         missingSongIds(base, buildCatalog(input).json),
         unorderedEquals(['Fraq', 'Saika']),
@@ -343,7 +422,7 @@ void main() {
 
     test('新增歌曲不算', () {
       final input = _sampleInput();
-      _songsOf(input).add(_rawSong('新歌', category: 0));
+      _songsOf(input).add(_rawSong('新歌', category: 'maimai'));
       expect(missingSongIds(base, buildCatalog(input).json), isEmpty);
     });
 
@@ -366,27 +445,25 @@ void main() {
     });
   });
 
-  group('完整的 songs.json（本機有 JP-maimai-Net clone 才跑）', () {
-    test('譜面數與 songs.json 一致', () {
-      if (!_realSongsJson.existsSync()) {
-        markTestSkipped('找不到 ${_realSongsJson.path}');
+  group('完整的 data.json（本機有 mai-bot clone 才跑）', () {
+    test('譜面數與 data.json 一致', () {
+      if (!_realDataJson.existsSync()) {
+        markTestSkipped('找不到 ${_realDataJson.path}');
         return;
       }
-      final input = jsonDecode(_realSongsJson.readAsStringSync()) as Map;
+      final input = jsonDecode(_realDataJson.readAsStringSync()) as Map;
       final built = buildCatalog(input);
 
-      // 直接數 songs.json：排除無前綴的舊宴
-      final cats = input['cats'] as List;
+      // 直接數 data.json：排除無前綴的舊宴
       var songs = 0, charts = 0, utageSongs = 0;
-      for (final s in input['songs'] as List) {
-        final row = s as List;
-        if (cats[row[2] as int] == utageCategoryName &&
-            !(row.first as String).startsWith('[')) {
+      for (final s in (input['songs'] as List).cast<Map>()) {
+        if (s['category'] == utageCategoryName &&
+            !(s['title'] as String).startsWith('[')) {
           utageSongs++;
           continue;
         }
         songs++;
-        charts += (row[10] as List).length;
+        charts += (s['sheets'] as List).length;
       }
       expect(built.songCount, songs);
       expect(built.chartCount, charts);
@@ -397,11 +474,11 @@ void main() {
       expect(catalog.charts, hasLength(charts));
       expect(catalog.songs.map((s) => s.id).toSet(), hasLength(songs));
 
-      // 內建資料就是用這一天的 songs.json 產生的話，內容要完全一樣
+      // 內建資料就是用這一天的 data.json 產生的話，內容要完全一樣
       final bundled = bundledCatalogFile.readAsStringSync();
       final bundledDate =
           (jsonDecode(bundled) as Map<String, Object?>)['sourceDate'];
-      if (bundledDate == input['updated']) {
+      if ((input['updateTime'] as String).startsWith('$bundledDate')) {
         expect(built.json, bundled);
       }
     });

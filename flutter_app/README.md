@@ -87,7 +87,7 @@ keyPassword=<key 密碼>
 flutter analyze
 flutter test
 dart run build_runner build   # drift 的資料表改了之後重新產生程式碼
-dart run tool/build_catalog.dart <songs.json>   # 重新產生內建歌曲資料（見「歌曲資料格式」）
+dart run tool/build_catalog.dart <data.json>    # 重新產生內建歌曲資料（見「歌曲資料格式」）
 node tool/bookmarklet/build.mjs                # 重新產生 Chrome 匯出書籤（見 tool/bookmarklet/README.md）
 flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬器上開資料庫的冒煙測試（測完 app 會被移除，要重裝）
 ```
@@ -119,38 +119,30 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 
 ## 歌曲資料格式
 
-app 只讀我們自己的精簡格式（`assets/catalog.json`）。來源是 [JP-maimai-Net](https://github.com/KJLavender/JP-maimai-Net) 的 `data/songs.json`，由發佈端用轉檔工具轉出來：
+app 只讀我們自己的精簡格式（`assets/catalog.json`）。來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot/blob/main/data.json)（zetaraku 格式，歌曲、定數、物量都在裡面），由發佈端用轉檔工具轉出來：
 
 ```bash
-dart run tool/build_catalog.dart <songs.json 路徑> [--out assets/catalog.json] [--allow-missing-ids]
+dart run tool/build_catalog.dart <data.json 路徑> [--out assets/catalog.json] [--allow-missing-ids] [--allow-version-change]
 ```
 
 - 同樣的輸入一定產生一模一樣的檔案。
 - 輸出檔已經存在時會比對歌曲 id：舊檔有、新檔沒有的 id 會列出來、不寫檔（exit 2）；確認是故意的再加 `--allow-missing-ids`。
+- 日版或國際版的目前版本跟舊檔不同時也會停下（exit 2），因為新曲枠（B15）會跟著換；確認遊戲真的改版了再加 `--allow-version-change`。
 - 寫檔前會用 app 的 `parseCatalog` 讀一次。
-- 轉換在 `tool/src/catalog_builder.dart`，app 端解析在 `lib/data/songs/catalog.dart`，內建檔讀取在 `lib/data/songs/bundled_catalog.dart`。測試：`test/tool/build_catalog_test.dart`（本機有 `../../maimai-net/JP-maimai-Net` clone 時，會用完整的 songs.json 檢查譜面數）。
-- 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/songs_sample.json --out test/fixtures/catalog_sample.json`。
-- 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 songs.json 獨立數出來，不要抄測試的實際輸出。
+- 轉換在 `tool/src/catalog_builder.dart`，app 端解析在 `lib/data/songs/catalog.dart`，內建檔讀取在 `lib/data/songs/bundled_catalog.dart`。測試：`test/tool/build_catalog_test.dart`（本機有 `../../mai-bot` clone 時，會用完整的 data.json 檢查譜面數）。
+- 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/data_sample.json --out test/fixtures/catalog_sample.json`。
+- 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 data.json 獨立數出來，不要抄測試的實際輸出。
 
 ### 更新歌曲資料
 
-在 `flutter_app/` 執行，將 `<JP-maimai-Net>` 換成來源專案的路徑：
+在 `flutter_app/` 執行：
 
 ```bash
-dart run tool/build_catalog.dart <JP-maimai-Net>/data/songs.json --notes <mai-bot>/data.json
+curl -o data.json https://raw.githubusercontent.com/bluewhitesheen/mai-bot/main/data.json
+dart run tool/build_catalog.dart data.json
 ```
 
-轉檔會更新 `assets/catalog.json`。有新歌時，封面檔名清單也要更新，見下面「歌曲封面」。
-
-物量來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot)（zetaraku 格式）。
-只更新既有目錄的物量與資料版本時，可在原檔執行：
-
-```bash
-dart run tool/build_catalog.dart --notes-only assets/catalog.json --notes <mai-bot>/data.json
-```
-
-提供 `--notes` 時，工具會列出有物量、缺物量的譜面數，以及仍缺物量的一般歌曲曲名。
-比對不唯一、來源缺物量或加總不符時，保留該譜面的既有內容。
+轉檔會更新 `assets/catalog.json`，並列出缺物量的一般歌曲（通常是剛追加的歌；缺項或加總不符也當作缺）。下載的 `data.json` 不要 commit。有新歌時，封面檔名清單也要更新，見下面「歌曲封面」。
 
 更新後重建 app 並發佈新版。
 
@@ -179,8 +171,8 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | 鍵 | 內容 |
 |---|---|
 | `formatVersion` | 目前是 `1`。只在**不相容**的改動時加一；app 讀到不是 1 就拒絕（`UnsupportedCatalogFormatException`）。新增欄位不用加，app 會忽略不認得的欄位 |
-| `dataVersion` | `<songs.json 的 updated>+<sha256 前 12 碼>`，例如 `2026-12-11+b2f5ecf34b94`。sha256 算的是「`dataVersion` 填空字串時」的整份輸出，可以重現。只拿來比對一不一樣，不要比大小 |
-| `sourceDate` | 上游資料日期（songs.json 的 `updated`），給畫面顯示 |
+| `dataVersion` | `<data.json 的 updateTime 日期>+<sha256 前 12 碼>`，例如 `2026-12-25+bdbc1b0bb8b9`。sha256 算的是「`dataVersion` 填空字串時」的整份輸出，可以重現。只拿來比對一不一樣，不要比大小 |
+| `sourceDate` | 上游資料日期（data.json 的 `updateTime`，UTC），給畫面顯示 |
 | `currentVersion` | `{"jp": 版本索引, "intl": 版本索引}`，兩區的目前版本。新曲枠＝版本 ≥ 目前版本 − 1。兩者都排除宴 |
 | `versions` | `[{"name", "abbr", "releaseDate"}]`，陣列位置就是版本索引，只能往後加 |
 | `songs` | 歌曲陣列，含有 `[…]` 前綴的宴（含已下架） |
@@ -202,8 +194,8 @@ UTF-8 JSON。最上層每個鍵一行、`versions` 和 `songs` 每個元素一�
 | `charts[].notes` | 選填，`[tap, hold, slide, touch, break]`，各為非負整數，沒有 touch 時填 0 |
 
 - 每首宴只有一張譜面，保留原等級（如 `13+?`），定數固定為 null。宴可查成績，不計 Rating、B50 和首頁 AP 統計。備註含「バディ」的宴是 Buddy，顯示合計達成率，評價按一半計算。
-- 一般譜面定數是 null：上游只有用等級估的值（估計旗標是 1），沒有真正的定數。
-- 國際版沒有覆寫時，`intl` 的等級、定數、版本等於日版；是否收錄看地區位元。
+- 一般譜面定數是 null：上游的 `internalLevel` 是 null，沒有真正的定數（`internalLevelValue` 是用等級估的，不用）。國際版只覆寫等級、沒給定數時也是 null，不沿用日版的。
+- 國際版沒有覆寫時，`intl` 的等級、定數、版本等於日版；是否收錄看 `regions`。
 - 兩區都下架的譜面照樣收（`[…, false]`），成績才對得回去。
 
 ### 歌曲 id
