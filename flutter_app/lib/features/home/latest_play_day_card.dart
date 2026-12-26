@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
@@ -76,24 +78,132 @@ class LatestPlayDayCard extends StatelessWidget {
               Pill(label: '新紀錄 $newBest', tone: PillTone.positive),
           ],
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: AppSpacing.xs,
-            children: [
-              for (final song in songs)
-                Semantics(
-                  label: song.title,
-                  child: Jacket(
-                    title: song.title,
-                    imageName: song.imageName,
-                    size: 30,
-                  ),
+        _CoverStrip(
+          covers: [
+            for (final song in songs)
+              Semantics(
+                label: song.title,
+                child: Jacket(
+                  title: song.title,
+                  imageName: song.imageName,
+                  size: _coverSize,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ],
     );
   }
+}
+
+const double _coverSize = 30;
+
+/// 一排封面：放得下就不動，放不下就慢慢往左捲，頭尾相接一直循環。
+///
+/// 手指滑動時停下來，放開一會兒再繼續。系統關掉動畫或開著螢幕報讀時不自動捲、
+/// 不循環，只能用手滑。
+class _CoverStrip extends StatelessWidget {
+  const _CoverStrip({required this.covers});
+
+  final List<Widget> covers;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(spacing: AppSpacing.xs, children: covers),
+    );
+    if (MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      return still;
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = covers.length * _LoopingCovers.extent - AppSpacing.xs;
+        return width <= constraints.maxWidth
+            ? still
+            : _LoopingCovers(covers: covers);
+      },
+    );
+  }
+}
+
+class _LoopingCovers extends StatefulWidget {
+  const _LoopingCovers({required this.covers});
+
+  final List<Widget> covers;
+
+  /// 一張封面加間隔的寬度。
+  static const double extent = _coverSize + AppSpacing.xs;
+
+  @override
+  State<_LoopingCovers> createState() => _LoopingCoversState();
+}
+
+class _LoopingCoversState extends State<_LoopingCovers> {
+  /// 每秒捲多少。
+  static const _speed = 15.0;
+
+  /// 一開始停多久才捲。
+  static const _startPause = Duration(seconds: 2);
+
+  /// 手指放開、滑動停下來後，停多久再繼續捲。
+  static const _resumePause = Duration(milliseconds: 500);
+
+  /// 一次排多久的動畫；捲完會再排下一次。
+  static const _run = Duration(hours: 1);
+
+  final _controller = ScrollController(keepScrollOffset: false);
+  Timer? _resume;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollAfter(_startPause);
+  }
+
+  @override
+  void dispose() {
+    _resume?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollAfter(Duration pause) {
+    _resume?.cancel();
+    _resume = Timer(pause, () {
+      if (!_controller.hasClients) return;
+      _controller.animateTo(
+        _controller.offset + _speed * _run.inSeconds,
+        duration: _run,
+        curve: Curves.linear,
+      );
+    });
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is ScrollStartNotification) _resume?.cancel();
+    if (notification is ScrollEndNotification) _scrollAfter(_resumePause);
+    // 不往外傳，外層的頁面不用知道這排在捲。
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: _coverSize,
+    child: NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      // 沒有 itemCount，捲到底就從第一張接下去。
+      child: ListView.builder(
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemExtent: _LoopingCovers.extent,
+        itemBuilder: (_, i) => Align(
+          alignment: Alignment.centerLeft,
+          child: widget.covers[i % widget.covers.length],
+        ),
+      ),
+    ),
+  );
 }

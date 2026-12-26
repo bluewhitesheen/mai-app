@@ -196,8 +196,11 @@ void main() {
     expect(find.text('10 首 · 12 次'), findsOneWidget);
     expect(find.text('3 道'), findsOneWidget);
     expect(find.text('新紀錄 1'), findsOneWidget);
-    final jackets = tester.widgetList<Jacket>(find.byType(Jacket));
-    expect(jackets.map((jacket) => jacket.title), [
+    final jackets = tester.widgetList<Jacket>(
+      find.byType(Jacket, skipOffstage: false),
+    );
+    // 右邊畫面外的也算；後面會循環接回第一首，只看第一輪
+    expect(jackets.map((jacket) => jacket.title).take(10), [
       '第一首',
       '無編號',
       for (var i = 4; i < 12; i++) '測試曲 $i',
@@ -215,6 +218,97 @@ void main() {
     await tester.tap(find.text('23:55 – 00:06'));
     expect(taps, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  group('最近遊玩的封面', () {
+    Future<ScrollPosition> open(
+      WidgetTester tester,
+      int count, {
+      bool disableAnimations = false,
+    }) async {
+      await _setSize(tester, const Size(360, 640));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: disableAnimations);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final day = PlayDay(DateTime(2026, 12, 25), [
+        PlayCredit([
+          for (var i = 0; i < count; i++)
+            Play(
+              playedAt: DateTime(2026, 12, 25, 9, i),
+              chart: null,
+              title: '曲 $i',
+              achievement: 99,
+            ),
+        ]),
+      ]);
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: LatestPlayDayCard(
+              day: day,
+              now: DateTime(2026, 12, 25),
+              onTap: null,
+            ),
+          ),
+        ),
+      );
+      return tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    }
+
+    testWidgets('放不下：停 2 秒後慢慢捲，頭尾循環；手滑時停，放開 0.5 秒後繼續', (tester) async {
+      final position = await open(tester, 12);
+      final first = tester.widget<Jacket>(find.byType(Jacket).first).title;
+      await tester.pump(const Duration(milliseconds: 1900));
+      expect(position.pixels, 0);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(position.pixels, closeTo(150, 1));
+
+      // 12 張一圈是 408，捲完一圈第一張又回到最左邊
+      await tester.pump(const Duration(milliseconds: 17200));
+      expect(position.pixels, closeTo(408, 1));
+      final left = tester.getTopLeft(find.byType(Scrollable)).dx;
+      final atLeft = tester
+          .widgetList<Jacket>(find.byType(Jacket))
+          .indexed
+          .where(
+            (e) =>
+                (tester.getTopLeft(find.byType(Jacket).at(e.$1)).dx - left)
+                    .abs() <
+                2,
+          )
+          .single;
+      expect(atLeft.$2.title, first);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(Scrollable)),
+      );
+      await gesture.moveBy(const Offset(-60, 0));
+      await tester.pump();
+      final held = position.pixels;
+      await tester.pump(const Duration(seconds: 5));
+      expect(position.pixels, held);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final released = position.pixels;
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(position.pixels, closeTo(released + 30, 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('放得下、或系統關掉動畫：不捲也不重複', (tester) async {
+      for (final (count, off) in [(3, false), (12, true)]) {
+        final position = await open(tester, count, disableAnimations: off);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(const Duration(seconds: 5));
+        expect(position.pixels, 0);
+        expect(find.byType(Jacket), findsNWidgets(count));
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
   });
 
   testWidgets('最近遊玩只有一道時顯示單一時間與前天', (tester) async {
