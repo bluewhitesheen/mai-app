@@ -27,7 +27,7 @@ flutter pub get
 flutter build apk --release --target-platform android-arm64
 ```
 
-想打包某個發佈版本，在 `cd` 之前改用 `git clone --branch v1.0.0 https://github.com/bluewhitesheen/mai-app.git`（換成要的版本）。
+想打包某個發佈版本，在 `cd` 之前改用 `git clone --branch v1.1.0 https://github.com/bluewhitesheen/mai-app.git`（換成要的版本）。
 
 過程中會出現 `This release build is signed with the DEBUG key. Do not distribute it.`，這是正常的：你沒有我們的金鑰，所以改用你電腦上的測試金鑰簽章。自己用沒問題，不要拿去散布。
 
