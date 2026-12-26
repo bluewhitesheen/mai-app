@@ -378,6 +378,14 @@ abstract final class AppText {
     letterSpacing: 1.2,
   );
 
+  /// 單曲頁成績格子的數字，方角、像機台計分板。只有英數，中文會退回系統字體。
+  static const TextStyle stat = TextStyle(
+    fontFamily: 'Oxanium',
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation.weight(600)],
+  );
+
   /// 數字等寬，疊在其他字級上用：`AppText.body.merge(AppText.number)`。
   static const TextStyle number = TextStyle(
     fontFeatures: [FontFeature.tabularFigures()],

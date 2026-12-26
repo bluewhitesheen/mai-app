@@ -9,6 +9,7 @@ import '../../domain/dates.dart';
 import '../../domain/rating.dart';
 import '../../domain/play.dart';
 import '../../domain/song_detail.dart';
+import '../../domain/song_list.dart';
 import '../../providers/song_detail_provider.dart';
 import '../../widgets/widgets.dart';
 import 'difficulty_tabs.dart';
@@ -85,7 +86,11 @@ class _SongDetailScreenState extends ConsumerState<SongDetailScreen> {
     final plays = selected?.plays ?? const <Play>[];
     final region = widget.region.label;
     final top = [
-      _SongCard(info: detail.info, versionName: selected?.song.versionName),
+      _SongCard(
+        info: detail.info,
+        versionName: selected?.song.versionName,
+        type: selected?.chart.type,
+      ),
       if (selected == null)
         _Message(loading: false, text: '$region沒有收錄這首歌')
       else ...[
@@ -162,18 +167,29 @@ class _Message extends StatelessWidget {
   );
 }
 
-/// 封面、曲名、藝術家、類別、BPM、版本。曲名和藝術家可以換行，不截斷。
+/// 封面、曲名、藝術家，下面一行是類別、BPM、版本/類型。曲名和藝術家可以換行，不截斷。
 class _SongCard extends StatelessWidget {
-  const _SongCard({required this.info, required this.versionName});
+  const _SongCard({
+    required this.info,
+    required this.versionName,
+    required this.type,
+  });
 
   final SongInfo info;
 
   /// 目前看的 DX 或 STD 是哪個版本收錄的。
   final String? versionName;
 
+  /// 目前看的類型；null 是這一區沒有收錄。
+  final ChartType? type;
+
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
+    final versionAndType = [
+      if (versionName case final name?) versionLabel(name),
+      ?type?.label,
+    ].join('/');
     return AppCard(
       children: [
         Row(
@@ -205,14 +221,19 @@ class _SongCard extends StatelessWidget {
             ),
           ],
         ),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            Pill(label: info.category),
-            if (info.bpm case final bpm?) Pill(label: 'BPM $bpm'),
-            if (versionName case final name?) Pill(label: '版本 $name'),
-          ],
+        // 固定一行，放不下時整排縮小。
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.sm,
+            children: [
+              Pill(label: info.category),
+              if (info.bpm case final bpm?) Pill(label: 'BPM $bpm'),
+              if (versionAndType.isNotEmpty) Pill(label: versionAndType),
+            ],
+          ),
         ),
       ],
     );

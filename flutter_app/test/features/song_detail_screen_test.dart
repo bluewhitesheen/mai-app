@@ -150,7 +150,7 @@ void main() {
       of: semantics,
       matching: find.byType(Container),
     );
-    expect(tester.getSize(lamp), const Size(56, 28));
+    expect(tester.getSize(lamp), const Size(44, 28));
     final box = tester.widget<Container>(lamp).decoration! as BoxDecoration;
     expect(box.color, fill);
     expect((box.border! as Border).top.color, fill ?? MaiColors.dark.textMuted);
@@ -207,7 +207,7 @@ void main() {
     expect(find.text('Buddy'), findsOneWidget);
     expect(find.text('200.9999%'), findsOneWidget);
     expect(find.text('SSS'), findsOneWidget);
-    for (final label in ['定數', '暫定', '單曲 Rating', 'B50']) {
+    for (final label in ['定數', '暫定', 'B50']) {
       expect(find.textContaining(label), findsNothing);
     }
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
@@ -227,12 +227,15 @@ void main() {
       expect(find.text('TRUST'), findsOneWidget);
       expect(find.text('オンゲキ＆CHUNITHM'), findsOneWidget);
       expect(find.text('BPM 190'), findsOneWidget);
-      expect(find.text('版本 MiLK'), findsOneWidget);
-      expect(find.text('Lv.13'), findsOneWidget);
-      expect(find.text('定數 13.1'), findsOneWidget);
+      expect(find.text('MiLK/STD'), findsOneWidget);
+      expect(find.text('13 / 13.1'), findsOneWidget);
+      final pills = {
+        for (final label in ['オンゲキ＆CHUNITHM', 'BPM 190', 'MiLK/STD'])
+          tester.getCenter(find.text(label)).dy,
+      };
+      expect(pills, hasLength(1), reason: '三個標籤在同一行');
       expect(find.text('未遊玩'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
-      expect(find.text('單曲 Rating'), findsNothing);
       expect(find.text('同步到的紀錄 0 筆，官方只提供最近 50 筆。'), findsOneWidget);
       expect(find.byType(Segmented<ChartType>), findsNothing);
       expect(find.byType(SyncPrompt), findsNothing);
@@ -247,7 +250,7 @@ void main() {
     });
 
     testWidgets('有成績：達成率、評價、Rating、DX Score、燈號和遊玩摘要合在同一張卡', (tester) async {
-      _setSize(tester, const Size(400, 2000));
+      _setSize(tester, const Size(600, 2000));
       await db.recordsDao.upsertBestRecords([
         _best(
           'TRUST',
@@ -273,17 +276,38 @@ void main() {
       expect(find.text('${chartRating(13.1, 100.5113)}'), findsOneWidget);
       expect(find.text('B50'), findsNothing);
       expect(find.text('遊玩紀錄'), findsNothing);
-      expect(find.text('2345/2500 (3 ★)'), findsOneWidget);
+      expect(find.text('2345/2500'), findsOneWidget);
+      expect(find.text('3★'), findsOneWidget);
       expectLamp(tester, 'FC+', MaiColors.dark.positive);
       expectLamp(tester, 'FDX', MaiColors.dark.std);
       expect(
         tester.getCenter(find.text('FC+')).dy,
         tester.getCenter(find.text('FDX')).dy,
       );
+      expect(
+        tester.getCenter(find.text('SSS+')).dy,
+        tester.getCenter(find.text('FC+')).dy,
+      );
+      expect(
+        tester.getCenter(find.text('100.5113%')).dy,
+        closeTo(tester.getCenter(find.text('FC+')).dy, 1),
+      );
+      expect(
+        tester.getTopRight(find.text('SSS+')).dx,
+        lessThan(tester.getTopLeft(find.text('FC+')).dx),
+      );
+      // 2x2：Rating、DX Score 一列，Count、Last Played 一列
+      Offset at(String label) => tester.getTopLeft(find.text(label));
+      expect(at('Rating').dy, at('DX Score').dy);
+      expect(at('Count').dy, at('Last Played').dy);
+      expect(at('Rating').dx, at('Count').dx);
+      expect(at('DX Score').dx, at('Last Played').dx);
+      expect(at('Rating').dy, lessThan(at('Count').dy));
       for (final label in ['FC', 'AP', 'AP+', 'SYNC', 'FS', 'FS+', 'FDX+']) {
         expect(find.text(label), findsNothing);
       }
-      expect(find.text('2026/12/23 20:05'), findsNWidgets(2)); // 最後遊玩、那一筆
+      expect(find.text('2026/12/23'), findsOneWidget); // Last Played 只到日期
+      expect(find.text('2026/12/23 20:05'), findsOneWidget);
       expect(find.text('2025/1/2 03:04'), findsOneWidget);
       final recordCard = find.descendant(
         of: find.byType(SongRecordCard),
@@ -291,10 +315,10 @@ void main() {
       );
       expect(recordCard, findsOneWidget);
       for (final text in [
-        '2345/2500 (3 ★)',
-        '遊玩次數',
-        '最後遊玩',
-        '登入後更新遊玩次數',
+        '2345/2500',
+        '3★',
+        'Count',
+        'Last Played',
         '同步到的紀錄 2 筆，官方只提供最近 50 筆。',
       ]) {
         expect(
@@ -308,18 +332,18 @@ void main() {
       );
       expect(find.text('新紀錄'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('2026/12/23 20:05').last).dy,
+        tester.getTopLeft(find.text('2026/12/23 20:05')).dy,
         lessThan(tester.getTopLeft(find.text('2025/1/2 03:04')).dy),
       );
     });
 
-    for (final (score, max, expected) in [
-      (2690, 3147, '2690/3147 (1 ★)'),
-      (0, 3147, '0/3147 (0 ★)'),
-      (2690, null, '2690'),
-      (2690, 0, '2690'),
-      (2690, -1, '2690'),
-      (null, 3147, '沒有資料'),
+    for (final (score, max, expected, stars) in [
+      (2690, 3147, '2690/3147', '1★'),
+      (0, 3147, '0/3147', '0★'),
+      (2690, null, '2690', null),
+      (2690, 0, '2690', null),
+      (2690, -1, '2690', null),
+      (null, 3147, '沒有資料', null),
     ]) {
       testWidgets('DX Score：$score、上限 $max 顯示 $expected', (tester) async {
         await db.recordsDao.upsertBestRecords([
@@ -328,6 +352,11 @@ void main() {
         await tester.pumpWidget(page('TRUST'));
         await tester.pumpAndSettle();
         expect(find.text(expected), findsOneWidget);
+        expect(
+          find.textContaining('★'),
+          stars == null ? findsNothing : findsOneWidget,
+        );
+        if (stars != null) expect(find.text(stars), findsOneWidget);
       });
     }
 
@@ -351,8 +380,8 @@ void main() {
       await tester.pumpWidget(page(_dxStd, type: ChartType.dx));
       await tester.pumpAndSettle();
       expect(shown(tester).type, ChartType.dx);
-      expect(find.text('版本 maimaiでらっくす PLUS'), findsOneWidget);
-      expect(find.text('定數 暫定 12.0'), findsOneWidget);
+      expect(find.text('Deluxe+/DX'), findsOneWidget);
+      expect(find.text('Rating（暫定）'), findsOneWidget);
       expect(find.text('98.0000%'), findsOneWidget);
       expectLamp(tester, 'FC', null);
       expectLamp(tester, 'SYNC', null);
@@ -366,8 +395,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(shown(tester).type, ChartType.std);
-      expect(find.text('版本 GreeN'), findsOneWidget);
-      expect(find.text('定數 暫定 11.6'), findsOneWidget);
+      expect(find.text('GreeN/STD'), findsOneWidget);
+      expect(find.text('Rating（暫定）'), findsOneWidget);
       expect(find.text('101.0000%'), findsOneWidget);
       expectLamp(tester, 'AP+', MaiColors.dark.advanced);
       expectLamp(tester, 'FS+', MaiColors.dark.std);
@@ -411,8 +440,8 @@ void main() {
         ], region: region);
       }
       for (final (region, constant, achievement, date) in [
-        (NetRegion.intl, '定數 13.4', '99.0000%', '2026/12/1 00:00'),
-        (NetRegion.jp, '定數 13.7', '100.0000%', '2026/12/2 00:00'),
+        (NetRegion.intl, '13 / 13.4', '99.0000%', '2026/12/1 00:00'),
+        (NetRegion.jp, '13+ / 13.7', '100.0000%', '2026/12/2 00:00'),
       ]) {
         await tester.pumpWidget(
           page('ワードワードワード', region: region, type: ChartType.dx),
@@ -427,7 +456,8 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text(date), findsNWidgets(2));
+        expect(find.text(date), findsOneWidget);
+        expect(find.text(date.split(' ').first), findsOneWidget);
       }
     });
 
@@ -750,7 +780,8 @@ void main() {
       expect(tester.takeException(), isNull);
       final title = tester.widget<Text>(find.text(long));
       expect((title.maxLines, title.overflow), (null, null));
-      await tester.scrollUntilVisible(find.text('12345/12345 (5 ★)'), 140);
+      await tester.scrollUntilVisible(find.text('12345/12345'), 140);
+      expect(find.text('5★'), findsOneWidget);
       await tester.pumpAndSettle();
       expectLamp(tester, 'AP+', MaiColors.dark.advanced);
       expectLamp(tester, 'FDX+', MaiColors.dark.std);

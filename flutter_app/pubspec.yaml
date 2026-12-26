@@ -83,6 +83,14 @@ flutter:
     - assets/certs/globalsign_gcc_r46_ov_tls_ca_2025.pem
     # 匯出書籤，教學頁的「複製書籤程式碼」用（tool/bookmarklet/build.mjs 產生）。
     - assets/bookmarklet.txt
+    # Oxanium 的授權（OFL），要跟著字體一起散布。
+    - assets/fonts/Oxanium-OFL.txt
+
+  fonts:
+    # 單曲頁的數字（AppText.stat）。只有英數，中文用系統字體。
+    - family: Oxanium
+      fonts:
+        - asset: assets/fonts/Oxanium.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

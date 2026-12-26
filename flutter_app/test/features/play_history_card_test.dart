@@ -16,12 +16,12 @@ import 'package:mai_app/domain/dates.dart';
 import 'package:mai_app/domain/play_stats.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/song_detail/difficulty_tabs.dart';
+import 'package:mai_app/features/song_detail/play_history_summary.dart';
 import 'package:mai_app/features/song_detail/song_detail_screen.dart';
 import 'package:mai_app/providers/net_job_provider.dart';
 import 'package:mai_app/providers/net_play_stats_provider.dart';
 import 'package:mai_app/providers/net_session_provider.dart';
 import 'package:mai_app/providers/play_stats_provider.dart';
-import 'package:mai_app/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_overrides.dart';
@@ -144,21 +144,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// [label] 那一列右邊的值；沒有這一列是 null。
+  /// [label] 那一格的值；沒有這一格是 null。
   String? valueOf(WidgetTester tester, String label) => tester
-      .widgetList<ValueRow>(find.byType(ValueRow))
+      .widgetList<SongStat>(find.byType(SongStat))
       .where((r) => r.label == label)
       .firstOrNull
       ?.value;
 
-  Finder button(String label) => find.widgetWithText(OutlinedButton, label);
+  Finder button(String tooltip) =>
+      find.byWidgetPredicate((w) => w is IconButton && w.tooltip == tooltip);
 
   testWidgets('還沒查詢：不顯示 0 次；最後遊玩用同步到的', (tester) async {
     await best();
     await play(DateTime(2026, 12, 23, 20, 5));
     await open(tester);
-    expect(valueOf(tester, '遊玩次數'), '還沒查詢');
-    expect(valueOf(tester, '最後遊玩'), '2026/12/23 20:05');
+    expect(valueOf(tester, 'Count'), '還沒查詢');
+    expect(valueOf(tester, 'Last Played'), '2026/12/23');
     expect(find.textContaining('查詢於'), findsNothing);
   });
 
@@ -168,8 +169,8 @@ void main() {
     await play(DateTime(2026, 12, 20, 20, 2));
     await fetched();
     await open(tester);
-    expect(valueOf(tester, '遊玩次數'), '12 次');
-    expect(valueOf(tester, '最後遊玩'), dateTimeLabel(official));
+    expect(valueOf(tester, 'Count'), '12');
+    expect(valueOf(tester, 'Last Played'), dateLabel(official));
     expect(find.text('遊玩次數查詢於 2026/12/21 09:00'), findsOneWidget);
 
     await tester.tap(
@@ -179,8 +180,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(valueOf(tester, '遊玩次數'), '沒玩過');
-    expect(valueOf(tester, '最後遊玩'), isNull);
+    expect(valueOf(tester, 'Count'), '沒玩過');
+    expect(valueOf(tester, 'Last Played'), '—');
   });
 
   testWidgets('查詢後又玩過：最後遊玩用同步到的，並說明', (tester) async {
@@ -189,8 +190,8 @@ void main() {
     await play(DateTime(2026, 12, 23, 20, 5));
     await fetched();
     await open(tester);
-    expect(valueOf(tester, '遊玩次數'), '12 次');
-    expect(valueOf(tester, '最後遊玩'), '2026/12/23 20:05');
+    expect(valueOf(tester, 'Count'), '12');
+    expect(valueOf(tester, 'Last Played'), '2026/12/23');
     expect(find.textContaining('之後又玩過'), findsOneWidget);
 
     // 有成績但官方那一頁沒列：查詢之後才玩的，不能說沒玩過
@@ -201,37 +202,37 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(valueOf(tester, '遊玩次數'), '待更新');
+    expect(valueOf(tester, 'Count'), '待更新');
   });
 
   testWidgets('別首歌存入遊玩次數時不重建這張卡的摘要', (tester) async {
     await best();
     await fetched();
     await open(tester);
-    final count = find.widgetWithText(ValueRow, '遊玩次數');
-    final before = tester.widget<ValueRow>(count);
+    final count = find.widgetWithText(SongStat, 'Count');
+    final before = tester.widget<SongStat>(count);
     final provider = container(tester).read(playStatsProvider(_intl).notifier);
 
     provider.pageSaved('Link', 'std', {
       'master': PlayStats(playCount: 2, lastPlayedAt: official, fetchedAt: now),
     }, now);
     await tester.pumpAndSettle();
-    expect(tester.widget<ValueRow>(count), same(before));
+    expect(tester.widget<SongStat>(count), same(before));
 
     provider.pageSaved('TRUST', 'std', {
       'master': PlayStats(playCount: 3, lastPlayedAt: official, fetchedAt: now),
     }, now);
     await tester.pumpAndSettle();
-    expect(valueOf(tester, '遊玩次數'), '3 次');
+    expect(valueOf(tester, 'Count'), '3');
   });
 
   testWidgets('兩區分開', (tester) async {
     await fetched(region: NetRegion.jp, count: 3);
     await open(tester);
-    expect(valueOf(tester, '遊玩次數'), '還沒查詢');
+    expect(valueOf(tester, 'Count'), '還沒查詢');
     await tester.pumpWidget(const SizedBox());
     await open(tester, region: NetRegion.jp);
-    expect(valueOf(tester, '遊玩次數'), '3 次');
+    expect(valueOf(tester, 'Count'), '3');
   });
 
   testWidgets('沒登入：按鈕帶去登入這一區', (tester) async {
@@ -251,19 +252,19 @@ void main() {
     await open(tester);
     await login(tester);
     await tester.tap(button('更新遊玩次數'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<OutlinedButton>(button('正在抓遊玩次數…')).onPressed, isNull);
+    // 更新中一直轉圈，等不到靜止
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.widget<IconButton>(button('正在抓遊玩次數…')).onPressed, isNull);
     expect(find.textContaining('完成後才能更新'), findsNothing);
-    expect(valueOf(tester, '遊玩次數'), '12 次');
+    expect(valueOf(tester, 'Count'), '12');
 
     page.complete(null);
     await tester.pumpAndSettle();
-    expect(valueOf(tester, '遊玩次數'), '7 次');
+    expect(valueOf(tester, 'Count'), '7');
     expect(find.text('遊玩次數查詢於 2026/12/24 21:00'), findsOneWidget);
-    expect(
-      tester.widget<OutlinedButton>(button('更新遊玩次數')).onPressed,
-      isNotNull,
-    );
+    expect(tester.widget<IconButton>(button('更新遊玩次數')).onPressed, isNotNull);
   });
 
   testWidgets('更新失敗：顯示原因，原本的數字留著', (tester) async {
@@ -279,7 +280,7 @@ void main() {
       find.text(const NetFetchException(NetFetchErrorKind.network).message),
       findsOneWidget,
     );
-    expect(valueOf(tester, '遊玩次數'), '12 次');
+    expect(valueOf(tester, 'Count'), '12');
   });
 
   testWidgets('登入失效：說明，並帶去重新登入', (tester) async {
@@ -305,7 +306,7 @@ void main() {
         .read(netJobProvider.notifier)
         .begin(NetRegion.jp, NetJobKind.sync);
     await tester.pumpAndSettle();
-    expect(tester.widget<OutlinedButton>(button('更新遊玩次數')).onPressed, isNull);
+    expect(tester.widget<IconButton>(button('更新遊玩次數')).onPressed, isNull);
     expect(find.textContaining('完成後才能更新'), findsOneWidget);
   });
 
@@ -321,7 +322,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
-      expect(find.text('1234 次'), findsOneWidget);
+      expect(find.text('1234'), findsOneWidget);
       expect(tester.getSize(button('更新遊玩次數')).height, greaterThanOrEqualTo(44));
       expect(find.text('同步到的紀錄 1 筆，官方只提供最近 50 筆。'), findsOneWidget);
     });

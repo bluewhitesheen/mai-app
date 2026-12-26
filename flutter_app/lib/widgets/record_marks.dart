@@ -5,18 +5,26 @@ import '../domain/rating.dart';
 
 /// 成績共用的 FC 與 SYNC 燈號。
 class RecordMarks extends StatelessWidget {
-  const RecordMarks({super.key, required this.combo, required this.sync});
+  const RecordMarks({
+    super.key,
+    required this.combo,
+    required this.sync,
+    this.lampWidth = 56,
+  });
 
   final ComboMark combo;
   final SyncMark sync;
+  final double lampWidth;
 
   @override
   Widget build(BuildContext context) {
     final colors = MaiColors.of(context);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       spacing: AppSpacing.sm,
       children: [
         _MarkLamp(
+          width: lampWidth,
           label: combo == ComboMark.none ? 'FC' : combo.label,
           fill: switch (combo) {
             ComboMark.none => null,
@@ -25,6 +33,7 @@ class RecordMarks extends StatelessWidget {
           },
         ),
         _MarkLamp(
+          width: lampWidth,
           label: sync == SyncMark.none ? 'SYNC' : sync.label,
           fill: sync == SyncMark.none ? null : colors.std,
         ),
@@ -34,8 +43,13 @@ class RecordMarks extends StatelessWidget {
 }
 
 class _MarkLamp extends StatelessWidget {
-  const _MarkLamp({required this.label, required this.fill});
+  const _MarkLamp({
+    required this.width,
+    required this.label,
+    required this.fill,
+  });
 
+  final double width;
   final String label;
   final Color? fill;
 
@@ -47,7 +61,7 @@ class _MarkLamp extends StatelessWidget {
       label: '$label ${fill == null ? '未達成' : '達成'}',
       excludeSemantics: true,
       child: Container(
-        width: 56,
+        width: width,
         height: 28,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
