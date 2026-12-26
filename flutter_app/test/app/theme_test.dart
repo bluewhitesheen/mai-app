@@ -4,11 +4,11 @@ import 'package:mai_app/domain/rating.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('深色 theme 掛上 MaiColors，底色和原型一致', () {
+  test('深色 theme 掛上 MaiColors，底色正確', () {
     final theme = buildMaiTheme();
     expect(theme.brightness, Brightness.dark);
     expect(theme.extension<MaiColors>(), same(MaiColors.dark));
-    expect(theme.scaffoldBackgroundColor, const Color(0xFF141533));
+    expect(theme.scaffoldBackgroundColor, const Color(0xFF1F1E33));
     expect(theme.colorScheme.primary, const Color(0xFFFF7AB8));
   });
 

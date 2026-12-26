@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/arcades/arcade.dart';
 import 'package:mai_app/domain/arcade_list.dart';
@@ -24,6 +27,25 @@ const _tokyo = Arcade(
 );
 
 void main() {
+  test('arcadeRegionLabel：拿掉都府県縣市，北海道不變', () {
+    expect(
+      [
+        for (final r in ['富山県', '神奈川県', '東京都', '京都府', '北海道', '台北市', '苗栗縣'])
+          arcadeRegionLabel(r),
+      ],
+      ['富山', '神奈川', '東京', '京都', '北海道', '台北', '苗栗'],
+    );
+  });
+
+  test('實際資料的地區拿掉縣市後不會撞名（例如新竹市和新竹縣）', () {
+    final json =
+        jsonDecode(File('assets/arcades.json').readAsStringSync()) as Map;
+    final regions = {
+      for (final a in json['arcades'] as List) (a as Map)['region'] as String,
+    };
+    expect(regions.map(arcadeRegionLabel).toSet(), hasLength(regions.length));
+  });
+
   test('大圓距離及顯示門檻', () {
     const origin = (lat: 0.0, lng: 0.0);
     expect(arcadeDistanceKm(origin, origin), 0);

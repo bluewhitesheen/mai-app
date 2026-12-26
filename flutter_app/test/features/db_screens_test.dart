@@ -39,8 +39,8 @@ Future<void> _setSize(WidgetTester tester, Size size) async {
   addTearDown(tester.view.reset);
 }
 
-/// 選 MASTER 和等級；[label] 是 `全部` 或 `13` 這種格式。
-Future<void> _tapLevel(WidgetTester tester, String label) async {
+/// 選 MASTER 和等級；[label] 是 `13` 這種格式，null 是全部。
+Future<void> _tapLevel(WidgetTester tester, String? label) async {
   await selectSongDifficulty(tester, 'MASTER');
   await selectSongLevel(tester, label);
 }
@@ -120,7 +120,7 @@ void main() {
         'Trust',
       ]);
 
-      await _tapLevel(tester, '全部');
+      await _tapLevel(tester, null);
       final rows = tester.widgetList<ChartRow>(find.byType(ChartRow)).toList();
       expect(rows, hasLength(intlMasters));
       expect(find.text('譜面 $intlMasters 個'), findsOneWidget);
@@ -186,7 +186,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tapLevel(tester, '全部');
+      await _tapLevel(tester, null);
       expect(find.byType(ChartRow), findsNWidgets(intlMasters));
     });
 

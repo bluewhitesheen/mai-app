@@ -29,6 +29,11 @@ String arcadeDistanceLabel(double km) {
   return '${km.toStringAsFixed(km < 100 ? 1 : 0)} km';
 }
 
+/// 選單上的地區名稱，拿掉行政區的字：`富山県` → `富山`、`台北市` → `台北`。
+/// 北海道的「道」是名字的一部分，留著。
+String arcadeRegionLabel(String region) =>
+    region.replaceFirst(RegExp(r'[都府県縣市]$'), '');
+
 typedef ArcadeListEntry = ({Arcade arcade, double? distanceKm});
 
 List<ArcadeListEntry> buildArcadeList(

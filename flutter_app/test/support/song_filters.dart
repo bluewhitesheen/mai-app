@@ -29,16 +29,29 @@ Future<void> tapSheetOption(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// 選等級：[label] 是選單裡的字，例如 `全部`、`13+`。
-Future<void> selectSongLevel(WidgetTester tester, String label) async {
-  await openLevelSheet(tester);
-  await tapSheetOption(tester, label);
+/// 關掉選單。
+Future<void> closeSheet(WidgetTester tester) async {
+  Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+  await tester.pumpAndSettle();
 }
 
-/// 選難度：[label] 是難度名稱，例如 `BASIC`、`Re:MASTER`。
-Future<void> selectSongDifficulty(WidgetTester tester, String label) async {
+/// 在打開的多選選單裡清除，再只選 [label]（null 就是全部），然後關掉。
+Future<void> _selectOnly(WidgetTester tester, String? label) async {
+  await tapSheetOption(tester, '清除');
+  if (label != null) await tapSheetOption(tester, label);
+  await closeSheet(tester);
+}
+
+/// 只選這個等級，例如 `13+`；null 是全部。
+Future<void> selectSongLevel(WidgetTester tester, String? label) async {
+  await openLevelSheet(tester);
+  await _selectOnly(tester, label);
+}
+
+/// 只選這個難度，例如 `BASIC`、`Re:MASTER`；null 是全部。
+Future<void> selectSongDifficulty(WidgetTester tester, String? label) async {
   await openDifficultySheet(tester);
-  await tapSheetOption(tester, label);
+  await _selectOnly(tester, label);
 }
 
 /// 選 MASTER、13+（預設是全部難度、全部等級）。

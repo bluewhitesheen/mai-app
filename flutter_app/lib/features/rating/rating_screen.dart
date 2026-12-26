@@ -109,10 +109,23 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
       // 圖片用 userDataProvider 的成績，沒有能算 rating 的就不顯示
       trailing: region == null || records.isEmpty
           ? null
-          : IconButton(
-              onPressed: () => context.push(AppRoutes.b50Image),
-              tooltip: '產生 B50 圖片',
-              icon: const Icon(Icons.image_outlined),
+          : Tooltip(
+              message: '產生 B50 圖片',
+              child: OutlinedButton(
+                onPressed: () => context.push(AppRoutes.b50Image),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.accent,
+                  side: BorderSide(color: colors.accent),
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                ),
+                child: Text(
+                  'B50',
+                  style: AppText.small.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
       itemCount: rows.length,
       itemBuilder: (context, i) {

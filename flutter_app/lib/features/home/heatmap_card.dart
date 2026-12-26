@@ -170,7 +170,6 @@ class _DayCell extends StatelessWidget {
 
   final int day;
 
-  /// 還沒到的日子是 -1，只畫框。
   final int level;
 
   @override
@@ -178,8 +177,7 @@ class _DayCell extends StatelessWidget {
     final colors = MaiColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: level < 0 ? null : colors.heatLevel(level),
-        border: level < 0 ? Border.all(color: colors.heatLevel(0)) : null,
+        color: colors.heatLevel(level),
         borderRadius: BorderRadius.circular(3),
       ),
       child: Padding(

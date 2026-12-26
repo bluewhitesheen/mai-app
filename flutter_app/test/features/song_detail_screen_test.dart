@@ -597,7 +597,7 @@ void main() {
       await pumpApp(tester);
       await openTab(tester, '歌曲');
       await selectSongDifficulty(tester, 'EXPERT');
-      await selectSongLevel(tester, '全部');
+      await selectSongLevel(tester, null);
       final list = find.descendant(
         of: find.byType(SongsScreen),
         matching: find.byWidgetPredicate(

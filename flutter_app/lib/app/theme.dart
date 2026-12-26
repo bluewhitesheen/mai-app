@@ -15,11 +15,12 @@ import '../domain/song_list.dart';
 
 /// 原型 `colors` 的原始色值，只在這個檔案內用。
 abstract final class _P {
-  static const bg = Color(0xFF141533);
-  static const surface = Color(0xFF1E2048);
-  static const surfaceAlt = Color(0xFF262960);
-  static const border = Color(0xFF3A3D7A);
-  static const tabBar = Color(0xFF1B1D45);
+  static const bg = Color(0xFF1F1E33);
+  static const surface = Color(0xFF2B2A4A);
+  static const surfaceAlt = Color(0xFF35345C);
+  static const border = Color(0xFF4A4980);
+  static const controlBorder = Color(0xFF7473B4);
+  static const tabBar = Color(0xFF25243F);
   static const text = Color(0xFFECEEFE);
   static const textSecondary = Color(0xFFB9BCE6);
   static const textMuted = Color(0xFF9FA3D8);
@@ -27,7 +28,7 @@ abstract final class _P {
   static const positive = Color(0xFF8FF0B8);
   static const positiveBg = Color(0xFF1D4A3A);
   static const negative = Color(0xFFFF9B9B);
-  static const segmentSelected = Color(0xFF3A3E86);
+  static const segmentSelected = Color(0xFF42407F);
   static const dx = Color(0xFFF5A04A);
   static const std = Color(0xFF6AA8FF);
   static const onBadge = Color(0xFF1A1033);
@@ -38,7 +39,7 @@ abstract final class _P {
   static const remaster = Color(0xFFE3C8FF);
   static const utage = Color(0xFF58DCEB);
   static const jacketText = Color(0xD0FFFFFF);
-  static const avatar = Color(0xFF34387A);
+  static const avatar = Color(0xFF45438A);
 }
 
 /// 原型 theme 的所有色彩 token，掛在 [ThemeData.extensions] 上。
@@ -49,6 +50,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     required this.surface,
     required this.surfaceAlt,
     required this.border,
+    required this.controlBorder,
     required this.tabBar,
     required this.text,
     required this.textSecondary,
@@ -80,6 +82,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     surface: _P.surface,
     surfaceAlt: _P.surfaceAlt,
     border: _P.border,
+    controlBorder: _P.controlBorder,
     tabBar: _P.tabBar,
     text: _P.text,
     textSecondary: _P.textSecondary,
@@ -100,7 +103,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     remaster: _P.remaster,
     utage: _P.utage,
     heat: [
-      Color(0xFF2A2D63),
+      Color(0xFF36355E),
       Color(0xFF1F6B45),
       Color(0xFF23934F),
       Color(0xFF2FBF63),
@@ -129,7 +132,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
       Color(0xFF6A8CF0),
       Color(0xFF4F6DC4),
       Color(0xFF6B6F9E),
-      Color(0xFF3A3D6A),
+      Color(0xFF55547F),
     ],
   );
 
@@ -142,6 +145,9 @@ class MaiColors extends ThemeExtension<MaiColors> {
   final Color surface;
   final Color surfaceAlt;
   final Color border;
+
+  /// 搜尋框、選單按鈕的框線，比 [border] 亮：對底色和卡片色都有 3:1（WCAG 1.4.11）。
+  final Color controlBorder;
   final Color tabBar;
   final Color text;
   final Color textSecondary;
@@ -217,6 +223,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
     Color? surface,
     Color? surfaceAlt,
     Color? border,
+    Color? controlBorder,
     Color? tabBar,
     Color? text,
     Color? textSecondary,
@@ -246,6 +253,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
       surface: surface ?? this.surface,
       surfaceAlt: surfaceAlt ?? this.surfaceAlt,
       border: border ?? this.border,
+      controlBorder: controlBorder ?? this.controlBorder,
       tabBar: tabBar ?? this.tabBar,
       text: text ?? this.text,
       textSecondary: textSecondary ?? this.textSecondary,
@@ -281,6 +289,7 @@ class MaiColors extends ThemeExtension<MaiColors> {
       surface: l(surface, other.surface),
       surfaceAlt: l(surfaceAlt, other.surfaceAlt),
       border: l(border, other.border),
+      controlBorder: l(controlBorder, other.controlBorder),
       tabBar: l(tabBar, other.tabBar),
       text: l(text, other.text),
       textSecondary: l(textSecondary, other.textSecondary),

@@ -182,7 +182,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('譜面 1234 個'), findsOneWidget);
-      expect(find.byType(OptionPicker<Difficulty?>), findsOneWidget);
+      expect(find.byType(MultiOptionPicker<Difficulty>), findsOneWidget);
     });
   }
 }

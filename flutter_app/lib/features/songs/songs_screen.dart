@@ -17,10 +17,10 @@ import 'rank_distribution_card.dart';
 /// 歌曲分頁（原型 `app/src/app/(tabs)/songs.tsx`）：搜尋、難度和等級篩選、
 /// 評價分布、隱藏未遊玩、譜面清單。
 ///
-/// 難度、等級、版本和排序都用 [OptionPicker]（點了從下方拉出選單）。等級選項是目前
-/// 地區、目前難度的資料裡實際有的等級（[availableLevels]）加上「全部」；
-/// 難度、等級、版本預設都是全部。四個按鈕擠在同一列，所以按鈕上用縮寫。
-/// 選的等級在目前的資料裡不存在（換了難度或地區）就當作全部。
+/// 難度、等級可以選好幾個（[MultiOptionPicker]），版本和排序選一個（[OptionPicker]），
+/// 點了都從下方拉出選單。等級選項是目前地區、目前難度的資料裡實際有的等級
+/// （[availableLevels]）。難度、等級、版本預設都是全部。四個按鈕擠在同一列，所以
+/// 按鈕上用縮寫。選的等級在目前的資料裡不存在（換了難度或地區）就拿掉。
 ///
 /// 篩選狀態放在 widget 的 State；StatefulShellRoute.indexedStack 會保留這個
 /// State，所以切分頁再切回來，篩選和捲動位置都還在。
@@ -53,11 +53,11 @@ const songsSortPickerKey = ValueKey('songs.sortPicker');
 class _SongsScreenState extends ConsumerState<SongsScreen> {
   final _query = TextEditingController();
 
-  /// null 是全部。
-  Difficulty? _difficulty;
+  /// 空的是全部。
+  Set<Difficulty> _difficulties = const {};
 
-  /// 使用者選的等級，null 是全部。畫面上用的是 [levelOrAll] 之後的值。
-  String? _level;
+  /// 使用者選的等級，空的是全部。畫面上用的是 [levelsStillAvailable] 之後的值。
+  Set<String> _selectedLevels = const {};
   int? _versionId;
   SongSort _sort = SongSort.constantDesc;
 
@@ -73,7 +73,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
 
   /// 上次算等級選項用的資料和難度
   List<Chart>? _levelsCharts;
-  Difficulty? _levelsDifficulty;
+  Set<Difficulty>? _levelsDifficulties;
   List<String> _levels = const [];
 
   List<Chart>? _versionsCharts;
@@ -101,10 +101,11 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
 
   /// 目前難度的等級選項；資料或難度變了才重算。
   List<String> _levelsFor(List<Chart> charts) {
-    if (!identical(charts, _levelsCharts) || _difficulty != _levelsDifficulty) {
+    if (!identical(charts, _levelsCharts) ||
+        !identical(_difficulties, _levelsDifficulties)) {
       _levelsCharts = charts;
-      _levelsDifficulty = _difficulty;
-      _levels = availableLevels(charts, difficulty: _difficulty);
+      _levelsDifficulties = _difficulties;
+      _levels = availableLevels(charts, difficulties: _difficulties);
     }
     return _levels;
   }
@@ -113,7 +114,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   SongList _listFor(
     List<Chart> charts,
     Map<String, BestRecord> records,
-    String? level,
+    Set<String> levels,
     int? versionId,
   ) {
     if (_list case final list?
@@ -127,10 +128,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       charts,
       records,
       query: _query.text,
-      level: level,
+      levels: levels,
       versionId: versionId,
       sort: _sort,
-      difficulty: _difficulty,
+      difficulties: _difficulties,
       hideUnplayed: _hidesUnplayed(records),
     );
   }
@@ -138,13 +139,13 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
   bool _hidesUnplayed(Map<String, BestRecord> records) =>
       _hideUnplayed ?? records.isNotEmpty;
 
-  /// 換難度：選的等級在新難度沒有就回到全部。
-  /// 畫面上看到的等級是全部（選的等級在舊難度就不存在）時，換完也是全部。
-  void _onDifficultyChanged(Difficulty? d, List<Chart> charts) {
-    final shown = levelOrAll(_level, _levelsFor(charts));
+  /// 換難度：拿掉新難度沒有的等級。以畫面上看到的等級為準，所以舊難度就沒有的
+  /// 不會又跑出來。
+  void _onDifficultiesChanged(Set<Difficulty> d, List<Chart> charts) {
+    final shown = levelsStillAvailable(_selectedLevels, _levelsFor(charts));
     _update(() {
-      _difficulty = d;
-      _level = levelForDifficulty(charts, shown, d);
+      _difficulties = d;
+      _selectedLevels = levelsStillAvailable(shown, _levelsFor(charts));
     });
   }
 
@@ -181,23 +182,27 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     // 資料還沒好（載入中、讀不到、沒有譜面）時篩選按鈕顯示預設值、不能按。
     final ready =
         chartsValue != null && recordsValue != null && chartsValue.isNotEmpty;
-    final levels = ready ? _levelsFor(chartsValue) : null;
-    final level = levels == null ? _level : levelOrAll(_level, levels);
+    final levels = ready ? _levelsFor(chartsValue) : const <String>[];
+    final selectedLevels = ready
+        ? levelsStillAvailable(_selectedLevels, levels)
+        : _selectedLevels;
     final versions = ready ? _versionsFor(chartsValue) : const <ChartVersion>[];
     final versionId = versionOrAll(_versionId, versions);
     final filters = [
       _SearchField(controller: _query),
       _FilterPickers(
-        difficulty: _difficulty,
-        level: level,
-        levels: levels ?? const [],
+        difficulties: _difficulties,
+        selectedLevels: selectedLevels,
+        levels: levels,
         versionId: versionId,
         versions: versions,
         sort: _sort,
-        onDifficultyChanged: ready
-            ? (d) => _onDifficultyChanged(d, chartsValue)
+        onDifficultiesChanged: ready
+            ? (d) => _onDifficultiesChanged(d, chartsValue)
             : null,
-        onLevelChanged: ready ? (v) => _update(() => _level = v) : null,
+        onLevelsChanged: ready
+            ? (v) => _update(() => _selectedLevels = v)
+            : null,
         onVersionChanged: ready ? (v) => _update(() => _versionId = v) : null,
         onSortChanged: ready ? (s) => _update(() => _sort = s) : null,
       ),
@@ -239,7 +244,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     final userData = widget.records == null
         ? ref.watch(userDataProvider).value
         : null;
-    final list = _listFor(chartsValue, recordsValue, level, versionId);
+    final list = _listFor(chartsValue, recordsValue, selectedLevels, versionId);
     final charts = list.charts;
     return AppScreen(
       title: '歌曲',
@@ -266,9 +271,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
             onSync: () => context.push(AppRoutes.sync),
           ),
         RankDistributionCard(
-          title: level == null && _difficulty == null
+          title: selectedLevels.isEmpty && _difficulties.isEmpty
               ? '全部'
-              : [?level, ?_difficulty?.label].join(' · '),
+              : [
+                  if (selectedLevels.isNotEmpty)
+                    levels.where(selectedLevels.contains).join('、'),
+                  if (_difficulties.isNotEmpty)
+                    [
+                      for (final d in Difficulty.values)
+                        if (_difficulties.contains(d)) d.label,
+                    ].join('、'),
+                ].join(' · '),
           distribution: list.distribution,
         ),
         _ListHeader(
@@ -304,30 +317,30 @@ String _shortDifficulty(Difficulty d) => switch (d) {
 /// 還是放不下時由 [OptionPicker] 縮小字。
 class _FilterPickers extends StatelessWidget {
   const _FilterPickers({
-    required this.difficulty,
-    required this.level,
+    required this.difficulties,
+    required this.selectedLevels,
     required this.levels,
     required this.versionId,
     required this.versions,
     required this.sort,
-    required this.onDifficultyChanged,
-    required this.onLevelChanged,
+    required this.onDifficultiesChanged,
+    required this.onLevelsChanged,
     required this.onVersionChanged,
     required this.onSortChanged,
   });
 
-  /// null 是全部。
-  final Difficulty? difficulty;
-  final String? level;
+  /// 空的是全部。
+  final Set<Difficulty> difficulties;
+  final Set<String> selectedLevels;
 
-  /// 等級選項（不含全部），由低到高。
+  /// 等級選項，由低到高。
   final List<String> levels;
   final int? versionId;
   final List<ChartVersion> versions;
   final SongSort sort;
 
-  final ValueChanged<Difficulty?>? onDifficultyChanged;
-  final ValueChanged<String?>? onLevelChanged;
+  final ValueChanged<Set<Difficulty>>? onDifficultiesChanged;
+  final ValueChanged<Set<String>>? onLevelsChanged;
   final ValueChanged<int?>? onVersionChanged;
   final ValueChanged<SongSort>? onSortChanged;
 
@@ -338,16 +351,16 @@ class _FilterPickers extends StatelessWidget {
       spacing: AppSpacing.xs,
       children: [
         Expanded(
-          flex: 72,
-          child: OptionPicker<Difficulty?>(
+          flex: 70,
+          child: MultiOptionPicker<Difficulty>(
             key: songsDifficultyPickerKey,
             title: '難度',
-            value: difficulty,
+            emptyLabel: '全難度',
+            values: difficulties,
             compact: true,
             // 難度一列一個，像清單。
             minOptionWidth: double.infinity,
             options: [
-              const PickerOption(null, '全部', buttonLabel: 'ALL'),
               for (final d in Difficulty.values)
                 PickerOption(
                   d,
@@ -356,25 +369,23 @@ class _FilterPickers extends StatelessWidget {
                   color: colors.difficulty(d),
                 ),
             ],
-            onChanged: onDifficultyChanged,
+            onChanged: onDifficultiesChanged,
           ),
         ),
         Expanded(
-          flex: 54,
-          child: OptionPicker<String?>(
+          flex: 70,
+          child: MultiOptionPicker<String>(
             key: songsLevelPickerKey,
             title: '等級',
-            value: level,
+            emptyLabel: '全等級',
+            values: selectedLevels,
             compact: true,
-            options: [
-              const PickerOption(null, '全部'),
-              for (final l in levels) PickerOption(l, l),
-            ],
-            onChanged: onLevelChanged,
+            options: [for (final l in levels) PickerOption(l, l)],
+            onChanged: onLevelsChanged,
           ),
         ),
         Expanded(
-          flex: 98,
+          flex: 92,
           child: OptionPicker<int?>(
             key: songsVersionPickerKey,
             title: '版本',
@@ -389,7 +400,7 @@ class _FilterPickers extends StatelessWidget {
           ),
         ),
         Expanded(
-          flex: 84,
+          flex: 74,
           child: OptionPicker<SongSort>(
             key: songsSortPickerKey,
             title: '排序',
@@ -420,7 +431,7 @@ class _SearchField extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        border: Border.all(color: colors.border),
+        border: Border.all(color: colors.controlBorder),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: ConstrainedBox(

@@ -66,6 +66,21 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
+/// 點 [button] 打開選單，回傳選單裡依序的文字。
+Future<List<String?>> _sheetTexts(WidgetTester tester, String button) async {
+  await tester.tap(find.text(button));
+  await tester.pumpAndSettle();
+  return [
+    for (final t in tester.widgetList<Text>(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Text),
+      ),
+    ))
+      t.data,
+  ];
+}
+
 void main() {
   testWidgets('只在按下按鈕後定位，等待中禁止重按，成功後按距離排序', (tester) async {
     var calls = 0;
@@ -176,6 +191,46 @@ void main() {
     expect(tester.widget<TextField>(search).controller?.text, '測試');
   });
 
+  testWidgets('地區選單：日本、台灣各一區、照資料順序；選了國家只剩那一區', (tester) async {
+    Arcade at(String id, ArcadeCountry country, String region) => Arcade(
+      id: id,
+      name: '店 $id',
+      address: '地址',
+      country: country,
+      region: region,
+      lat: 25,
+      lng: 121,
+    );
+    await _open(
+      tester,
+      locate: () async => throw StateError('不該定位'),
+      arcades: [
+        at('1', ArcadeCountry.tw, '高雄市'),
+        at('2', ArcadeCountry.jp, '東京都'),
+        at('3', ArcadeCountry.tw, '台東縣'),
+        at('4', ArcadeCountry.jp, '三重県'),
+      ],
+    );
+    const jp = ['日本', '東京', '三重'];
+    expect(await _sheetTexts(tester, '全部地區'), [
+      '地區',
+      '全部',
+      ...jp,
+      '台灣',
+      '高雄',
+      '台東',
+    ]);
+    await tester.tap(find.text('台東'));
+    await tester.pumpAndSettle();
+    expect(find.text('店 3'), findsOneWidget);
+    expect(find.text('店 1'), findsNothing);
+
+    await _sheetTexts(tester, '全部國家');
+    await tester.tap(find.text('日本'));
+    await tester.pumpAndSettle();
+    expect(await _sheetTexts(tester, '全部地區'), ['地區', '全部', ...jp]);
+  });
+
   testWidgets('320 寬大字級可開選單、篩選、捲到資料來源', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -187,7 +242,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('全部地區'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('台北市'));
+    await tester.tap(find.text('台北'));
     await tester.pumpAndSettle();
     expect(find.text('東京店'), findsNothing);
     await tester.scrollUntilVisible(

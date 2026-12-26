@@ -65,10 +65,16 @@ class _ArcadesScreenState extends ConsumerState<ArcadesScreen> {
     final data = ref.watch(arcadesProvider);
     final catalog = data.value;
     final arcades = catalog?.arcades ?? const <Arcade>[];
-    final regions = {
-      for (final arcade in arcades)
-        if (_country == null || arcade.country == _country) arcade.region,
-    }.toList()..sort();
+    // 日本一區、台灣一區；區內照資料的順序（由北到南）。
+    final regions = [
+      for (final country in const [ArcadeCountry.jp, ArcadeCountry.tw])
+        if (_country == null || _country == country)
+          for (final region in {
+            for (final arcade in arcades)
+              if (arcade.country == country) arcade.region,
+          })
+            (country, region),
+    ];
     final entries = buildArcadeList(
       arcades,
       query: _search.text,
@@ -145,8 +151,12 @@ class _ArcadesScreenState extends ConsumerState<ArcadesScreen> {
                     value: _region,
                     options: [
                       const PickerOption(null, '全部', buttonLabel: '全部地區'),
-                      for (final region in regions)
-                        PickerOption(region, region),
+                      for (final (country, region) in regions)
+                        PickerOption(
+                          region,
+                          arcadeRegionLabel(region),
+                          section: country.label,
+                        ),
                     ],
                     onChanged: regions.isEmpty
                         ? null

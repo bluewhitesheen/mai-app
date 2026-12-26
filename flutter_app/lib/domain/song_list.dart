@@ -94,13 +94,19 @@ int compareLevels(String a, String b) {
   return key(ma).compareTo(key(mb));
 }
 
-/// [charts] 裡（只看 [difficulty]，null 是全部難度）實際出現的等級
-/// （[Chart.level]），不重複、由低到高（[compareLevels]），宴的等級（`13?`）排在
-/// 一般等級後面。不含「全部」。
-List<String> availableLevels(Iterable<Chart> charts, {Difficulty? difficulty}) {
+/// [charts] 裡（只看 [difficulties]，空的是全部難度）實際出現的等級
+/// （[Chart.level]），不重複、由低到高（[compareLevels]）。
+/// 宴的等級（`13?`）只有 [difficulties] 包含宴時才列，排在一般等級後面。
+List<String> availableLevels(
+  Iterable<Chart> charts, {
+  Set<Difficulty> difficulties = const {},
+}) {
   final levels = <String>{
     for (final c in charts)
-      if (difficulty == null || c.difficulty == difficulty) c.level,
+      if (difficulties.isEmpty
+          ? c.difficulty != Difficulty.utage
+          : difficulties.contains(c.difficulty))
+        c.level,
   };
   bool isUtage(String level) => level.length > 1 && level.endsWith('?');
   return List.unmodifiable(
@@ -111,18 +117,12 @@ List<String> availableLevels(Iterable<Chart> charts, {Difficulty? difficulty}) {
   );
 }
 
-/// [level] 在 [levels] 裡就照用，不在（或本來就是 null）就是全部（null）。
-/// 換難度、換地區之後選的等級可能不存在，用這個退回「全部」。
-String? levelOrAll(String? level, List<String> levels) =>
-    level != null && levels.contains(level) ? level : null;
-
-/// 換成 [difficulty] 之後的等級：[level] 在新難度（[charts] 裡）還有就照用，
-/// 沒有就回到全部（null）。[difficulty] 是 null 代表全部難度。
-String? levelForDifficulty(
-  Iterable<Chart> charts,
-  String? level,
-  Difficulty? difficulty,
-) => levelOrAll(level, availableLevels(charts, difficulty: difficulty));
+/// 選的等級 [selected] 裡，[available] 還有的那些。換難度、換地區之後選的等級
+/// 可能不存在，用這個拿掉；空的就是全部等級。
+Set<String> levelsStillAvailable(
+  Set<String> selected,
+  List<String> available,
+) => selected.intersection(available.toSet());
 
 /// 目前地區全部難度的收錄版本，不含「全部」和未知版本。
 List<ChartVersion> availableVersions(Iterable<Chart> charts) {
@@ -159,11 +159,11 @@ List<List<ChartVersion>> versionRows(List<ChartVersion> versions) {
 }
 
 enum SongSort {
-  constantDesc('定數高到低', '定數 ↓'),
-  constantAsc('定數低到高', '定數 ↑'),
-  achievementDesc('達成率高到低', '達成率 ↓'),
-  achievementAsc('達成率低到高', '達成率 ↑'),
-  versionDesc('版本新到舊', '版本 ↓');
+  constantDesc('定數高到低', '定數↓'),
+  constantAsc('定數低到高', '定數↑'),
+  achievementDesc('達成率高到低', '達成率↓'),
+  achievementAsc('達成率低到高', '達成率↑'),
+  versionDesc('版本新到舊', '版本↓');
 
   const SongSort(this.label, this.shortLabel);
 
@@ -205,8 +205,8 @@ class SongList {
 
 /// 套用歌曲頁的篩選條件：
 /// - [query]：曲名部分符合，比對前兩邊都過 [normalizeForSearch]（不分大小寫、全半形）
-/// - [level]：譜面的顯示等級 [Chart.level]（例如 `'13+'`），null 是全部等級
-/// - [difficulty]：只留這個難度，null 是全部難度
+/// - [levels]：只留這些顯示等級 [Chart.level]（例如 `'13+'`），空的是全部等級
+/// - [difficulties]：只留這些難度，空的是全部難度
 /// - [versionId]：目前地區的收錄版本，null 是全部版本
 /// - [hideUnplayed]：拿掉沒有成績的譜面（只影響 [SongList.charts]）
 ///
@@ -216,8 +216,8 @@ SongList buildSongList(
   List<Chart> charts,
   Map<String, BestRecord> records, {
   String query = '',
-  String? level,
-  Difficulty? difficulty,
+  Set<String> levels = const {},
+  Set<Difficulty> difficulties = const {},
   int? versionId,
   SongSort sort = SongSort.constantDesc,
   bool hideUnplayed = false,
@@ -225,8 +225,8 @@ SongList buildSongList(
   final q = normalizeForSearch(query);
   final matched = <(int, Chart)>[
     for (final (i, c) in charts.indexed)
-      if ((level == null || c.level == level) &&
-          (difficulty == null || c.difficulty == difficulty) &&
+      if ((levels.isEmpty || levels.contains(c.level)) &&
+          (difficulties.isEmpty || difficulties.contains(c.difficulty)) &&
           (versionId == null || c.version?.id == versionId) &&
           (q.isEmpty || normalizeForSearch(c.title).contains(q)))
         (i, c),

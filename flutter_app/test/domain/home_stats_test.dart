@@ -77,7 +77,7 @@ void main() {
       expect(counts, {DateTime(2026, 12, 20): 2, DateTime(2026, 12, 21): 1});
     });
 
-    test('上個月和這個月，今天之後是 -1', () {
+    test('上個月和這個月，只到今天', () {
       final map = buildHeatmap([
         ..._plays(DateTime(2026, 12, 22), 3), // 今天 → 1
         ..._plays(DateTime(2026, 12, 1), 12), // → 4
@@ -87,17 +87,17 @@ void main() {
       expect(map.todayCount, 3);
       final [nov, dec] = map.months;
       expect((nov.year, nov.month, nov.levels.length), (2026, 11, 30));
-      expect((dec.year, dec.month, dec.levels.length), (2026, 12, 31));
+      expect((dec.year, dec.month, dec.levels.length), (2026, 12, 22));
       // 2026-11-01 是週日，12-01 是週二
       expect((nov.leadingBlanks, dec.leadingBlanks), (0, 2));
       expect(nov.levels, [...List.filled(29, 0), 2]);
-      expect(dec.levels, [4, ...List.filled(20, 0), 1, ...List.filled(9, -1)]);
+      expect(dec.levels, [4, ...List.filled(20, 0), 1]);
     });
 
     test('一月往前是去年十二月，閏年二月有 29 天', () {
       final jan = buildHeatmap(const [], today: DateTime(2027, 1, 31));
       expect(jan.months.map((m) => (m.year, m.month)), [(2026, 12), (2027, 1)]);
-      expect(jan.months.last.levels, isNot(contains(-1)));
+      expect(jan.months.last.levels, hasLength(31));
       final mar = buildHeatmap(const [], today: DateTime(2028, 3, 31));
       expect(mar.months.first.levels, hasLength(29));
     });

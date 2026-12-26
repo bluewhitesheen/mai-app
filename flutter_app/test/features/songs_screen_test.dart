@@ -103,12 +103,13 @@ List<String> _rowIds(WidgetTester tester) => [
     r.chart.id,
 ];
 
-String? _pickedLevel(WidgetTester tester) =>
-    tester.widget<OptionPicker<String?>>(find.byKey(songsLevelPickerKey)).value;
+Set<String> _pickedLevels(WidgetTester tester) => tester
+    .widget<MultiOptionPicker<String>>(find.byKey(songsLevelPickerKey))
+    .values;
 
-Difficulty? _pickedDifficulty(WidgetTester tester) => tester
-    .widget<OptionPicker<Difficulty?>>(find.byKey(songsDifficultyPickerKey))
-    .value;
+Set<Difficulty> _pickedDifficulties(WidgetTester tester) => tester
+    .widget<MultiOptionPicker<Difficulty>>(find.byKey(songsDifficultyPickerKey))
+    .values;
 
 void main() {
   testWidgets('320 寬選版本和排序，換地區後版本退回全部、保留排序', (tester) async {
@@ -150,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
     await showUnplayed(tester);
     expect(find.text('全部版本'), findsOneWidget);
-    expect(find.text('定數 ↓'), findsOneWidget);
+    expect(find.text('定數↓'), findsOneWidget);
     expect(_rowIds(tester), ['b', 'c', 'a']);
     await tester.tap(find.byKey(songsVersionPickerKey));
     await tester.pumpAndSettle();
@@ -171,7 +172,7 @@ void main() {
     await tapSheetOption(tester, '定數低到高');
     expect(_rowIds(tester), ['a', 'b']);
     expect(find.text('遊玩 1 / 2'), findsOneWidget);
-    expect(find.text('定數 ↑'), findsOneWidget);
+    expect(find.text('定數↑'), findsOneWidget);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(SongsScreen)),
       listen: false,
@@ -192,10 +193,10 @@ void main() {
     expect(find.text('搜尋歌名'), findsOneWidget);
     final tops = <double>{};
     for (final (key, label) in [
-      (songsDifficultyPickerKey, 'ALL'),
-      (songsLevelPickerKey, '全部'),
+      (songsDifficultyPickerKey, '全難度'),
+      (songsLevelPickerKey, '全等級'),
       (songsVersionPickerKey, '全部版本'),
-      (songsSortPickerKey, '定數 ↓'),
+      (songsSortPickerKey, '定數↓'),
     ]) {
       expect(
         find.descendant(of: find.byKey(key), matching: find.text(label)),
@@ -204,8 +205,8 @@ void main() {
       tops.add(tester.getTopLeft(find.byKey(key)).dy);
     }
     expect(tops, hasLength(1), reason: '四個按鈕在同一列');
-    expect(_pickedDifficulty(tester), isNull);
-    expect(_pickedLevel(tester), isNull);
+    expect(_pickedDifficulties(tester), isEmpty);
+    expect(_pickedLevels(tester), isEmpty);
     expect(find.byType(ChartRow), findsNWidgets(mock.charts.length));
 
     await selectMaster13Plus(tester);
@@ -295,10 +296,11 @@ void main() {
     await showUnplayed(tester);
 
     await openLevelSheet(tester);
-    expect(sheetOptionLabels(tester), ['等級', '全部', '12+', '13', '13+']);
+    expect(sheetOptionLabels(tester), ['等級', '清除', '12+', '13', '13+']);
     await tapSheetOption(tester, '13');
+    await closeSheet(tester);
     expect(find.byType(BottomSheet), findsNothing);
-    expect(_pickedLevel(tester), '13');
+    expect(_pickedLevels(tester), {'13'});
     expect(find.text('13 · MASTER'), findsOneWidget);
     final lv13 = tester.widgetList<ChartRow>(find.byType(ChartRow)).toList();
     expect(lv13, hasLength(4)); // 13.4×2、13.2×2
@@ -308,13 +310,13 @@ void main() {
     expect(find.byType(ChartRow), findsOneWidget);
     expect(find.text('ネオンの海'), findsOneWidget);
 
-    await selectSongLevel(tester, '全部');
-    expect(_pickedLevel(tester), isNull);
+    await selectSongLevel(tester, null);
+    expect(_pickedLevels(tester), isEmpty);
     expect(find.text('MASTER'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(songsLevelPickerKey),
-        matching: find.text('全部'),
+        matching: find.text('全等級'),
       ),
       findsOneWidget,
     );
@@ -329,7 +331,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
 
     await openLevelSheet(tester);
-    await tapSheetOption(tester, '全部');
+    await closeSheet(tester);
     expect(tester.testTextInput.isVisible, isFalse);
   });
 
@@ -341,11 +343,11 @@ void main() {
     await tester.tapAt(const Offset(200, 20));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(_pickedLevel(tester), '13+');
+    expect(_pickedLevels(tester), {'13+'});
     expect(find.text('13+ · MASTER'), findsOneWidget);
   });
 
-  testWidgets('難度選單：全部＋6 個難度；換難度時等級選項跟著變，不存在的等級回到全部', (tester) async {
+  testWidgets('難度選單：6 個難度；換難度時等級選項跟著變，不存在的等級回到全部', (tester) async {
     await _setSize(tester, const Size(400, 3000));
     await tester.pumpWidget(
       _wrap(SongsScreen(charts: _multi, records: const {})),
@@ -359,7 +361,7 @@ void main() {
     await openDifficultySheet(tester);
     expect(sheetOptionLabels(tester), [
       '難度',
-      '全部',
+      '清除',
       'BASIC',
       'ADVANCED',
       'EXPERT',
@@ -367,48 +369,96 @@ void main() {
       'Re:MASTER',
       '宴',
     ]);
+    await tapSheetOption(tester, '清除');
     await tapSheetOption(tester, 'BASIC');
-    expect(_pickedDifficulty(tester), Difficulty.basic);
+    await closeSheet(tester);
+    expect(_pickedDifficulties(tester), {Difficulty.basic});
     // BASIC 沒有 13+：回到全部
-    expect(_pickedLevel(tester), isNull);
+    expect(_pickedLevels(tester), isEmpty);
     expect(find.text('BASIC'), findsOneWidget);
     expect(_rowIds(tester), ['b5', 'b5b', 'b3']);
     await openLevelSheet(tester);
-    expect(sheetOptionLabels(tester), ['等級', '全部', '3', '5']);
+    expect(sheetOptionLabels(tester), ['等級', '清除', '3', '5']);
     await tapSheetOption(tester, '5');
+    await closeSheet(tester);
     expect(find.text('5 · BASIC'), findsOneWidget);
     expect(_rowIds(tester), ['b5', 'b5b']);
 
     // 換回 MASTER：5 不存在，回到全部（不會自己跳回 13+）
     await selectSongDifficulty(tester, 'MASTER');
-    expect(_pickedLevel(tester), isNull);
+    expect(_pickedLevels(tester), isEmpty);
     expect(_rowIds(tester), ['m14', 'm13p2', 'm13p', 'm13']);
 
     // MASTER 13 → EXPERT 也有 13：保留
     await selectSongLevel(tester, '13');
     await selectSongDifficulty(tester, 'EXPERT');
-    expect(_pickedLevel(tester), '13');
+    expect(_pickedLevels(tester), {'13'});
     expect(find.text('13 · EXPERT'), findsOneWidget);
     expect(_rowIds(tester), ['e13']);
 
-    // 沒有譜面的難度：只有「全部」，清單是空的
+    // 沒有譜面的難度：清單是空的，等級沒得選，按鈕不能按
     await selectSongDifficulty(tester, 'ADVANCED');
-    expect(_pickedLevel(tester), isNull);
+    expect(_pickedLevels(tester), isEmpty);
     expect(find.text('沒有符合的譜面'), findsOneWidget);
     expect(find.text('遊玩 0 / 0'), findsOneWidget);
     await openLevelSheet(tester);
-    expect(sheetOptionLabels(tester), ['等級', '全部']);
-    await tapSheetOption(tester, '全部');
+    expect(find.byType(BottomSheet), findsNothing);
 
     await selectSongDifficulty(tester, 'Re:MASTER');
     expect(find.text('Re:MASTER'), findsOneWidget);
     expect(_rowIds(tester), ['r14p']);
 
     // 全部難度：等級跨難度篩選
-    await selectSongDifficulty(tester, '全部');
+    await selectSongDifficulty(tester, null);
     await selectSongLevel(tester, '13');
-    expect(_pickedDifficulty(tester), isNull);
+    expect(_pickedDifficulties(tester), isEmpty);
     expect(_rowIds(tester), unorderedEquals(['e13', 'm13']));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('難度、等級多選：選單不關、馬上套用，按鈕寫自定義；清除回到全部', (tester) async {
+    await _setSize(tester, const Size(400, 3000));
+    await tester.pumpWidget(
+      _wrap(SongsScreen(charts: _multi, records: const {})),
+    );
+    Finder button(Key key, String text) =>
+        find.descendant(of: find.byKey(key), matching: find.text(text));
+
+    await openDifficultySheet(tester);
+    await tapSheetOption(tester, 'MASTER');
+    expect(button(songsDifficultyPickerKey, 'MAS'), findsOneWidget);
+    await tapSheetOption(tester, 'EXPERT');
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(button(songsDifficultyPickerKey, '自定義'), findsOneWidget);
+    expect(_rowIds(tester), hasLength(6));
+    await closeSheet(tester);
+
+    await openLevelSheet(tester);
+    expect(sheetOptionLabels(tester), ['等級', '清除', '12+', '13', '13+', '14']);
+    await tapSheetOption(tester, '12+');
+    await tapSheetOption(tester, '14');
+    expect(button(songsLevelPickerKey, '自定義'), findsOneWidget);
+    expect(find.text('12+、14 · EXPERT、MASTER'), findsOneWidget);
+    expect(_rowIds(tester), ['m14', 'e12p']);
+    // 再點一次是取消
+    await tapSheetOption(tester, '14');
+    expect(_pickedLevels(tester), {'12+'});
+    await tapSheetOption(tester, '14');
+    await closeSheet(tester);
+
+    // 取消 EXPERT：12+ 沒有了，14 留著
+    await openDifficultySheet(tester);
+    await tapSheetOption(tester, 'EXPERT');
+    expect(_pickedLevels(tester), {'14'});
+    await tapSheetOption(tester, '清除');
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(_pickedDifficulties(tester), isEmpty);
+    expect(button(songsDifficultyPickerKey, '全難度'), findsOneWidget);
+    await closeSheet(tester);
+
+    await selectSongLevel(tester, null);
+    expect(button(songsLevelPickerKey, '全等級'), findsOneWidget);
+    expect(_rowIds(tester), hasLength(_multi.length));
     expect(tester.takeException(), isNull);
   });
 
@@ -515,7 +565,7 @@ void main() {
       await tester.pumpWidget(_wrap(mockSongsScreen(), textScale: scale));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await selectSongLevel(tester, '全部');
+      await selectSongLevel(tester, null);
       final seen = await _scrollToEnd(tester);
       expect(seen, hasLength(mock.charts.length - 1));
       expect(tester.takeException(), isNull);
@@ -543,15 +593,17 @@ void main() {
 
       await openLevelSheet(tester);
       expect(tester.takeException(), isNull);
-      expect(sheetOptionLabels(tester), ['等級', '全部', ...levels]);
+      expect(sheetOptionLabels(tester), ['等級', '清除', ...levels]);
       await tapSheetOption(tester, '15');
+      await closeSheet(tester);
       expect(tester.takeException(), isNull);
-      expect(_pickedLevel(tester), '15');
+      expect(_pickedLevels(tester), {'15'});
       expect(_rowIds(tester), hasLength(2));
 
       await openDifficultySheet(tester);
       expect(tester.takeException(), isNull);
       await tapSheetOption(tester, 'Re:MASTER');
+      await closeSheet(tester);
       expect(find.text('15 · Re:MASTER'), findsOneWidget);
       expect(_rowIds(tester), ['r']);
       expect(tester.takeException(), isNull);
@@ -594,7 +646,7 @@ void main() {
     await tester.tap(tab('歌曲'));
     await tester.pumpAndSettle();
     await selectSongDifficulty(tester, 'EXPERT');
-    await selectSongLevel(tester, '全部');
+    await selectSongLevel(tester, null);
     await selectSongDifficulty(tester, 'MASTER');
     await tester.enterText(find.byType(TextField), 'l');
     await tester.pumpAndSettle();
@@ -625,8 +677,8 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'l',
     );
-    expect(_pickedLevel(tester), isNull);
-    expect(_pickedDifficulty(tester), Difficulty.master);
+    expect(_pickedLevels(tester), isEmpty);
+    expect(_pickedDifficulties(tester), {Difficulty.master});
     await tester.scrollUntilVisible(
       find.text('隱藏未遊玩'),
       100,

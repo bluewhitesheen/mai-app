@@ -257,12 +257,12 @@ void main() {
       of: find.byType(HeatmapGrid),
       matching: find.byType(DecoratedBox),
     );
-    expect(cells, findsNWidgets(30 + 31));
+    expect(cells, findsNWidgets(30 + 22));
     Finder dayIn(int cell, String day) =>
         find.descendant(of: cells.at(cell), matching: find.text(day));
     expect(dayIn(0, '1'), findsOneWidget);
     expect(dayIn(29, '30'), findsOneWidget);
-    expect(dayIn(60, '31'), findsOneWidget);
+    expect(dayIn(51, '22'), findsOneWidget);
     final nov1 = tester.getRect(cells.at(0));
     final dec1 = tester.getRect(cells.at(30));
     final dec6 = tester.getRect(cells.at(35));

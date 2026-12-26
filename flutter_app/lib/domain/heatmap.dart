@@ -34,7 +34,7 @@ class HeatmapMonth {
   final int year;
   final int month;
 
-  /// 每天一格，`levels[日 - 1]`。0..4 是熱力等級；-1 是還沒到的日子。
+  /// 每天一格，`levels[日 - 1]`，值是熱力等級 0..4。只到今天，還沒到的日子沒有。
   final List<int> levels;
 
   /// 1 號之前要空幾格（週日開始）。
@@ -64,10 +64,9 @@ Heatmap buildHeatmap(
     levels: List.unmodifiable([
       // 下個月的第 0 天就是這個月的最後一天。
       for (var d = 1; d <= DateTime(first.year, first.month + 1, 0).day; d++)
-        switch (DateTime(first.year, first.month, d)) {
-          final date when date.isAfter(t) => -1,
-          final date => heatLevelForCount(counts[date] ?? 0),
-        },
+        if (DateTime(first.year, first.month, d) case final date
+            when !date.isAfter(t))
+          heatLevelForCount(counts[date] ?? 0),
     ]),
   );
   return Heatmap(
