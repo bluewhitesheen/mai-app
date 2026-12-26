@@ -167,10 +167,21 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
         ? null
         : ref.watch(viewedRegionProvider);
     final tag = region == null ? null : Pill(label: region.label);
-    final scoreImageButton = TitleButton(
-      label: '成績圖',
-      tooltip: '產生成績圖',
-      onPressed: () => context.push(AppRoutes.scoreImageFor(region)),
+    final titleButtons = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.sm,
+      children: [
+        TitleButton(
+          label: '最常玩',
+          tooltip: '看最常玩的歌',
+          onPressed: () => context.push(AppRoutes.mostPlayed),
+        ),
+        TitleButton(
+          label: '成績圖',
+          tooltip: '產生成績圖',
+          onPressed: () => context.push(AppRoutes.scoreImageFor(region)),
+        ),
+      ],
     );
     final allCharts = widget.charts != null
         ? AsyncData(widget.charts!)
@@ -228,7 +239,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       return AppScreen(
         title: '歌曲',
         tag: tag,
-        trailing: scoreImageButton,
+        trailing: titleButtons,
         children: [
           ...filters,
           LoadingHint(
@@ -243,7 +254,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
       return AppScreen(
         title: '歌曲',
         tag: tag,
-        trailing: scoreImageButton,
+        trailing: titleButtons,
         children: [
           ...filters,
           LoadingHint(
@@ -271,7 +282,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
     return AppScreen(
       title: '歌曲',
       tag: tag,
-      trailing: scoreImageButton,
+      trailing: titleButtons,
       itemCount: charts.length,
       itemBuilder: (context, i) {
         final chart = charts[i];

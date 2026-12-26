@@ -13,7 +13,6 @@ import 'package:mai_app/data/net/net_client.dart';
 import 'package:mai_app/data/net/net_page_dump.dart';
 import 'package:mai_app/data/net/net_player_fetcher.dart';
 import 'package:mai_app/data/net/net_player_parser.dart';
-import 'package:mai_app/data/net/net_playlog_parser.dart';
 import 'package:mai_app/data/net/net_record_parser.dart';
 import 'package:mai_app/data/net/net_records_fetcher.dart';
 import 'package:mai_app/data/net/net_regions.dart';
@@ -192,10 +191,10 @@ Future<CatalogImportResult> _threeSongs(AppDatabase db) =>
       decode: decodeCatalogInline,
     );
 
-/// 五個難度都抓完的假結果：MASTER 有 [masterPlayed] 首有成績。
+/// 每一頁都抓完的假結果：MASTER 有 [masterPlayed] 首有成績。
 NetRecordsResult _fullResult({int masterPlayed = 1}) => NetRecordsResult(
   pages: [
-    for (final spec in netRecordPages)
+    for (final spec in netAllRecordPages)
       _recordPage(
         spec,
         played: spec.difficulty == 'master' ? masterPlayed : 0,
@@ -581,7 +580,7 @@ void main() {
           records.calls.single.completer.complete(_fullResult());
           await tester.pumpAndSettle();
           expect(_key(const Key('sync-player-error')), findsOneWidget);
-          expect(_key(const Key('sync-records-saved')), findsOneWidget);
+          expect(_key(const Key('sync-result')), findsOneWidget);
           await tester.ensureVisible(fetchButton());
         } else {
           expect(records.calls, isEmpty);
@@ -677,7 +676,7 @@ void main() {
       expect(recordsButton(), findsNothing);
     });
 
-    testWidgets('按下去：顯示第幾頁／共幾頁，完成後只顯示更新幾筆', (tester) async {
+    testWidgets('按下去：顯示第幾頁／共幾頁，完成後只有一行更新到幾時', (tester) async {
       final fetcher = _FakeRecordsFetcher();
       await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
       _login(tester, _jpSession);
@@ -699,11 +698,11 @@ void main() {
 
       call.onPageStart!(0, specs[0]);
       await tester.pump();
-      expect(_text('第 2／8 頁'), findsOneWidget);
+      expect(_text('第 3／8 頁'), findsOneWidget);
       call.onPageDone!(_recordPage(specs[0], played: 3, unplayed: 2));
       call.onPageStart!(1, specs[1]);
       await tester.pump();
-      expect(_text('第 3／8 頁'), findsOneWidget);
+      expect(_text('第 4／8 頁'), findsOneWidget);
 
       final pages = [
         _recordPage(specs[0], played: 3, unplayed: 2),
@@ -715,50 +714,16 @@ void main() {
       call.completer.complete(NetRecordsResult(pages: pages));
       await tester.pumpAndSettle();
 
-      expect(_key(const Key('sync-records-result')), findsOneWidget);
-      expect(_containing('BASIC'), findsNothing);
-      expect(_text('宴的成績頁讀不懂，這次沒有更新'), findsOneWidget);
-      // 對曲名：只有 MASTER 的 Song 0～2 對得到
-      expect(_key(const Key('sync-records-unmatched')), findsOneWidget);
-      expect(_text('有 9 筆成績還沒有歌曲資料，暫時不算進 Rating。'), findsOneWidget);
-      expect(_containing('Song'), findsNothing);
-      expect(_text('已更新 10 筆成績'), findsOneWidget);
+      // 對不到的歌、宴讀不懂都只寫進 log
+      expect(_key(const Key('sync-result')), findsOneWidget);
+      expect(_containing(RegExp(r'^已更新至 \d+/\d+ \d\d:\d\d$')), findsOneWidget);
+      for (final hidden in ['BASIC', '宴的成績頁', '還沒有歌曲資料', 'Song', '筆成績']) {
+        expect(_containing(hidden), findsNothing, reason: hidden);
+      }
       expect(_key(const Key('sync-progress')), findsNothing);
       expect(_key(const Key('sync-records-error')), findsNothing);
       expect(enabled(tester, recordsButton()), isTrue);
       expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('對不到的譜面都沒有成績：不影響 Rating，不用說', (tester) async {
-      final fetcher = _FakeRecordsFetcher();
-      await tester.pumpWidget(_wrap(recordsFetcher: fetcher));
-      _login(tester, _jpSession);
-      await tester.pump();
-      await _pressSync(tester);
-      fetcher.calls.single.completer.complete(
-        NetRecordsResult(
-          pages: [
-            for (final spec in netRecordPages)
-              NetRecordPageResult(
-                spec: spec,
-                records: [
-                  for (final category in ['NEW & GENRE™', 'maimai'])
-                    NetRecord(
-                      title: 'Link',
-                      difficulty: spec.difficulty,
-                      type: 'std',
-                      level: '12',
-                      category: category,
-                    ),
-                ],
-              ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(_text('已更新 0 筆成績'), findsOneWidget);
-      expect(_key(const Key('sync-records-unmatched')), findsNothing);
-      expect(_containing('Link'), findsNothing);
     });
 
     testWidgets('中途登入失效：顯示錯誤和已抓到的部分，可以再按', (tester) async {
@@ -782,7 +747,7 @@ void main() {
       expect(_containing('登入已失效'), findsOneWidget);
       expect(_containing('成績抓到 2／6 頁'), findsOneWidget);
       expect(_text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
-      expect(_key(const Key('sync-records-result')), findsNothing);
+      expect(_key(const Key('sync-result')), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.pump();
@@ -809,7 +774,7 @@ void main() {
       );
       await tester.pump();
       expect(_text('讀不懂成績清單頁，官方網頁可能改版了。'), findsOneWidget);
-      expect(_key(const Key('sync-records-result')), findsNothing);
+      expect(_key(const Key('sync-result')), findsNothing);
     });
 
     testWidgets('fetcher 丟出沒料到的例外也不會當掉', (tester) async {
@@ -915,7 +880,7 @@ void main() {
       );
       await tester.pump();
       expect(_container(tester).read(netRecordsProvider(NetRegion.jp)), isNull);
-      expect(_key(const Key('sync-records-result')), findsNothing);
+      expect(_key(const Key('sync-result')), findsNothing);
       expect(_text('同步中…'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -999,8 +964,7 @@ void main() {
       expect(canSync(tester), isTrue);
       for (final key in [
         'sync-player-result',
-        'sync-records-result',
-        'sync-plays-result',
+        'sync-result',
         'sync-rating-compare',
       ]) {
         expect(_key(Key(key)), findsNothing, reason: key);
@@ -1012,7 +976,7 @@ void main() {
 
       // 日版的結果還在，寫進去的資料也重讀了
       await show(tester, NetRegion.jp);
-      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_key(const Key('sync-result')), findsOneWidget);
       expect(_text('Rating 核對（日版）'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1034,7 +998,7 @@ void main() {
           _fullResult(masterPlayed: played),
         );
         await tester.pumpAndSettle();
-        expect(_text('已更新 $played 筆成績'), findsOneWidget);
+        expect(_containing('已更新至'), findsOneWidget);
       }
       for (final (region, played) in [(NetRegion.jp, 1), (NetRegion.intl, 2)]) {
         final rows = await db.recordsDao.bestRecordsWithCharts(region);
@@ -1047,7 +1011,7 @@ void main() {
       expect(_text('尚未登入'), findsOneWidget);
       await show(tester, NetRegion.jp);
       expect(_text('已登入'), findsOneWidget);
-      expect(_text('已更新 1 筆成績'), findsOneWidget);
+      expect(_containing('已更新至'), findsOneWidget);
       expect(canSync(tester), isTrue);
     });
 
@@ -1227,7 +1191,10 @@ void main() {
     final button = _syncButton;
     final played = DateTime.utc(2026, 12, 20, 12);
 
-    Future<void> sync(WidgetTester tester, FakePlaylogFetcher playlog) async {
+    Future<_FakeRecordsFetcher> sync(
+      WidgetTester tester,
+      FakePlaylogFetcher playlog,
+    ) async {
       tester.view.physicalSize = const Size(360, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1240,26 +1207,28 @@ void main() {
       expect(_containing('官方只提供最近 50 筆'), findsOneWidget);
       await _pressSync(tester);
       records.calls.single.completer.complete(_fullResult());
+      return records;
     }
 
-    testWidgets('成績先顯示，遊玩紀錄抓完再顯示筆數', (tester) async {
-      final gate = Completer<List<NetPlay>?>();
-      await sync(tester, FakePlaylogFetcher(() => gate.future));
-      // 還在跑，進度圈會一直動，不能 pumpAndSettle
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(_key(const Key('sync-records-saved')), findsOneWidget);
-      expect(_text('第 8／8 頁'), findsOneWidget);
-      expect(_key(const Key('sync-plays-result')), findsNothing);
-      expect(button, findsNothing);
-
-      gate.complete([
-        netPlay('Song 0', playedAt: played),
-        netPlay('ない曲', track: 2, playedAt: played),
-      ]);
+    testWidgets('有新的遊玩寫更新到幾時；再同步沒有新的：不抓成績，只寫沒有新的', (tester) async {
+      final records = await sync(
+        tester,
+        FakePlaylogFetcher(
+          () async => [
+            netPlay('Song 0', playedAt: played),
+            netPlay('ない曲', track: 2, playedAt: played),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(_text('新增 2 筆遊玩紀錄'), findsOneWidget);
+      expect(_containing('已更新至'), findsOneWidget);
+      expect(button, findsOneWidget);
+
+      await _pressSync(tester);
+      await tester.pumpAndSettle();
+      expect(records.calls, hasLength(1));
+      expect(_text('沒有新的遊玩紀錄'), findsOneWidget);
+      expect(_containing('已更新至'), findsNothing);
       expect(button, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1277,18 +1246,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_key(const Key('sync-result')), findsOneWidget);
       expect(_key(const Key('sync-records-error')), findsNothing);
       expect(_key(const Key('sync-plays-error')), findsOneWidget);
       expect(_text('遊玩紀錄：讀不懂最近遊玩紀錄頁，官方網頁可能改版了。'), findsOneWidget);
-      expect(_text('成績已經存好了，只有這次的遊玩紀錄沒有存。'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('遊玩次數（同步的最後一段）', () {
     final progress = _key(const Key('play-stats-progress'));
-    final result = _key(const Key('play-stats-result'));
+    final result = _key(const Key('play-stats-error'));
 
     /// 三首有成績的 MASTER，都有 idx。
     NetRecordsResult listed() => NetRecordsResult(
@@ -1339,12 +1307,11 @@ void main() {
       return site;
     }
 
-    testWidgets('成績先顯示完成，再顯示第幾首；停止後顯示剩幾首', (tester) async {
+    testWidgets('進度顯示第幾首；停止後只留一行結果', (tester) async {
       final gates = <Completer<void>>[];
       final site = await start(tester, gates);
       expect(_text('成績已經存好了，正在補遊玩次數。'), findsOneWidget);
-      expect(_key(const Key('sync-records-saved')), findsOneWidget);
-      expect(_key(const Key('sync-plays-result')), findsOneWidget);
+      expect(_key(const Key('sync-result')), findsNothing);
       expect(_key(const Key('sync-progress')), findsNothing);
       expect(_text('遊玩次數：已抓 0／3 首'), findsOneWidget);
       expect(_containing('最多抓 3 分鐘'), findsOneWidget);
@@ -1361,9 +1328,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(site.details, hasLength(2));
       expect(progress, findsNothing);
-      expect(result, findsOneWidget);
-      expect(_text('遊玩次數：抓了 2 首'), findsOneWidget);
-      expect(_text('已停止，還剩 1 首，下次同步接著抓。'), findsOneWidget);
+      expect(_containing('已更新至'), findsOneWidget);
+      expect(_containing('遊玩次數'), findsNothing);
       expect(_key(const Key('play-stats-error')), findsNothing);
       expect(_syncButton, findsOneWidget);
     });
@@ -1376,10 +1342,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(_containing('遊玩次數：登入已失效'), findsOneWidget);
-      expect(_text('成績已經存好了，不受影響。'), findsOneWidget);
-      expect(_text('還剩 3 首，下次同步接著抓。'), findsOneWidget);
       expect(_key(const Key('sync-records-error')), findsNothing);
-      expect(_key(const Key('sync-records-saved')), findsOneWidget);
+      expect(_key(const Key('sync-result')), findsOneWidget);
     });
 
     testWidgets('清除登入：進度收掉，請求回來後就沒有工作了', (tester) async {
@@ -1535,6 +1499,7 @@ void main() {
           netPlayerFetcherProvider.overrideWithValue(_InstantFetcher()),
           netSyncWaitProvider.overrideWithValue((_) async {}),
           netRecordsFetcherProvider.overrideWithValue(fetcher),
+          netPlaylogFetcherProvider.overrideWithValue(FakePlaylogFetcher()),
         ],
         child: MaterialApp.router(
           theme: buildMaiTheme(),
@@ -1550,7 +1515,7 @@ void main() {
     expect(_key(const Key('sync-records-save-error')), findsOneWidget);
     expect(_containing('沒有歌曲資料'), findsOneWidget);
     expect(_text('這次的成績沒有存進 app，原本的資料沒有變。'), findsOneWidget);
-    expect(_key(const Key('sync-records-saved')), findsNothing);
+    expect(_key(const Key('sync-result')), findsNothing);
   });
 
   for (final scale in [1.0, 1.3]) {

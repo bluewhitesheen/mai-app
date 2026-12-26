@@ -136,6 +136,8 @@ Future<ImportResult> writeExportFile(
       var added = 0;
       var updated = 0;
       if (plan.writesRecords) {
+        // 成績換成檔案裡的了，下次同步不能只看遊玩紀錄就跳過。
+        await db.userDao.saveSyncedPlaylog(region, null);
         final before = await _records(db, region);
         records = await writeSyncedRecords(
           db,

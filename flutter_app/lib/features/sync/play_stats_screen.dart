@@ -85,7 +85,7 @@ class PlayStatsScreen extends ConsumerWidget {
                     ),
                 ],
                 if (state?.result case final result?)
-                  PlayStatsResultView(result: result, duringSync: false),
+                  PlayStatsResultView(result: result),
                 Text(
                   '抓的時候請讓 app 留在畫面上，不要鎖手機。每抓完一首就會存，'
                   '停下來或關掉 app，下次會從剩下的接著抓。',

@@ -19,9 +19,12 @@ NetRecord netRecord(
   fc: fc,
 );
 
-/// 五個難度的頁面：[masters] 放在 MASTER，其他難度是空的。
-List<NetRecordPageResult> netPages(List<NetRecord> masters) => [
-  for (final spec in netRecordPages)
+/// 五個難度的頁面：[masters] 放在 MASTER，其他難度是空的。[utage] 是連宴那頁都有。
+List<NetRecordPageResult> netPages(
+  List<NetRecord> masters, {
+  bool utage = false,
+}) => [
+  for (final spec in utage ? netAllRecordPages : netRecordPages)
     NetRecordPageResult(
       spec: spec,
       records: spec.difficulty == 'master' ? masters : const [],

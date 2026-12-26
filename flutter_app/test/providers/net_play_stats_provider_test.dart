@@ -39,6 +39,7 @@ class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
   }
 
   bool frameFails = false;
+  int recordsCalls = 0;
 
   List<NetRecord> masters = const [];
 
@@ -52,7 +53,10 @@ class _Fetcher implements NetPlayerFetcher, NetRecordsFetcher {
     void Function(int index, NetRecordPageSpec spec)? onPageStart,
     void Function(NetRecordPageResult page)? onPageDone,
     bool Function()? isCancelled,
-  }) async => NetRecordsResult(pages: netPages(masters));
+  }) async {
+    recordsCalls++;
+    return NetRecordsResult(pages: netPages(masters, utage: true));
+  }
 }
 
 NetSession _session(NetRegion region) => NetSession(
@@ -232,6 +236,28 @@ void main() {
       expect((records.error, records.saveError), (null, null));
       expect(records.saved!.savedCount, 3);
       expect(records.plays!.saved, isNotNull);
+    });
+
+    test('沒有再玩：不抓成績和遊玩次數，照樣更新玩家資料和 Frame', () async {
+      login(intl);
+      serve(rows);
+      playlog.respond = () async => [
+        netPlay('Saika', playedAt: DateTime.utc(2026, 12, 23)),
+      ];
+      await sync();
+      expect(await saved(), hasLength(3));
+      site.requests.clear();
+      images.frames.clear();
+      images.updated.clear();
+      fetcher.recordsCalls = 0;
+
+      await sync();
+      expect(fetcher.recordsCalls, 0);
+      expect(site.requests, isEmpty);
+      expect(images.updated, hasLength(1));
+      expect(images.frames, hasLength(1));
+      expect(c.read(netRecordsProvider(intl))!.unchanged, isTrue);
+      expect(c.read(netJobProvider), isNull);
     });
 
     test('遊玩紀錄連不上就不補；只是讀不懂還是補', () async {

@@ -383,19 +383,28 @@ class _SyncSection extends ConsumerWidget {
         },
         if (!running && player is AsyncError && records == null)
           Text('成績還沒抓，app 裡原本的成績沒有變。', style: detail),
-        if (records != null) ..._recordsResults(records, detail),
+        if (records != null)
+          ..._recordsResults(records, detail, running: running),
         if (details?.run.error case final error?)
           StatusLine.error(
             key: const Key('sync-details-error'),
             message: '判定資料：${error.message}',
           ),
-        if (playStats?.result case final result?)
-          PlayStatsResultView(result: result, duringSync: true),
+        if (playStats?.result?.errorMessage case final message?)
+          StatusLine.error(
+            key: const Key('play-stats-error'),
+            message: '遊玩次數：$message',
+          ),
       ],
     );
   }
 
-  List<Widget> _recordsResults(NetRecordsState state, TextStyle detail) => [
+  /// 跑完只留一行結果，出錯才多列原因；對不到的歌、宴讀不懂這類只寫進 log。
+  List<Widget> _recordsResults(
+    NetRecordsState state,
+    TextStyle detail, {
+    required bool running,
+  }) => [
     if (state.error case final error?)
       StatusLine.error(
         key: const Key('sync-records-error'),
@@ -410,11 +419,33 @@ class _SyncSection extends ConsumerWidget {
       ),
     if (state.error != null || state.saveError != null)
       Text('這次的成績沒有存進 app，原本的資料沒有變。', style: detail),
-    if (state.saved case final saved?)
-      _RecordsResult(state: state, saved: saved),
-    if (state.plays case final plays? when !plays.running)
-      _PlaysResult(state: plays),
+    if (!running)
+      if (_resultLabel(state) case final label?)
+        Text(
+          key: const Key('sync-result'),
+          label,
+          style: detail.merge(AppText.number),
+        ),
+    if (state.plays case final plays?
+        when !plays.running && plays.saved == null)
+      StatusLine.error(
+        key: const Key('sync-plays-error'),
+        message:
+            '遊玩紀錄：'
+            '${plays.error?.message ?? plays.saveError?.message ?? ''}',
+      ),
   ];
+
+  /// 成績沒存成功是 null，原因另外列。
+  static String? _resultLabel(NetRecordsState state) {
+    final plays = state.plays?.saved;
+    if (state.unchanged ||
+        (plays != null && plays.total > 0 && plays.inserted == 0)) {
+      return '沒有新的遊玩紀錄';
+    }
+    final at = state.saved?.syncedAt;
+    return at == null ? null : '已更新至 ${formatMonthDay(at)} ${hhmm(at)}';
+  }
 }
 
 /// 同步的進度條和「第幾頁／共 [netSyncPageCount] 頁」（不寫是哪一頁）。
@@ -434,7 +465,9 @@ class _SyncProgress extends StatelessWidget {
       null => 1,
       NetRecordsState(plays: _?) => netSyncPageCount - 1,
       NetRecordsState(saving: true) => null,
-      NetRecordsState(:final currentIndex) => (currentIndex ?? 0) + 1,
+      // 成績之前先抓玩家資料和最近遊玩紀錄。
+      NetRecordsState(currentIndex: final i?) => i + 2,
+      _ => 1,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -445,7 +478,11 @@ class _SyncProgress extends StatelessWidget {
         ),
         Text(
           key: const Key('sync-progress'),
-          done == null ? '正在存進 app…' : '第 ${done + 1}／$netSyncPageCount 頁',
+          records?.unchanged ?? false
+              ? '正在更新背景…'
+              : done == null
+              ? '正在存進 app…'
+              : '第 ${done + 1}／$netSyncPageCount 頁',
           style: AppText.small
               .merge(AppText.number)
               .copyWith(color: colors.textSecondary),
@@ -498,55 +535,6 @@ class _PlayerResult extends StatelessWidget {
                   .merge(AppText.number)
                   .copyWith(color: colors.accent),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 最近遊玩紀錄的結果，跟成績分開：這裡失敗，成績還是存好了。
-class _PlaysResult extends StatelessWidget {
-  const _PlaysResult({required this.state});
-
-  final NetPlaysState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    final detail = AppText.small
-        .merge(AppText.number)
-        .copyWith(color: colors.textSecondary);
-    final saved = state.saved;
-    if (saved == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.sm,
-        children: [
-          StatusLine.error(
-            key: const Key('sync-plays-error'),
-            message:
-                '遊玩紀錄：'
-                '${state.error?.message ?? state.saveError?.message ?? ''}',
-          ),
-          Text('成績已經存好了，只有這次的遊玩紀錄沒有存。', style: detail),
-        ],
-      );
-    }
-    return Container(
-      key: const Key('sync-plays-result'),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.xs,
-        children: [
-          Text(
-            saved.inserted == 0 ? '沒有新的遊玩紀錄' : '新增 ${saved.inserted} 筆遊玩紀錄',
-            style: detail.copyWith(color: colors.positive),
           ),
         ],
       ),
@@ -617,52 +605,6 @@ class _DumpSection extends ConsumerWidget {
           if (result.stopped) Text('已停止，後面的頁沒有抓。', style: detail),
         ],
       ],
-    );
-  }
-}
-
-/// 成績存好之後的結果。
-class _RecordsResult extends StatelessWidget {
-  const _RecordsResult({required this.state, required this.saved});
-
-  final NetRecordsState state;
-  final SyncWriteResult saved;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MaiColors.of(context);
-    final row = AppText.small
-        .merge(AppText.number)
-        .copyWith(color: colors.textSecondary);
-    return Container(
-      key: const Key('sync-records-result'),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.xs,
-        children: [
-          Text(
-            key: const Key('sync-records-saved'),
-            '已更新 ${saved.savedCount} 筆成績',
-            style: row.copyWith(color: colors.positive),
-          ),
-          // 會影響 Rating，所以要說；是哪幾首只寫進 log。
-          if (saved.unmatchedSavedCount > 0)
-            Text(
-              key: const Key('sync-records-unmatched'),
-              '有 ${saved.unmatchedSavedCount} 筆成績還沒有歌曲資料，暫時不算進 Rating。',
-              style: row,
-            ),
-          if (state.pages.every(
-            (p) => p.spec.difficulty != netUtagePage.difficulty,
-          ))
-            Text(utagePageWarning, style: row),
-        ],
-      ),
     );
   }
 }

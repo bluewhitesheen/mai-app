@@ -27,6 +27,10 @@ abstract final class SettingKey {
 
   /// 上次線上檢查歌曲資料的結果，格式見 `catalog_update.dart`
   static const catalogCheck = 'catalog_check';
+
+  /// 上次完整同步 [region] 時官方的最近遊玩紀錄，值見 `playlogFingerprint`
+  static String syncedPlaylog(NetRegion region) =>
+      'synced_playlog_${region.name}';
 }
 
 @DriftAccessor(tables: [PlayerProfiles, AppSettings])
@@ -91,6 +95,13 @@ class UserDao extends DatabaseAccessor<AppDatabase> with _$UserDaoMixin {
 
   Future<void> saveCatalogCheck(String value) =>
       _saveSetting(SettingKey.catalogCheck, value);
+
+  Future<String?> savedSyncedPlaylog(NetRegion region) =>
+      _setting(SettingKey.syncedPlaylog(region));
+
+  /// null 是清掉，下次同步會重抓全部成績。
+  Future<void> saveSyncedPlaylog(NetRegion region, String? value) =>
+      _saveSetting(SettingKey.syncedPlaylog(region), value ?? '');
 
   Future<String?> _setting(String key) async => (await (select(
     appSettings,

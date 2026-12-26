@@ -60,16 +60,11 @@ class PlayStatsProgressView extends ConsumerWidget {
   }
 }
 
-/// 抓遊玩次數的結果：抓了幾首、還剩幾首、為什麼停。
+/// 補抓遊玩次數頁的結果：抓了幾首、還剩幾首、為什麼停。同步頁只顯示錯誤。
 class PlayStatsResultView extends StatelessWidget {
-  const PlayStatsResultView({
-    super.key,
-    required this.result,
-    required this.duringSync,
-  });
+  const PlayStatsResultView({super.key, required this.result});
 
   final PlayStatsRunResult result;
-  final bool duringSync;
 
   @override
   Widget build(BuildContext context) {
@@ -78,19 +73,16 @@ class PlayStatsResultView extends StatelessWidget {
         .merge(AppText.number)
         .copyWith(color: colors.textSecondary);
     final p = result.progress;
-    final next = duringSync ? '下次同步接著抓' : '下次從剩下的接著抓';
     return Column(
       key: const Key('play-stats-result'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.sm,
       children: [
-        if (result.errorMessage case final message?) ...[
+        if (result.errorMessage case final message?)
           StatusLine.error(
             key: const Key('play-stats-error'),
             message: '遊玩次數：$message',
           ),
-          if (duringSync) Text('成績已經存好了，不受影響。', style: style),
-        ],
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
@@ -119,7 +111,7 @@ class PlayStatsResultView extends StatelessWidget {
                     PlayStatsStop.timeUp => '時間到了，',
                     PlayStatsStop.stopped => '已停止，',
                     _ => '',
-                  }}還剩 ${p.remaining} 首，$next。',
+                  }}還剩 ${p.remaining} 首，下次從剩下的接著抓。',
                   style: style,
                 ),
             ],

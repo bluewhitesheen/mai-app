@@ -135,7 +135,7 @@ void main() {
     expect(again.bestRecords.single.achievement, 100.5);
   });
 
-  group('成績存好後接著抓遊玩紀錄', () {
+  group('遊玩紀錄', () {
     final played = DateTime.utc(2026, 12, 20, 12);
     final plays = [
       netPlay('Saika', track: 2, isNewBest: true, playedAt: played),
@@ -152,10 +152,9 @@ void main() {
       login(c, NetRegion.intl);
       serve(1000000);
       playlog.respond = () async {
-        // 成績已經存好才來抓，而且還算在執行中（別的按鈕不能按）
+        // 比成績先抓，而且算在執行中（別的按鈕不能按）
         final s = c.read(netRecordsProvider(NetRegion.intl))!;
-        expect((s.running, s.saved?.savedCount), (true, 1));
-        expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isTrue);
+        expect((s.running, s.saved), (true, null));
         return plays;
       };
       for (final inserted in [2, 0]) {
@@ -199,19 +198,77 @@ void main() {
       expect(d.plays, isEmpty);
     });
 
-    test('成績沒抓完就不抓遊玩紀錄', () async {
+    test('成績沒抓完就不存遊玩紀錄，下次照樣抓成績', () async {
       final c = container();
       login(c, NetRegion.intl);
       fetcher.records = () async => const NetRecordsResult(
         pages: [],
         error: NetFetchException(NetFetchErrorKind.network),
       );
+      playlog.respond = () async => plays;
       await syncRecords(c);
-      expect(playlog.calls, 0);
       expect(c.read(netRecordsProvider(NetRegion.intl))!.plays, isNull);
+      expect(await db.recordsDao.recentPlays(NetRegion.intl), isEmpty);
+
+      serve(1000000);
+      await syncRecords(c);
+      final s = c.read(netRecordsProvider(NetRegion.intl))!;
+      expect((s.unchanged, s.saved?.savedCount), (false, 1));
     });
 
-    test('抓遊玩紀錄時重新登入：不寫進任何一區，成績留著', () async {
+    test('跟上次一樣就不抓成績；有新的遊玩、換一區、清掉紀錄都會抓', () async {
+      final c = container();
+      var fetched = 0;
+      fetcher.records = () async {
+        fetched++;
+        return NetRecordsResult(
+          pages: netPages([
+            netRecord('Saika', achievement: 1000000),
+          ], utage: true),
+        );
+      };
+      Future<bool> skipped([NetRegion region = NetRegion.intl]) async {
+        final before = fetched;
+        await syncRecords(c, region);
+        final s = c.read(netRecordsProvider(region))!;
+        expect((s.running, s.error), (false, null));
+        expect(s.unchanged, fetched == before);
+        return s.unchanged;
+      }
+
+      login(c, NetRegion.intl);
+      login(c, NetRegion.jp);
+      playlog.respond = () async => plays;
+      expect(await skipped(), isFalse);
+      expect(await skipped(), isTrue);
+      expect(await skipped(NetRegion.jp), isFalse);
+      playlog.respond = () async => [
+        netPlay('Saika', playedAt: played.add(const Duration(hours: 1))),
+        ...plays,
+      ];
+      expect(await skipped(), isFalse);
+      expect(await skipped(), isTrue);
+      await db.userDao.saveSyncedPlaylog(NetRegion.intl, null);
+      expect(await skipped(), isFalse);
+
+      // 沒有任何遊玩紀錄就沒辦法判斷，照樣抓
+      playlog.respond = null;
+      expect(await skipped(), isFalse);
+      expect(await skipped(), isFalse);
+    });
+
+    test('宴的頁面沒抓到：下次還是抓成績', () async {
+      final c = container();
+      login(c, NetRegion.intl);
+      playlog.respond = () async => plays;
+      serve(1000000);
+      for (var i = 0; i < 2; i++) {
+        await syncRecords(c);
+        expect(c.read(netRecordsProvider(NetRegion.intl))!.unchanged, isFalse);
+      }
+    });
+
+    test('抓遊玩紀錄時重新登入：什麼都不寫進任何一區', () async {
       final c = container();
       login(c, NetRegion.intl);
       serve(1000000);
@@ -224,8 +281,8 @@ void main() {
       expect(c.read(netRecordsProvider(NetRegion.intl)), isNull);
       for (final region in NetRegion.values) {
         expect(await db.recordsDao.recentPlays(region), isEmpty);
+        expect(await db.recordsDao.hasBestRecords(region), isFalse);
       }
-      expect(await db.recordsDao.hasBestRecords(NetRegion.intl), isTrue);
     });
   });
 

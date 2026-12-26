@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../data/net/net_playlog_fetcher.dart';
 import '../../domain/history.dart';
@@ -42,15 +40,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         : ref.watch(userDataProvider);
     final d = async.value;
     final settings = ref.watch(playSettingsProvider).value;
-    final mostPlayed = TextButton(
-      style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
-      onPressed: () => context.push(AppRoutes.mostPlayed),
-      child: const Text('最常玩'),
-    );
     if (d == null || settings == null) {
       return AppScreen(
         title: '紀錄',
-        trailing: mostPlayed,
         children: [
           LoadingHint(
             loading: !async.hasError,
@@ -70,7 +62,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return AppScreen(
       title: '紀錄',
       tag: Pill(label: d.region.label),
-      trailing: mostPlayed,
       // 紀錄可能很多（真資料會累積好幾年），用 lazy 清單。
       itemCount: days.length,
       itemBuilder: (context, i) {

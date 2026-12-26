@@ -18,15 +18,15 @@ import 'screen_provider.dart';
 
 export 'net_job_provider.dart' show netSyncWaitProvider;
 
-/// 一次同步抓幾頁：玩家資料、每個難度的成績、最近遊玩紀錄。最後補的單次明細、
+/// 一次同步抓幾頁：玩家資料、最近遊玩紀錄、每個難度的成績。最後補的單次明細、
 /// Frame、遊玩次數不算。
 final int netSyncPageCount = netAllRecordPages.length + 2;
 
 /// 某一區的「同步」：整個流程還在跑就是 true。
 ///
-/// 先抓玩家資料（[netPlayerProvider]），隔 [netRecordPageInterval] 再抓成績
-/// （[netRecordsProvider]，存好後接著抓最近遊玩紀錄）。先抓玩家資料，Rating 快照
-/// 才帶得到這次的官方 Rating。都存好之後，先抓新遊玩的明細（[netPlayDetailsProvider]，
+/// 先抓玩家資料（[netPlayerProvider]），再抓最近遊玩紀錄和成績（[netRecordsProvider]）。
+/// 先抓玩家資料，Rating 快照才帶得到這次的官方 Rating。遊玩紀錄跟上次完整同步時一樣
+/// （沒有再玩）就不抓成績，也不補遊玩次數，只補缺的明細和更新 Frame。都存好之後，先抓新遊玩的明細（[netPlayDetailsProvider]，
 /// 官方只留最近 50 筆，所以排在前面），再更新 Frame 的圖（失敗就用舊的），
 /// 最後補遊玩次數（[netPlayStatsProvider]，最多
 /// 3 分鐘，可以停），它失敗不影響前面的結果。各段的進度和結果看各自的 provider。這一區換 session
@@ -70,8 +70,6 @@ class NetSyncNotifier extends Notifier<bool> {
       ref.invalidate(netPlayStatsProvider(region));
       await ref.read(netPlayerProvider(region).notifier).fetch(job: job);
       if (stale() || !_canContinue(ref.read(netPlayerProvider(region)))) return;
-      await ref.read(netSyncWaitProvider)(netRecordPageInterval);
-      if (stale()) return;
       await ref.read(netRecordsProvider(region).notifier).fetch(job: job);
       if (stale()) return;
       final records = ref.read(netRecordsProvider(region));
@@ -86,7 +84,8 @@ class NetSyncNotifier extends Notifier<bool> {
         return;
       }
       await _updateFrame(session, stale);
-      if (stale()) return;
+      // 沒抓成績清單就沒有單曲頁的 idx，也沒有新的次數可以補。
+      if (stale() || records.unchanged) return;
       await ref
           .read(netPlayStatsProvider(region).notifier)
           .fetchAfterSync(

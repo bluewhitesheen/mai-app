@@ -280,11 +280,6 @@ class _DetailedTable extends StatelessWidget {
             ...rows,
           ],
         ),
-        if (detail.breaks != null && split != null)
-          Text(
-            'BREAK  Perfect CP-75%-50% · Great 80%-60%-50%',
-            style: AppText.caption.copyWith(color: colors.textSecondary),
-          ),
         if (next != null)
           ValueRow(
             label: 'NEXT RANK',

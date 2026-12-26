@@ -51,10 +51,14 @@ class SyncWriteException implements Exception {
 /// 寫入成功的結果。
 class SyncWriteResult {
   const SyncWriteResult({
+    required this.syncedAt,
     required this.savedCount,
     required this.unmatched,
     required this.b50,
   });
+
+  /// 這次同步（抓取）的時間。
+  final DateTime syncedAt;
 
   /// 寫入（新增或更新）的成績筆數，含對不到歌曲資料的。
   final int savedCount;
@@ -155,6 +159,7 @@ Future<SyncWriteResult> writeSyncedRecords(
       );
       checkCancelled();
       return SyncWriteResult(
+        syncedAt: syncedAt,
         savedCount: inputs.length,
         unmatched: List.unmodifiable(unmatchedNetRecords(pages, matcher)),
         b50: b50,
@@ -162,6 +167,19 @@ Future<SyncWriteResult> writeSyncedRecords(
     }),
   );
 }
+
+/// 最近遊玩紀錄頁的內容，用來判斷上次完整同步後有沒有再玩；沒有任何遊玩是 null
+/// （沒辦法判斷）。
+///
+/// 開頭是版本：改了成績的解析或曲名比對規則就加 1，讓大家下次同步重抓全部成績。
+String? playlogFingerprint(List<NetPlay> plays) => plays.isEmpty
+    ? null
+    : [
+        'v1',
+        for (final p in plays)
+          '${p.playedAt.millisecondsSinceEpoch ~/ 1000}'
+              '/${p.track}/${p.achievement}',
+      ].join(',');
 
 /// 寫入遊玩紀錄成功的結果。
 class SyncPlaysResult {

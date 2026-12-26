@@ -208,6 +208,7 @@ class HttpNetRecordsFetcher implements NetRecordsFetcher {
         } on NetFetchException catch (e) {
           if (spec.difficulty == DifficultyCode.utage &&
               e.kind == NetFetchErrorKind.parse) {
+            debugPrint('[sync] $utagePageWarning');
             continue;
           }
           rethrow;

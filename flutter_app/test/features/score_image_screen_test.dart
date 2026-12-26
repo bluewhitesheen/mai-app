@@ -14,7 +14,9 @@ import 'package:mai_app/data/share/image_export.dart';
 import 'package:mai_app/domain/rating.dart';
 import 'package:mai_app/features/score_image/score_image_painter.dart';
 import 'package:mai_app/features/score_image/score_image_renderer.dart';
+import 'package:mai_app/features/history/most_played_screen.dart';
 import 'package:mai_app/features/score_image/score_image_screen.dart';
+import 'package:mai_app/widgets/widgets.dart';
 import 'package:mai_app/features/score_image/score_image_viewer.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
 import 'package:mai_app/providers/image_export_provider.dart';
@@ -181,6 +183,34 @@ void main() {
   final share = find.widgetWithText(FilledButton, '分享');
   final save = find.widgetWithText(OutlinedButton, '存到相簿');
   final from = find.widgetWithText(TextField, '從');
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('歌曲頁標題列：最常玩在成績圖左邊，320 寬、字級 $scale 倍不折行，點了開最常玩', (tester) async {
+      await open(tester, (region) async => _user(region, 0), fromSongs: true);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final mostPlayed = find.byTooltip('看最常玩的歌');
+      final scoreImage = find.byTooltip('產生成績圖');
+      expect(
+        tester.getRect(mostPlayed).right,
+        lessThan(tester.getRect(scoreImage).left),
+      );
+      final title = find.descendant(
+        of: find.byType(AppScreen),
+        matching: find.text('歌曲'),
+      );
+      expect(tester.getSize(title).height, lessThan(50));
+      expect(tester.takeException(), isNull);
+      await tester.tap(mostPlayed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(MostPlayedScreen), findsOneWidget);
+    });
+  }
 
   testWidgets('歌曲頁的入口開在 shell 外，等原區資料好後固定成績和譜面', (tester) async {
     final gate = Completer<UserData>();
