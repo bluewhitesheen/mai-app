@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'providers/catalog_provider.dart';
+import 'providers/catalog_update_provider.dart';
 import 'providers/cover_provider.dart';
 import 'providers/import_provider.dart';
 
@@ -23,6 +24,8 @@ class MaiApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // 一啟動就在背景匯入內建歌曲資料（不擋畫面；要歌曲資料的頁面自己顯示載入中）。
     ref.listen(catalogImportProvider, (_, _) {});
+    // 再看線上有沒有更新的。
+    ref.listen(catalogAutoUpdateProvider, (_, _) {});
     // 背景慢慢下載打過的歌的封面。
     ref.listen(coverPrefetchProvider, (_, _) {});
     // 收到分享進來的成績檔就打開匯入頁（app 可能就是被分享打開的）。匯入頁開著時

@@ -2204,7 +2204,7 @@ class DbCatalogMeta extends DataClass implements Insertable<DbCatalogMeta> {
   /// 上游資料日期（精簡格式的 `sourceDate`），給設定頁顯示
   final String? sourceDate;
 
-  /// 歌曲資料來源，固定為 `bundled`（內建在 app）
+  /// 歌曲資料來源（[CatalogSource]）
   final String source;
   final DateTime importedAt;
   final int songCount;

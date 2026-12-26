@@ -16,7 +16,9 @@ import 'package:mai_app/providers/cover_provider.dart';
 import 'package:mai_app/data/net/net_regions.dart';
 import 'package:mai_app/data/net/player_images.dart';
 import 'package:mai_app/data/songs/catalog_import.dart';
+import 'package:mai_app/data/songs/catalog_update.dart';
 import 'package:mai_app/providers/catalog_provider.dart';
+import 'package:mai_app/providers/catalog_update_provider.dart';
 import 'package:mai_app/providers/database_provider.dart';
 import 'package:mai_app/providers/net_region_provider.dart';
 import 'package:mai_app/providers/network_provider.dart';
@@ -92,6 +94,7 @@ class FakeCoverStore implements CoverStore {
 List<Override> testAppOverrides({
   AppDatabase? db,
   CatalogImporter? importer,
+  CatalogUpdater? updater,
   PlayerImageStore? images,
   CoverStore? covers,
   NetworkKind Function()? network,
@@ -108,6 +111,10 @@ List<Override> testAppOverrides({
   playerImageStoreProvider.overrideWithValue(images ?? FakePlayerImageStore()),
   coverStoreProvider.overrideWithValue(covers ?? FakeCoverStore()),
   catalogImporterProvider.overrideWithValue(importer ?? fixtureImporter()),
+  // 預設不連網。
+  catalogUpdaterProvider.overrideWithValue(
+    updater ?? (_) async => CatalogUpdateStatus.upToDate,
+  ),
 ];
 
 /// 等正在看的那一區讀完，回傳畫面會拿到的資料（[userDataProvider]）。

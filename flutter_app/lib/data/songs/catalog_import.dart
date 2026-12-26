@@ -1,4 +1,5 @@
-/// 啟動時匯入內建歌曲資料。在背景解析，只在版本不同時寫入資料庫。
+/// 啟動時匯入內建歌曲資料。在背景解析，只在比裝著的新時寫入資料庫
+/// （[shouldImportCatalog]；線上更新在 `catalog_update.dart`）。
 /// 失敗時記錄原因，保留原有資料並回傳 [CatalogImportStatus.failed]。
 library;
 
@@ -14,20 +15,40 @@ import 'bundled_catalog.dart';
 import 'catalog.dart';
 
 /// 資料庫裡目前裝的歌曲資料（`catalog_meta` 的一部分），可以傳給別的 isolate。
-typedef InstalledCatalog = ({String dataVersion, int formatVersion});
+typedef InstalledCatalog = ({
+  String dataVersion,
+  int formatVersion,
+  String? sourceDate,
+  bool downloaded,
+});
 
 InstalledCatalog? installedCatalogOf(DbCatalogMeta? meta) => meta == null
     ? null
-    : (dataVersion: meta.dataVersion, formatVersion: meta.formatVersion);
+    : (
+        dataVersion: meta.dataVersion,
+        formatVersion: meta.formatVersion,
+        sourceDate: meta.sourceDate,
+        downloaded: meta.source == CatalogSource.downloaded,
+      );
 
-/// 已安裝的版本和內建版本不同時，重新匯入。
+/// 要不要用這一份換掉 [installed]：內容不同，而且日期不比它舊。同一天的，內建的
+/// （[bundled]）不蓋掉下載的。
 bool shouldImportCatalog({
   required String dataVersion,
+  required String? sourceDate,
   required InstalledCatalog? installed,
-}) =>
-    installed == null ||
-    installed.formatVersion != catalogFormatVersion ||
-    installed.dataVersion != dataVersion;
+  bool bundled = true,
+}) {
+  if (installed == null || installed.formatVersion != catalogFormatVersion) {
+    return true;
+  }
+  if (installed.dataVersion == dataVersion) return false;
+  final installedDate = installed.sourceDate;
+  if (sourceDate == null || installedDate == null) return true;
+  // 都是 YYYY-MM-DD，照字串比就是照日期比。
+  final order = sourceDate.compareTo(installedDate);
+  return order > 0 || order == 0 && !(bundled && installed.downloaded);
+}
 
 /// 資料格式沒錯，但內容不合理，不匯入（[checkCatalogContent]）。
 class CatalogRejectedException implements Exception {
@@ -57,6 +78,7 @@ Catalog? decodeCatalogIfChanged(Uint8List bytes, InstalledCatalog? installed) {
       (json['sourceDate'] == null || json['sourceDate'] is String) &&
       !shouldImportCatalog(
         dataVersion: json['dataVersion'] as String,
+        sourceDate: json['sourceDate'] as String?,
         installed: installed,
       )) {
     return null;

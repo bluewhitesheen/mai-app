@@ -54,6 +54,8 @@ void main() {
     final InstalledCatalog same = (
       dataVersion: sample.dataVersion,
       formatVersion: sample.formatVersion,
+      sourceDate: sample.sourceDate,
+      downloaded: false,
     );
 
     test('版本一樣回傳 null，不一樣才完整解析', () {
@@ -278,6 +280,24 @@ void main() {
         (await db.catalogDao.currentMeta())!.formatVersion,
         catalogFormatVersion,
       );
+    });
+
+    test('裝著下載的：內建的比較舊或同一天都不蓋掉，比較新才換', () async {
+      await db.catalogDao.replaceCatalog(
+        modifiedCatalog(sample, sourceDate: '2027-01-01'),
+        source: CatalogSource.downloaded,
+      );
+      for (final (date, status) in [
+        ('2026-12-31', CatalogImportStatus.upToDate),
+        ('2027-01-01', CatalogImportStatus.upToDate),
+        ('2027-01-02', CatalogImportStatus.imported),
+      ]) {
+        final r = await run(
+          _sampleWith('v-$date', edit: (j) => j['sourceDate'] = date),
+        );
+        expect(r.status, status, reason: date);
+      }
+      expect((await db.catalogDao.currentMeta())!.source, 'bundled');
     });
 
     test('空目錄不匯入，歌曲數變少仍可匯入', () async {

@@ -109,6 +109,15 @@ class Versions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// `catalog_meta.source` 的值
+abstract final class CatalogSource {
+  /// 內建在 app
+  static const bundled = 'bundled';
+
+  /// 線上更新下載的
+  static const downloaded = 'downloaded';
+}
+
 /// 目前目錄資料的版本，只有一列（id = 1）
 @DataClassName('DbCatalogMeta')
 class CatalogMeta extends Table {
@@ -126,7 +135,7 @@ class CatalogMeta extends Table {
   /// 上游資料日期（精簡格式的 `sourceDate`），給設定頁顯示
   TextColumn get sourceDate => text().nullable()();
 
-  /// 歌曲資料來源，固定為 `bundled`（內建在 app）
+  /// 歌曲資料來源（[CatalogSource]）
   TextColumn get source => text()();
   DateTimeColumn get importedAt => dateTime()();
   IntColumn get songCount => integer()();

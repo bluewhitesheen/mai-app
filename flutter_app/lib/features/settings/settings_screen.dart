@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../data/songs/catalog_update.dart';
 import '../../domain/play_settings.dart';
 import '../../providers/catalog_provider.dart';
+import '../../providers/catalog_update_provider.dart';
 import '../../providers/play_settings_provider.dart';
 import '../../widgets/widgets.dart';
 import 'mobile_covers_switch.dart';
@@ -15,7 +17,7 @@ import 'setting_row.dart';
 /// 設定分頁（原型 `app/src/app/(tabs)/settings.tsx`）：同步、紀錄、封面、資料、外觀五組。
 ///
 /// 看哪一區在首頁或同步頁切換，這裡不放。「登入並同步」進 `/sync`；「補抓遊玩
-/// 次數」進 `/play-stats`；「歌曲資料」只顯示日期；「紀錄」組的設定兩區共用。
+/// 次數」進 `/play-stats`；「歌曲資料日期」點了馬上檢查更新；「紀錄」組的設定兩區共用。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -25,6 +27,23 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(playSettingsProvider).value;
     final notifier = ref.read(playSettingsProvider.notifier);
     final catalog = ref.watch(catalogMetaProvider);
+    final checking = ref.watch(catalogUpdateProvider).isLoading;
+    Future<void> checkCatalog() async {
+      final status = await ref.read(catalogUpdateProvider.notifier).check();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(switch (status) {
+              CatalogUpdateStatus.updated => '歌曲資料已更新',
+              CatalogUpdateStatus.upToDate => '歌曲資料已是最新',
+              CatalogUpdateStatus.failed => '歌曲資料更新失敗，請稍後再試',
+            }),
+          ),
+        );
+    }
+
     return AppScreen(
       title: '設定',
       children: [
@@ -61,7 +80,9 @@ class SettingsScreen extends ConsumerWidget {
           rows: [
             SettingRow(
               label: '歌曲資料日期',
+              onTap: checking ? null : checkCatalog,
               value: switch (catalog) {
+                _ when checking => '檢查中…',
                 AsyncData(:final value) =>
                   value == null ? '沒有資料' : value.sourceDate ?? '未知',
                 AsyncError() => '讀取失敗',

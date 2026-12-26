@@ -1,6 +1,7 @@
-/// 發佈端：把 mai-bot 的 `data.json`（zetaraku 格式）轉成我們自己的精簡格式。
+/// 把 mai-bot 的 `data.json`（zetaraku 格式）轉成我們自己的精簡格式。
 ///
-/// 純 Dart，不碰檔案（讀寫檔在 `tool/build_catalog.dart`），方便測試。
+/// 發佈端（`tool/build_catalog.dart`）和 app 的線上更新（`catalog_update.dart`）
+/// 共用。純 Dart，不碰檔案。
 /// 格式定義見 `flutter_app/README.md`「歌曲資料格式」；app 端的解析在
 /// `lib/data/songs/catalog.dart`。
 ///
@@ -11,7 +12,12 @@ library;
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:mai_app/data/songs/catalog.dart';
+
+import 'catalog.dart';
+
+/// 轉檔規則的版本。同一份 data.json 會轉出不同結果時加一，已經線上更新過的手機
+/// 才會重新下載、用新規則再轉一次。
+const int catalogBuilderRevision = 1;
 
 /// 轉檔失敗（輸入格式對不上、id 撞號…）
 class CatalogBuildException extends FormatException {
@@ -50,8 +56,9 @@ class CatalogBuild {
 
 /// 轉檔。[dataJson] 是 data.json `jsonDecode` 的結果。
 ///
-/// 同樣的輸入一定得到一模一樣的輸出（不放轉檔時間）。
-CatalogBuild buildCatalog(Object? dataJson) {
+/// 同樣的輸入一定得到一模一樣的輸出（不放轉檔時間）。[minVersionSongs] 見
+/// [currentVersionOf]。
+CatalogBuild buildCatalog(Object? dataJson, {int minVersionSongs = 1}) {
   final root = _map(dataJson, '最上層');
   final updateTime = _str(root['updateTime'], 'updateTime');
   if (!RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(updateTime)) {
@@ -244,8 +251,10 @@ CatalogBuild buildCatalog(Object? dataJson) {
       );
     }
   }
-  final currentJp = currentVersionOf(flat, intl: false);
-  final currentIntl = currentVersionOf(flat, intl: true);
+  int? current({required bool intl}) =>
+      currentVersionOf(flat, intl: intl, minSongs: minVersionSongs);
+  final currentJp = current(intl: false);
+  final currentIntl = current(intl: true);
   String? nameOf(int? v) => v == null ? null : versions[v]['name'] as String;
 
   // ---- 輸出

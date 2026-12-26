@@ -119,7 +119,7 @@ flutter test integration_test/db_open_test.dart -d emulator-5554   # 在模擬�
 
 ## 歌曲資料格式
 
-app 只讀我們自己的精簡格式（`assets/catalog.json`）。來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot/blob/main/data.json)（zetaraku 格式，歌曲、定數、物量都在裡面），由發佈端用轉檔工具轉出來：
+app 只讀我們自己的精簡格式（內建的是 `assets/catalog.json`）。來源是 [bluewhitesheen/mai-bot 的 data.json](https://github.com/bluewhitesheen/mai-bot/blob/main/data.json)（zetaraku 格式，歌曲、定數、物量都在裡面），內建的由發佈端用轉檔工具轉出來（app 自己下載的見「線上更新」）：
 
 ```bash
 dart run tool/build_catalog.dart <data.json 路徑> [--out assets/catalog.json] [--allow-missing-ids] [--allow-version-change]
@@ -129,8 +129,8 @@ dart run tool/build_catalog.dart <data.json 路徑> [--out assets/catalog.json] 
 - 輸出檔已經存在時會比對歌曲 id：舊檔有、新檔沒有的 id 會列出來、不寫檔（exit 2）；確認是故意的再加 `--allow-missing-ids`。
 - 日版或國際版的目前版本跟舊檔不同時也會停下（exit 2），因為新曲枠（B15）會跟著換；確認遊戲真的改版了再加 `--allow-version-change`。
 - 寫檔前會用 app 的 `parseCatalog` 讀一次。
-- 轉換在 `tool/src/catalog_builder.dart`，app 端解析在 `lib/data/songs/catalog.dart`，內建檔讀取在 `lib/data/songs/bundled_catalog.dart`。測試：`test/tool/build_catalog_test.dart`（本機有 `../../mai-bot` clone 時，會用完整的 data.json 檢查譜面數）。
-- 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/data_sample.json --out test/fixtures/catalog_sample.json`。
+- 轉換在 `lib/data/songs/catalog_builder.dart`，app 端解析在 `lib/data/songs/catalog.dart`，內建檔讀取在 `lib/data/songs/bundled_catalog.dart`。測試：`test/tool/build_catalog_test.dart`（本機有 `../../mai-bot` clone 時，會用完整的 data.json 檢查譜面數）。
+- 改了轉檔規則要重新產生測試用的 fixture：`dart run tool/build_catalog.dart test/fixtures/data_sample.json --out test/fixtures/catalog_sample.json`，並把 `catalogBuilderRevision` 加一（線上更新過的手機才會用新規則重轉）。
 - 換了內建的 `assets/catalog.json` 之後，`test/data/songs/catalog_test.dart` 與 `test/data/db/catalog_dao_test.dart` 裡寫死的內建資料數字（歌曲數、譜面數、兩區譜面數與新曲數、`dataVersion`）要跟著改，數字要從新的 data.json 獨立數出來，不要抄測試的實際輸出。
 
 ### 更新歌曲資料
@@ -144,7 +144,17 @@ dart run tool/build_catalog.dart data.json
 
 轉檔會更新 `assets/catalog.json`，並列出缺物量的一般歌曲（通常是剛追加的歌；缺項或加總不符也當作缺）。下載的 `data.json` 不要 commit。有新歌時，封面檔名清單也要更新，見下面「歌曲封面」。
 
-更新後重建 app 並發佈新版。
+更新後重建 app 並發佈新版。不發新版也可以，app 會自己抓新的 data.json。
+
+### 線上更新
+
+`lib/data/songs/catalog_update.dart`、`lib/providers/catalog_update_provider.dart`。開 app 3 秒後、和隔 6 小時以上回到 app 時，去 `raw.githubusercontent.com` 看 mai-bot 的 `data.json`；設定頁點「歌曲資料日期」可以馬上檢查。
+
+- 帶上次的 ETag，沒變只有一個 304。有變約下載 0.4 MB（gzip），在 isolate 用同一套轉檔程式轉。
+- 日期比裝著的新（或同一天但內容不同）才換。內建的那份比較舊、或跟下載的同一天，都不會蓋掉下載的。
+- 某版本至少 10 首歌才會成為目前版本，避免一首標錯就換掉整個新曲枠。
+- 下載失敗、格式對不上、歌曲數少於裝著的 95%，都保留原本的資料，回到 app 時隔 10 分鐘以上再試。
+- 新歌的封面靠內建的 `assets/cover_names.txt`，清單裡沒有的先顯示色塊。
 
 ### 歌曲封面
 

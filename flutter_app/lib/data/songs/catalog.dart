@@ -371,15 +371,23 @@ List<int>? _notes(Object? v, String where) {
 
 /// 該地區有收錄的譜面裡最新的版本（宴不算）。
 ///
-/// app 用檔案裡的 `currentVersion`；發佈端（`tool/build_catalog.dart`）用這個算出
-/// 那個值，和上一份不同時會停下來要人確認。
-int? currentVersionOf(Iterable<CatalogChart> charts, {required bool intl}) {
-  int? best;
+/// app 用檔案裡的 `currentVersion`，轉檔時用這個算出那個值。在電腦上轉，和上一份
+/// 不同時會停下來要人確認；線上更新沒有人確認，用 [minSongs] 略過歌太少的版本。
+int? currentVersionOf(
+  Iterable<CatalogChart> charts, {
+  required bool intl,
+  int minSongs = 1,
+}) {
+  final songs = <int, Set<String>>{};
   for (final c in charts) {
     if (c.type == ChartTypeCode.utage) continue;
     if (!(intl ? c.inIntl : c.inJp)) continue;
     final v = intl ? c.versionIntlId : c.versionJpId;
-    if (v != null && (best == null || v > best)) best = v;
+    if (v != null) (songs[v] ??= {}).add(c.songId);
+  }
+  int? best;
+  for (final MapEntry(key: v, value: ids) in songs.entries) {
+    if (ids.length >= minSongs && (best == null || v > best)) best = v;
   }
   return best;
 }

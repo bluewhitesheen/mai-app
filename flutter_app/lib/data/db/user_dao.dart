@@ -24,6 +24,9 @@ abstract final class SettingKey {
 
   /// 歌曲頁的篩選選擇，值是 [SongFilters.encode]
   static const songFilters = 'song_filters';
+
+  /// 上次線上檢查歌曲資料的結果，格式見 `catalog_update.dart`
+  static const catalogCheck = 'catalog_check';
 }
 
 @DriftAccessor(tables: [PlayerProfiles, AppSettings])
@@ -83,6 +86,11 @@ class UserDao extends DatabaseAccessor<AppDatabase> with _$UserDaoMixin {
 
   Future<void> saveMobileCovers(bool value) =>
       _saveSetting(SettingKey.mobileCovers, value ? '1' : '0');
+
+  Future<String?> savedCatalogCheck() => _setting(SettingKey.catalogCheck);
+
+  Future<void> saveCatalogCheck(String value) =>
+      _saveSetting(SettingKey.catalogCheck, value);
 
   Future<String?> _setting(String key) async => (await (select(
     appSettings,

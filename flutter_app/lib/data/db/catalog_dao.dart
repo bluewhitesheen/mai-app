@@ -101,6 +101,7 @@ class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
   /// 4. 對未對應、或指到已移除譜面的成績重新對應（[RecordsDao.rematchRecords]）。
   Future<CatalogReplaceResult> replaceCatalog(
     Catalog catalog, {
+    String source = CatalogSource.bundled,
     DateTime? now,
   }) {
     return transaction(() async {
@@ -163,7 +164,7 @@ class CatalogDao extends DatabaseAccessor<AppDatabase> with _$CatalogDaoMixin {
           dataVersion: catalog.dataVersion,
           formatVersion: catalog.formatVersion,
           sourceDate: Value(catalog.sourceDate),
-          source: 'bundled',
+          source: source,
           importedAt: now ?? DateTime.now(),
           songCount: catalog.songs.length,
           chartCount: catalog.charts.length,

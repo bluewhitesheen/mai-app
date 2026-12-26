@@ -1,4 +1,4 @@
-// 發佈端轉檔（tool/src/catalog_builder.dart）的測試。
+// 轉檔（lib/data/songs/catalog_builder.dart）的測試。
 //
 // 輸入是 test/fixtures/data_sample.json（data.json 格式的 17 首）；
 // 本機有 mai-bot 的 clone 時，另外用完整的 data.json 檢查譜面數。
@@ -9,7 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mai_app/data/songs/catalog.dart';
 
-import '../../tool/src/catalog_builder.dart';
+import 'package:mai_app/data/songs/catalog_builder.dart';
 import '../support/catalog_fixture.dart';
 
 /// 本機 mai-bot clone 的 data.json（工作目錄是 flutter_app/）

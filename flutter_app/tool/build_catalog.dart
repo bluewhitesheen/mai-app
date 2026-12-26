@@ -17,8 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mai_app/data/songs/catalog.dart';
-
-import 'src/catalog_builder.dart';
+import 'package:mai_app/data/songs/catalog_builder.dart';
 
 const _usage =
     '用法：dart run tool/build_catalog.dart <data.json> '
