@@ -73,7 +73,7 @@ void main() {
     await _setSize(tester, const Size(400, 4000));
     await tester.pumpWidget(_wrap(mockRatingScreen()));
 
-    expect(find.text('Rating'), findsOneWidget);
+    expect(find.text('組成'), findsOneWidget);
     final card = find.byType(RatingTotalCard);
     expect(
       find.descendant(of: card, matching: find.text('${b50.total}')),
@@ -265,7 +265,7 @@ void main() {
       matching: find.text(label),
     );
 
-    await tester.tap(tab('Rating'));
+    await tester.tap(tab('組成'));
     await tester.pumpAndSettle();
     await _tapSegment(tester, '全部 ${b50.old.length + b50.fresh.length}');
     await tester.drag(_scrollable, const Offset(0, -400));
@@ -275,7 +275,7 @@ void main() {
 
     await tester.tap(tab('首頁'));
     await tester.pumpAndSettle();
-    await tester.tap(tab('Rating'));
+    await tester.tap(tab('組成'));
     await tester.pumpAndSettle();
 
     expect(tester.state<ScrollableState>(_scrollable).position.pixels, before);

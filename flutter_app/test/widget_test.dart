@@ -39,14 +39,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(arcadeLoads, 0);
 
-    for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '機廳', '設定']) {
+    for (final label in ['首頁', '歌曲', '組成', '紀錄', '機廳', '設定']) {
       expect(_tab(label), findsOneWidget);
     }
     expect(find.byType(HomeScreen), findsOneWidget);
 
     final screens = <String, Type>{
       '歌曲': SongsScreen,
-      'Rating': RatingScreen,
+      '組成': RatingScreen,
       '紀錄': HistoryScreen,
       '機廳': ArcadesScreen,
       '設定': SettingsScreen,

@@ -677,7 +677,7 @@ void main() {
     final before = tester.state<ScrollableState>(_scrollable).position.pixels;
     expect(before, greaterThan(0));
 
-    await tester.tap(tab('Rating'));
+    await tester.tap(tab('組成'));
     await tester.pumpAndSettle();
     await tester.tap(tab('歌曲'));
     await tester.pumpAndSettle();

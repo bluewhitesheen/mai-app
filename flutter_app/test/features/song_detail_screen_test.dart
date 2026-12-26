@@ -672,7 +672,7 @@ void main() {
         _best('TRUST', achievement: 970000),
       ], region: NetRegion.intl);
       await pumpApp(tester);
-      await openTab(tester, 'Rating');
+      await openTab(tester, '組成');
       expect(find.byType(RatingScreen), findsOneWidget);
 
       final row = find.widgetWithText(ChartRow, 'Link');

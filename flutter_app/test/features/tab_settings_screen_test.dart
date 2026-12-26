@@ -64,7 +64,7 @@ void main() {
     pending.complete(parseTabPreferences('-home,rating,songs'));
     await tester.pumpAndSettle();
     expect(find.byType(RatingScreen), findsOneWidget);
-    expect(_labels(tester), ['Rating', '歌曲', '紀錄', '機廳', '設定']);
+    expect(_labels(tester), ['組成', '歌曲', '紀錄', '機廳', '設定']);
     expect(tester.getTopLeft(_bar).dy, before);
     expect(tester.widget<NavigationBar>(_bar).selectedIndex, 0);
   });
@@ -111,7 +111,7 @@ void main() {
     await tester.pumpWidget(withTestProviders(const MaiApp(), db: db));
     await tester.pumpAndSettle();
 
-    expect(_labels(tester), ['首頁', '歌曲', 'Rating', '紀錄', '機廳', '設定']);
+    expect(_labels(tester), ['首頁', '歌曲', '組成', '紀錄', '機廳', '設定']);
     for (final label in _labels(tester)) {
       final text = find.descendant(of: _tab(label), matching: find.text(label));
       final paragraph = tester.renderObject<RenderParagraph>(text);
@@ -163,7 +163,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await db.userDao.savedTabPreferences()).first.tab, AppTab.settings);
 
-    for (final label in ['首頁', 'Rating', '紀錄', '機廳']) {
+    for (final label in ['首頁', '組成', '紀錄', '機廳']) {
       await tester.tap(_toggle(label));
       await tester.pumpAndSettle();
     }

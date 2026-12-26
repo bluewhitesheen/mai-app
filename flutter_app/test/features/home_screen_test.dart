@@ -419,7 +419,7 @@ void main() {
     await tester.pumpAndSettle();
     final bar = tester.getRect(find.byType(NavigationBar));
     expect(bar.height, 58);
-    for (final label in ['首頁', '歌曲', 'Rating', '紀錄', '機廳', '設定']) {
+    for (final label in ['首頁', '歌曲', '組成', '紀錄', '機廳', '設定']) {
       final r = tester.getRect(
         find.descendant(
           of: find.byType(NavigationBar),

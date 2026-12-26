@@ -167,7 +167,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final (tab, screen) in [
         ('歌曲', SongsScreen),
-        ('Rating', RatingScreen),
+        ('組成', RatingScreen),
         ('紀錄', HistoryScreen),
       ]) {
         await openTab(tester, tab);
@@ -468,7 +468,7 @@ void main() {
     testWidgets('三個分頁的標題加區域標籤不溢出', (tester) async {
       await seedBoth();
       await pumpSmall(tester);
-      for (final tab in ['歌曲', 'Rating', '紀錄']) {
+      for (final tab in ['歌曲', '組成', '紀錄']) {
         await openTab(tester, tab);
         expect(find.widgetWithText(Pill, '國際版'), findsOneWidget);
         expect(tester.takeException(), isNull, reason: tab);

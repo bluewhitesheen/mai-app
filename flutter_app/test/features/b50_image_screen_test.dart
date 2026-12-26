@@ -144,7 +144,7 @@ void main() {
     if (settle) await tester.pumpAndSettle();
   }
 
-  final entry = find.byTooltip('產生 B50 圖片');
+  final entry = find.byTooltip('產生組成圖');
   Future<void> openPreview(WidgetTester tester) async {
     await tester.tap(entry);
     // 轉圈時不會停，不能用 pumpAndSettle
@@ -166,7 +166,7 @@ void main() {
   testWidgets('從 Rating 頁打開：這一區的成績和名稱，分享、存檔都是同一張圖', (tester) async {
     await open(tester);
     await openPreview(tester);
-    expect(find.text('B50 圖片 · 國際版'), findsOneWidget);
+    expect(find.text('組成圖 · 國際版'), findsOneWidget);
     expect(rendered.single.playerName, 'NAME-intl');
     expect(rendered.single.regionLabel, '國際版');
     expect(rendered.single.b50.old, hasLength(5));
@@ -406,7 +406,7 @@ void main() {
 
   testWidgets('沒有能算 Rating 的成績：不顯示入口，直接打開也只有說明', (tester) async {
     await open(tester, user: (r) => _user(r, empty: true));
-    expect(find.text('Rating'), findsWidgets);
+    expect(find.text('組成'), findsWidgets);
     expect(entry, findsNothing);
     await tester.pumpWidget(const SizedBox());
 

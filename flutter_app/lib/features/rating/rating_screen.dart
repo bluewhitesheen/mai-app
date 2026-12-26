@@ -13,7 +13,7 @@ import '../song_detail/open_song.dart';
 import 'rating_total_card.dart';
 import 'suggestion_card.dart';
 
-/// Rating 分頁（原型 `app/src/app/(tabs)/rating.tsx`）：總分卡、
+/// 組成分頁（原型 `app/src/app/(tabs)/rating.tsx`）：總分卡、
 /// 舊曲／新曲／全部切換、B50 清單、推薦提升。
 ///
 /// 計算都在 `domain/rating.dart`、`domain/rating_view.dart` 和 `domain/rating_snapshot.dart`。
@@ -75,7 +75,7 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
     final snapshots = widget.snapshots ?? data?.value?.ratingSnapshots;
     if (records == null || snapshots == null) {
       return AppScreen(
-        title: 'Rating',
+        title: '組成',
         children: [
           LoadingHint(
             loading: !(data?.hasError ?? false),
@@ -88,7 +88,7 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
       final d = data!.value!;
       if (!d.hasRecords) {
         return AppScreen(
-          title: 'Rating',
+          title: '組成',
           tag: Pill(label: d.region.label),
           children: [
             SyncPrompt(
@@ -104,28 +104,15 @@ class _RatingScreenState extends ConsumerState<RatingScreen> {
     final rows = _view.rows;
     final region = data?.value?.region;
     return AppScreen(
-      title: 'Rating',
+      title: '組成',
       tag: region == null ? null : Pill(label: region.label),
       // 圖片用 userDataProvider 的成績，沒有能算 rating 的就不顯示
       trailing: region == null || records.isEmpty
           ? null
-          : Tooltip(
-              message: '產生 B50 圖片',
-              child: OutlinedButton(
-                onPressed: () => context.push(AppRoutes.b50Image),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.accent,
-                  side: BorderSide(color: colors.accent),
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                ),
-                child: Text(
-                  'B50',
-                  style: AppText.small.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
+          : TitleButton(
+              label: '組成圖',
+              tooltip: '產生組成圖',
+              onPressed: () => context.push(AppRoutes.b50Image),
             ),
       itemCount: rows.length,
       itemBuilder: (context, i) {

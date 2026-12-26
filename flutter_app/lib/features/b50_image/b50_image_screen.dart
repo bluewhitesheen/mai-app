@@ -215,7 +215,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
     final user = _user;
     return Scaffold(
       appBar: AppBar(
-        title: Text(user == null ? 'B50 圖片' : 'B50 圖片 · ${user.region.label}'),
+        title: Text(user == null ? '組成圖' : '組成圖 · ${user.region.label}'),
       ),
       body: SafeArea(
         bottom: user == null,
@@ -257,7 +257,7 @@ class _B50ImageScreenState extends ConsumerState<B50ImageScreen> {
                   fit: BoxFit.contain,
                   gaplessPlayback: true,
                   filterQuality: FilterQuality.medium,
-                  semanticLabel: 'B50 圖片，Rating ${_b50.total}',
+                  semanticLabel: '組成圖，Rating ${_b50.total}',
                 ),
               ),
             ),

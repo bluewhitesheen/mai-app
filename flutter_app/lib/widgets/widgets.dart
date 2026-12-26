@@ -15,4 +15,5 @@ export 'segmented.dart';
 export 'status_line.dart';
 export 'sync_prompt.dart';
 export 'tappable_row.dart';
+export 'title_button.dart';
 export 'value_row.dart';

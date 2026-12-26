@@ -167,18 +167,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen> {
         ? null
         : ref.watch(viewedRegionProvider);
     final tag = region == null ? null : Pill(label: region.label);
-    final scoreImageButton = Tooltip(
-      message: '產生成績圖',
-      child: OutlinedButton(
-        onPressed: () => context.push(AppRoutes.scoreImageFor(region)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.accent,
-          side: BorderSide(color: colors.accent),
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        ),
-        child: const Icon(Icons.image_outlined, size: 20),
-      ),
+    final scoreImageButton = TitleButton(
+      label: '成績圖',
+      tooltip: '產生成績圖',
+      onPressed: () => context.push(AppRoutes.scoreImageFor(region)),
     );
     final allCharts = widget.charts != null
         ? AsyncData(widget.charts!)
